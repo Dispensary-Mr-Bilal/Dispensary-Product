@@ -1,0 +1,585 @@
+'use client';
+import { useState, useEffect, useCallback } from 'react';
+import { 
+  Receipt, DollarSign, Lock, Unlock, Printer, 
+  Search, AlertCircle 
+} from 'lucide-react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Modal } from '@/components/ui/Modal';
+import { PrintInvoice } from '@/components/print/PrintTemplates';
+
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+
+export default function BillingPage() {
+  const [invoices, setInvoices] = useState([]);
+  const [activeShift, setActiveShift] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+
+  // Modals
+  const [selectedInvoiceForPay, setSelectedInvoiceForPay] = useState(null);
+  const [selectedInvoiceForRefund, setSelectedInvoiceForRefund] = useState(null);
+  const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
+  const [selectedPrintInvoice, setSelectedPrintInvoice] = useState(null);
+
+  // Payment form
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('cash');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [submittingPay, setSubmittingPay] = useState(false);
+  const [payError, setPayError] = useState('');
+
+  // Refund form
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [refundMethod, setRefundMethod] = useState('cash');
+  const [submittingRefund, setSubmittingRefund] = useState(false);
+  const [refundError, setRefundError] = useState('');
+
+  // Shift form
+  const [shiftAmount, setShiftAmount] = useState('');
+  const [shiftNotes, setShiftNotes] = useState('');
+  const [shiftSubmitting, setShiftSubmitting] = useState(false);
+
+  const fetchInvoices = useCallback(async () => {
+    try {
+      setLoading(true);
+      let url = `/api/billing/invoices?search=${encodeURIComponent(search)}`;
+      if (statusFilter) url += `&status=${statusFilter}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.success) setInvoices(json.data || []);
+    } catch (err) {
+      console.error('Error fetching invoices:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, statusFilter]);
+
+  const fetchActiveShift = useCallback(async () => {
+    try {
+      const res = await fetch('/api/billing/shifts?active=1');
+      const json = await res.json();
+      if (json.success) setActiveShift(json.data || null);
+    } catch (err) {
+      console.error('Error fetching shift:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchActiveShift();
+    fetchInvoices();
+  }, [fetchActiveShift, fetchInvoices]);
+
+  const handleOpenPayment = (inv) => {
+    setSelectedInvoiceForPay(inv);
+    setPayAmount(parseFloat(inv.balance_amount).toFixed(2));
+    setPayMethod('cash');
+    setPayRef('');
+    setPayNotes('');
+    setPayError('');
+  };
+
+  const handleOpenRefund = (inv) => {
+    setSelectedInvoiceForRefund(inv);
+    setRefundAmount(parseFloat(inv.paid_amount || 0).toFixed(2));
+    setRefundReason('');
+    setRefundMethod('cash');
+    setRefundError('');
+  };
+
+  const handleRefundSubmit = async (e) => {
+    e.preventDefault();
+    setRefundError('');
+    setSubmittingRefund(true);
+    try {
+      const res = await fetch('/api/billing/refunds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoice_id: selectedInvoiceForRefund.id,
+          refund_amount: parseFloat(refundAmount),
+          reason: refundReason,
+          payment_method: refundMethod,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Failed to process refund');
+      setSelectedInvoiceForRefund(null);
+      fetchInvoices();
+    } catch (err) {
+      setRefundError(err.message);
+    } finally {
+      setSubmittingRefund(false);
+    }
+  };
+
+  const handlePostPayment = async (e) => {
+    e.preventDefault();
+    setPayError('');
+    setSubmittingPay(true);
+
+    try {
+      const res = await fetch('/api/billing/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoice_id: selectedInvoiceForPay.id,
+          amount: parseFloat(payAmount),
+          payment_method: payMethod,
+          reference_number: payRef || null,
+          notes: payNotes || null,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setPayError(json.message || 'Payment processing failed');
+      } else {
+        setSelectedInvoiceForPay(null);
+        fetchInvoices();
+        fetchActiveShift();
+      }
+    } catch (err) {
+      setPayError(err.message);
+    } finally {
+      setSubmittingPay(false);
+    }
+  };
+
+  const handleToggleShift = async (action) => {
+    setShiftSubmitting(true);
+    try {
+      if (action === 'open') {
+        await fetch('/api/billing/shifts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ opening_amount: parseFloat(shiftAmount) || 0, notes: shiftNotes }),
+        });
+      } else {
+        await fetch('/api/billing/shifts', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ closing_amount: parseFloat(shiftAmount) || 0, notes: shiftNotes }),
+        });
+      }
+      setIsShiftModalOpen(false);
+      setShiftAmount('');
+      setShiftNotes('');
+      fetchActiveShift();
+    } catch (err) {
+      console.error('Shift action error:', err);
+    } finally {
+      setShiftSubmitting(false);
+    }
+  };
+
+  const handleOpenPrintInvoice = async (invoiceId) => {
+    try {
+      const res = await fetch(`/api/billing/invoices/${invoiceId}`);
+      const json = await res.json();
+      if (json.success) setSelectedPrintInvoice(json.data);
+    } catch (err) {
+      console.error('Error fetching invoice details for print:', err);
+    }
+  };
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Billing, POS & Cash Management"
+          subtitle="Workflow E: Consolidated invoices, payment postings, automated double-entry ledger & drawer shifts"
+          breadcrumb="Financial / Billing"
+          actions={
+            <Button
+              variant={activeShift ? 'outline' : 'secondary'}
+              size="md"
+              onClick={() => setIsShiftModalOpen(true)}
+            >
+              {activeShift ? (
+                <>
+                  <Unlock className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" /> Close Cash Shift
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 mr-1.5 text-amber-500" /> Open Cash Shift
+                </>
+              )}
+            </Button>
+          }
+        />
+
+        {/* Cash Shift Banner */}
+        {activeShift && (
+          <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/80 rounded-xl flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="font-bold text-emerald-950 dark:text-emerald-300">Active Cashier Shift Open:</span>
+              <span className="text-emerald-800 dark:text-emerald-400 font-mono">Opening Cash: ${parseFloat(activeShift.opening_amount).toFixed(2)}</span>
+              <span className="text-slate-400">•</span>
+              <span className="text-slate-600 dark:text-slate-400">Opened at: {new Date(activeShift.opened_at).toLocaleTimeString()}</span>
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 rounded">
+              Drawer Active
+            </span>
+          </div>
+        )}
+
+        {/* Filter Bar */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#0E1B33]/80 p-3 rounded-xl border border-slate-200 dark:border-navy-700 shadow-xs">
+          <div className="relative flex-1 w-full">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by Invoice Number, Patient Name or MRN..."
+              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 dark:bg-[#102746] border border-slate-200 dark:border-navy-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#08C5CF] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="text-xs px-3 py-2 border border-slate-200 dark:border-navy-700 rounded-lg bg-slate-50 dark:bg-[#102746] text-slate-700 dark:text-slate-300 w-full sm:w-auto"
+          >
+            <option value="">All Statuses</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="paid">Fully Paid</option>
+          </select>
+        </div>
+
+        {/* Invoices Master Table */}
+        <Card noPadding>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                <tr>
+                  <th className="py-3 px-4">Invoice #</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Patient Information</th>
+                  <th className="py-3 px-4">Department / Type</th>
+                  <th className="py-3 px-4 text-right">Grand Total</th>
+                  <th className="py-3 px-4 text-right">Paid Amount</th>
+                  <th className="py-3 px-4 text-right">Balance Due</th>
+                  <th className="py-3 px-4 text-center">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {loading ? (
+                  <tr>
+                    <td colSpan="9" className="text-center py-10">
+                      <LoadingSpinner text="Loading invoices..." />
+                    </td>
+                  </tr>
+                ) : invoices.length === 0 ? (
+                  <tr>
+                    <td colSpan="9" className="py-6">
+                      <EmptyState
+                        icon={Receipt}
+                        title="No invoices found"
+                        description="Invoices are automatically generated when consultations, prescriptions, lab orders or procedures are performed."
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  invoices.map((inv) => (
+                    <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{inv.invoice_number}</td>
+                      <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                        {new Date(inv.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100 block">{inv.patient_name}</span>
+                        <span className="text-[10px] text-slate-400 font-mono">{inv.mrn}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="uppercase text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-[#0E1B33] px-2 py-0.5 rounded">
+                          {inv.invoice_type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
+                        ${parseFloat(inv.grand_total).toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
+                        ${parseFloat(inv.paid_amount).toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-bold font-mono text-rose-600 dark:text-rose-400">
+                        ${parseFloat(inv.balance_amount).toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <Badge variant={
+                          inv.payment_status === 'paid' ? 'success' :
+                          inv.payment_status === 'partially_paid' ? 'warning' : 'danger'
+                        }>
+                          {inv.payment_status.replace('_', ' ')}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {inv.payment_status !== 'paid' && (
+                            <Button variant="primary" size="sm" onClick={() => handleOpenPayment(inv)}>
+                              <DollarSign className="w-3.5 h-3.5 mr-0.5" /> Pay
+                            </Button>
+                          )}
+                          {parseFloat(inv.paid_amount) > 0 && (
+                            <Button variant="ghost" size="sm" onClick={() => handleOpenRefund(inv)} className="text-rose-600 hover:text-rose-700">
+                              Refund
+                            </Button>
+                          )}
+                          <Button variant="outline" size="sm" onClick={() => handleOpenPrintInvoice(inv.id)}>
+                            <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* 1. Payment Modal */}
+        <Modal
+          isOpen={!!selectedInvoiceForPay}
+          onClose={() => setSelectedInvoiceForPay(null)}
+          title={selectedInvoiceForPay ? `Post Payment - ${selectedInvoiceForPay.invoice_number}` : ''}
+          subtitle="Records payment, balances invoice and posts balanced double-entry accounting journal"
+          size="md"
+        >
+          {selectedInvoiceForPay && (
+            <form onSubmit={handlePostPayment} className="space-y-4 text-xs">
+              {payError && (
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{payError}</span>
+                </div>
+              )}
+
+              <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/40 border border-slate-200 dark:border-navy-700 rounded-lg space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Patient:</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100">{selectedInvoiceForPay.patient_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Invoice Total:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">${parseFloat(selectedInvoiceForPay.grand_total).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Outstanding Balance:</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400 font-mono">${parseFloat(selectedInvoiceForPay.balance_amount).toFixed(2)}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>Payment Amount ($) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={selectedInvoiceForPay.balance_amount}
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className={`${inputCls} font-bold`}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls}>Payment Method *</label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className={`${inputCls} font-semibold`}
+                >
+                  <option value="cash">Cash (Drawer 1010)</option>
+                  <option value="card">Credit / Debit Card (Bank 1020)</option>
+                  <option value="bank_transfer">Direct Bank Transfer (Bank 1020)</option>
+                  <option value="online">Online Payment Gateway</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={labelCls}>Card / Bank Reference / Transaction ID</label>
+                <input
+                  type="text"
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  placeholder="e.g. TXN-82910"
+                  className={inputCls}
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+                <Button variant="outline" size="sm" onClick={() => setSelectedInvoiceForPay(null)}>Cancel</Button>
+                <Button type="submit" variant="primary" size="sm" loading={submittingPay}>
+                  Confirm Payment & Post Journal
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        {/* 2. Cash Shift Drawer Modal */}
+        <Modal
+          isOpen={isShiftModalOpen}
+          onClose={() => setIsShiftModalOpen(false)}
+          title={activeShift ? 'Close Cashier Shift & Reconcile' : 'Open Cashier Shift Drawer'}
+          subtitle={activeShift ? 'Count closing cash and calculate discrepancies' : 'Enter starting opening float amount'}
+          size="md"
+        >
+          <div className="space-y-4 text-xs">
+            {activeShift && (
+              <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/40 border border-slate-200 dark:border-navy-700 rounded-lg space-y-1">
+                <p className="text-slate-700 dark:text-slate-300">Opening Float: <strong>${parseFloat(activeShift.opening_amount).toFixed(2)}</strong></p>
+                <p className="text-slate-700 dark:text-slate-300">Opened: <strong>{new Date(activeShift.opened_at).toLocaleString()}</strong></p>
+              </div>
+            )}
+
+            <div>
+              <label className={labelCls}>
+                {activeShift ? 'Actual Counted Cash in Drawer ($)' : 'Opening Cash Float Amount ($)'}
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                required
+                value={shiftAmount}
+                onChange={(e) => setShiftAmount(e.target.value)}
+                placeholder="0.00"
+                className={`${inputCls} font-bold`}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Notes / Remarks</label>
+              <input
+                type="text"
+                value={shiftNotes}
+                onChange={(e) => setShiftNotes(e.target.value)}
+                placeholder="Optional shift notes"
+                className={inputCls}
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" onClick={() => setIsShiftModalOpen(false)}>Cancel</Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={shiftSubmitting}
+                onClick={() => handleToggleShift(activeShift ? 'close' : 'open')}
+              >
+                {activeShift ? 'Close Shift' : 'Open Shift'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
+        {/* 3. Print Invoice Modal */}
+        <Modal
+          isOpen={!!selectedPrintInvoice}
+          onClose={() => setSelectedPrintInvoice(null)}
+          title="Print Official Invoice Receipt"
+          subtitle="Customer billing receipt slip"
+          size="lg"
+        >
+          {selectedPrintInvoice && (
+            <PrintInvoice
+              invoice={selectedPrintInvoice}
+              onClose={() => setSelectedPrintInvoice(null)}
+            />
+          )}
+        </Modal>
+        {/* 4. Refund Modal */}
+        <Modal
+          isOpen={!!selectedInvoiceForRefund}
+          onClose={() => setSelectedInvoiceForRefund(null)}
+          title={selectedInvoiceForRefund ? `Process Refund — ${selectedInvoiceForRefund.invoice_number}` : ''}
+          subtitle="Reverses invoice payment and automatically posts reversing double-entry accounting journal"
+          size="md"
+        >
+          {refundError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{refundError}</span>
+            </div>
+          )}
+
+          {selectedInvoiceForRefund && (
+            <form onSubmit={handleRefundSubmit} className="space-y-4 text-xs">
+              <div className="p-3 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 grid grid-cols-2 gap-2">
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Patient</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedInvoiceForRefund.patient_name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Total Paid So Far</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    ${parseFloat(selectedInvoiceForRefund.paid_amount || 0).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>Refund Amount ($) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  max={parseFloat(selectedInvoiceForRefund.paid_amount || 0)}
+                  min="0.01"
+                  required
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value)}
+                  className={`${inputCls} font-bold text-rose-600 dark:text-rose-400`}
+                />
+              </div>
+
+              <div>
+                <label className={labelCls}>Refund Method</label>
+                <select
+                  value={refundMethod}
+                  onChange={(e) => setRefundMethod(e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="cash">Cash Outflow</option>
+                  <option value="card">Card Reversal</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={labelCls}>Reason for Refund *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="e.g., Patient returned unconsumed medicine or service cancelled"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+                <Button variant="outline" size="sm" type="button" onClick={() => setSelectedInvoiceForRefund(null)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" type="submit" disabled={submittingRefund} className="bg-rose-600 hover:bg-rose-700 text-white">
+                  {submittingRefund ? 'Processing...' : 'Confirm & Post Refund'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      </div>
+    </AppLayout>
+  );
+}

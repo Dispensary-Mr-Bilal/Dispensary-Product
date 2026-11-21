@@ -1,0 +1,200 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-primary: 243 247 255;       /* #F3F7FF Soft blue healthcare background */
+    --bg-surface: 255 255 255;
+    --text-primary: 16 35 79;        /* #10234F Navy primary */
+    --text-secondary: 101 122 157;   /* #657A9D Slate secondary */
+    --text-muted: 148 163 184;
+    --border-primary: 226 237 248;   /* #E2EDF8 Subtle border */
+    --brand-500: 8 197 207;          /* #08C5CF Primary Teal */
+    --brand-600: 19 201 220;         /* #13C9DC Cyan */
+    --font-primary: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  .dark {
+    --bg-primary: 7 22 41;           /* #071629 Dark Navy canvas */
+    --bg-surface: 16 39 70;          /* #102746 Dark surface */
+    --text-primary: 255 255 255;
+    --text-secondary: 167 183 203;
+    --text-muted: 100 116 139;
+    --border-primary: 30 58 99;
+    --brand-500: 8 197 207;
+    --brand-600: 19 201 220;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    color: rgb(var(--text-primary));
+    background-color: rgb(var(--bg-primary));
+    font-family: var(--font-primary);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+/* ============================================================
+   CONSISTENT HEALTHCARE COMPACT TYPOGRAPHY SYSTEM
+   ============================================================ */
+
+/* Main page title — 20px bold */
+.page-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: #10234F;
+}
+.dark .page-title {
+  color: #FFFFFF;
+}
+
+/* Section headings — 14.5px semibold */
+.section-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #10234F;
+}
+.dark .section-title {
+  color: #FFFFFF;
+}
+
+/* Card headings — 13px semibold */
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #10234F;
+}
+.dark .card-title {
+  color: #FFFFFF;
+}
+
+/* KPI values — 19px bold */
+.kpi-value {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #10234F;
+}
+.dark .kpi-value {
+  color: #FFFFFF;
+}
+
+/* Sidebar labels — 12.5px medium */
+.sidebar-label {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* Topbar text — 11.5px medium */
+.topbar-text {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* Table content — 11.5px */
+.table-text {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: #374151;
+}
+.dark .table-text {
+  color: #E2E8F0;
+}
+
+/* Form labels — 11.5px medium */
+.form-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #374151;
+  display: block;
+  margin-bottom: 3px;
+}
+.dark .form-label {
+  color: #CBD5E1;
+}
+
+/* Body text — 12px */
+.body-text {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #657A9D;
+}
+.dark .body-text {
+  color: #94A3B8;
+}
+
+/* Secondary / captions — 10.5px */
+.secondary-text {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #657A9D;
+}
+.caption-text {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #657A9D;
+}
+
+/* Button text — 11.5px semibold */
+.btn-text {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ============================================================
+   SMOOTH SCROLLBAR STYLES
+   ============================================================ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(8, 197, 207, 0.25); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #08C5CF; }
+
+/* Sidebar right-edge flush scrollbar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(8, 197, 207, 0.35) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(8, 197, 207, 0.35);
+  border-radius: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: #08C5CF;
+}
+
+/* Print styles */
+@media print {
+  body { background: #fff !important; color: #000 !important; overflow: visible !important; }
+  .no-print, aside, header, nav, .print-hide { display: none !important; }
+  .print-only { display: block !important; }
+  .print-card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    margin: 0 !important;
+    padding: 20px !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}

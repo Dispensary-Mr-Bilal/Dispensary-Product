@@ -1,0 +1,142 @@
+// Module 07: Laboratory Orders API Route Handler
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('laboratory', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const { searchParams } = new URL(request.url);
+  const status = searchParams.get('status');
+  const patientId = searchParams.get('patientId');
+  const date = searchParams.get('date');
+
+  try {
+    let sql = `
+      SELECT lo.*,
+             CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.gender, p.dob, p.phone as patient_phone,
+             d.full_name as doctor_name
+      FROM lab_orders lo
+      JOIN patients p ON lo.patient_id = p.id
+      LEFT JOIN doctors d ON lo.doctor_id = d.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (status) {
+      sql += ` AND lo.status = ?`;
+      params.push(status);
+    }
+    if (patientId) {
+      sql += ` AND lo.patient_id = ?`;
+      params.push(patientId);
+    }
+    if (date) {
+      sql += ` AND lo.order_date = ?`;
+      params.push(date);
+    }
+
+    sql += ` ORDER BY lo.id DESC`;
+
+    const orders = await query(sql, params);
+
+    for (const ord of orders) {
+      ord.items = await query(
+        `SELECT loi.*, t.test_name, t.test_code, t.category, t.sample_type, t.normal_range as default_normal_range, t.units as default_units, t.price
+         FROM lab_order_items loi
+         JOIN lab_test_catalog t ON loi.test_id = t.id
+         WHERE loi.lab_order_id = ?`,
+        [ord.id]
+      );
+    }
+
+    return apiSuccess(orders);
+  } catch (err) {
+    console.error('Fetch lab orders error:', err);
+    return apiError(err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('laboratory', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { patient_id, doctor_id, test_ids, priority } = await request.json();
+
+    if (!patient_id || !test_ids || !Array.isArray(test_ids) || test_ids.length === 0) {
+      return apiError('Patient ID and at least one lab test are required', 400);
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const result = await withTransaction(async (conn) => {
+      const orderNumber = await generateLabOrderNumber();
+
+      const [tests] = await conn.query(
+        `SELECT id, test_name, price, normal_range, units FROM lab_test_catalog WHERE id IN (${test_ids.map(() => '?').join(',')})`,
+        test_ids
+      );
+      const totalAmount = tests.reduce((sum, t) => sum + parseFloat(t.price), 0);
+
+      const [orderRes] = await conn.query(
+        `INSERT INTO lab_orders (
+          order_number, patient_id, doctor_id, order_date, priority, status, total_amount, paid_amount, created_by
+        ) VALUES (?, ?, ?, ?, ?, 'requested', ?, 0.00, ?)`,
+        [orderNumber, patient_id, doctor_id || null, today, priority || 'routine', totalAmount, user.id]
+      );
+      const orderId = orderRes.insertId;
+
+      for (const t of tests) {
+        await conn.query(
+          `INSERT INTO lab_order_items (lab_order_id, test_id, reference_range, unit, status)
+           VALUES (?, ?, ?, ?, 'pending')`,
+          [orderId, t.id, t.normal_range || '', t.units || '']
+        );
+      }
+
+      // Generate Lab Invoice
+      const invoiceNumber = await generateInvoiceNumber();
+      const [invResult] = await conn.query(
+        `INSERT INTO invoices (
+          invoice_number, patient_id, invoice_type, reference_id,
+          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
+          payment_status, notes
+        ) VALUES (?, ?, 'laboratory', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
+        [invoiceNumber, patient_id, orderNumber, totalAmount, totalAmount, totalAmount, 'Laboratory Diagnostic Investigation Order']
+      );
+      const invoiceId = invResult.insertId;
+
+      for (const t of tests) {
+        await conn.query(
+          `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
+           VALUES (?, 'lab_test', ?, ?, 1, ?, ?)`,
+          [invoiceId, t.id, t.test_name, t.price, t.price]
+        );
+      }
+
+      return { orderId, orderNumber, invoiceId, invoiceNumber, totalAmount };
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'LAB_ORDER_CREATE',
+      module: 'laboratory',
+      recordId: result.orderId,
+      details: result,
+    });
+
+    return apiSuccess(result, 'Laboratory order created and invoiced successfully', 201);
+  } catch (err) {
+    console.error('Create lab order error:', err);
+    return apiError(err.message, 400);
+  }
+}

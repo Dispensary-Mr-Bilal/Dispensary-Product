@@ -1,0 +1,168 @@
+// Module 08: Payments & Accounting Posting API Route Handler (Workflow E)
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { InvoicePaymentSchema } from '@/lib/validation';
+import { generatePaymentNumber, postJournalEntry } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('billing', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const invoiceId = searchParams.get('invoice_id');
+    let sql = `
+      SELECT p.*, i.invoice_number, CONCAT(pt.first_name, ' ', pt.last_name) as patient_name
+      FROM payments p
+      JOIN invoices i ON p.invoice_id = i.id
+      JOIN patients pt ON i.patient_id = pt.id
+    `;
+    const params = [];
+    if (invoiceId) {
+      sql += ' WHERE p.invoice_id = ?';
+      params.push(invoiceId);
+    }
+    sql += ' ORDER BY p.id DESC LIMIT 50';
+    const rows = await query(sql, params);
+    return apiSuccess(rows);
+  } catch (err) {
+    return apiError('Failed to fetch payments: ' + err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('billing', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const validated = InvoicePaymentSchema.parse(body);
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const result = await withTransaction(async (conn) => {
+      // 1. Fetch Invoice with Lock
+      const [invRows] = await conn.query(
+        `SELECT * FROM invoices WHERE id = ? FOR UPDATE`,
+        [validated.invoice_id]
+      );
+
+      if (invRows.length === 0) {
+        throw new Error('Invoice not found');
+      }
+
+      const invoice = invRows[0];
+
+      if (invoice.payment_status === 'paid') {
+        throw new Error('This invoice is already fully paid');
+      }
+
+      const currentBalance = parseFloat(invoice.balance_amount);
+      const payAmount = parseFloat(validated.amount);
+
+      if (payAmount <= 0) {
+        throw new Error('Payment amount must be greater than zero');
+      }
+
+      if (payAmount > currentBalance + 0.01) {
+        throw new Error(`Payment amount ($${payAmount.toFixed(2)}) exceeds outstanding balance ($${currentBalance.toFixed(2)})`);
+      }
+
+      const newPaidAmount = parseFloat(invoice.paid_amount) + payAmount;
+      const newBalance = Math.max(0, parseFloat(invoice.grand_total) - newPaidAmount);
+      const newStatus = newBalance <= 0.01 ? 'paid' : 'partially_paid';
+
+      // 2. Insert Payment Record
+      const paymentNumber = await generatePaymentNumber();
+      const [payRes] = await conn.query(
+        `INSERT INTO payments (
+          payment_number, invoice_id, patient_id, amount, payment_method,
+          reference_number, cashier_id, notes, payment_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          paymentNumber,
+          validated.invoice_id,
+          invoice.patient_id,
+          payAmount,
+          validated.payment_method,
+          validated.reference_number || null,
+          user.id,
+          validated.notes || null,
+          today,
+        ]
+      );
+      const paymentId = payRes.insertId;
+
+      // 3. Update Invoice Balance & Status
+      await conn.query(
+        `UPDATE invoices SET paid_amount = ?, balance_amount = ?, payment_status = ? WHERE id = ?`,
+        [newPaidAmount, newBalance, newStatus, validated.invoice_id]
+      );
+
+      // 4. Double-Entry Accounting Posting (Workflow E)
+      // Debit: Cash (1010) or Bank (1020)
+      // Credit: Specific Revenue account based on invoice type
+      const debitAccount = validated.payment_method === 'cash' ? '1010' : '1020';
+      let creditAccount = '4010'; // Consultation fee revenue default
+
+      if (invoice.invoice_type === 'pharmacy') {
+        creditAccount = '4020'; // Medicine sales revenue
+      } else if (invoice.invoice_type === 'laboratory') {
+        creditAccount = '4030'; // Lab test revenue
+      } else if (invoice.invoice_type === 'procedure') {
+        creditAccount = '4040'; // Clinical procedure revenue
+      }
+
+      const journalResult = await postJournalEntry(conn, {
+        entryDate: today,
+        referenceType: 'payment',
+        referenceId: paymentNumber,
+        narration: `Payment received for ${invoice.invoice_number} via ${validated.payment_method}`,
+        createdBy: user.id,
+        lines: [
+          {
+            accountCode: debitAccount,
+            debit: payAmount,
+            credit: 0,
+            description: `Payment received for Invoice ${invoice.invoice_number}`,
+          },
+          {
+            accountCode: creditAccount,
+            debit: 0,
+            credit: payAmount,
+            description: `Revenue recognized for Invoice ${invoice.invoice_number}`,
+          },
+        ],
+      });
+
+      return {
+        paymentId,
+        paymentNumber,
+        newPaidAmount,
+        newBalance,
+        newStatus,
+        journalEntry: journalResult.entryNumber,
+      };
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'PAYMENT_POSTED',
+      module: 'billing',
+      recordId: result.paymentId,
+      details: result,
+    });
+
+    return apiSuccess(result, 'Payment recorded and ledger posted successfully', 201);
+  } catch (err) {
+    console.error('Payment processing error:', err);
+    return apiError(err.message, 400);
+  }
+}

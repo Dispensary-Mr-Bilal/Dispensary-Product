@@ -1,0 +1,171 @@
+// Module 11: Payroll & Accounting Posting API Route Handler (Workflow F)
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { postJournalEntry } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('hr', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const { searchParams } = new URL(request.url);
+  const month = searchParams.get('month');
+  const year = searchParams.get('year') || new Date().getFullYear();
+
+  try {
+    let sql = `
+      SELECT p.*, e.employee_code, e.first_name, e.last_name, e.designation, e.department,
+             u.full_name as approved_by_name
+      FROM payrolls p
+      JOIN employees e ON p.employee_id = e.id
+      LEFT JOIN users u ON p.approved_by = u.id
+      WHERE p.year = ?
+    `;
+    const params = [year];
+
+    if (month) {
+      sql += ` AND p.month = ?`;
+      params.push(month);
+    }
+
+    sql += ` ORDER BY p.id DESC`;
+
+    const records = await query(sql, params);
+    return apiSuccess(records);
+  } catch (err) {
+    return apiError(err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('hr', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { month, year, records } = await request.json();
+
+    if (!month || !year) {
+      return apiError('Month and year are required', 400);
+    }
+
+    // Auto-generate draft payroll for all active employees if records not specified
+    let employeeList = records;
+    if (!employeeList || !Array.isArray(employeeList) || employeeList.length === 0) {
+      const emps = await query(`SELECT id, basic_salary FROM employees WHERE status = 'active'`);
+      employeeList = emps.map(e => ({
+        employee_id: e.id,
+        basic_salary: parseFloat(e.basic_salary),
+        allowances: 0,
+        deductions: 0,
+      }));
+    }
+
+    for (const rec of employeeList) {
+      const basic = parseFloat(rec.basic_salary || 0);
+      const allow = parseFloat(rec.allowances || 0);
+      const deduct = parseFloat(rec.deductions || 0);
+      const net = Math.max(0, basic + allow - deduct);
+
+      const payrollNumber = `PR-${year}${String(month).padStart(2, '0')}-${String(rec.employee_id).padStart(3, '0')}`;
+
+      await query(
+        `INSERT INTO payrolls (
+          payroll_number, employee_id, month, year, basic_salary, allowances, deductions, net_salary, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+        ON DUPLICATE KEY UPDATE 
+          basic_salary = VALUES(basic_salary), allowances = VALUES(allowances), deductions = VALUES(deductions),
+          net_salary = VALUES(net_salary)`,
+        [payrollNumber, rec.employee_id, month, year, basic, allow, deduct, net]
+      );
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'PAYROLL_GENERATED',
+      module: 'hr',
+      details: { month, year, totalRecords: employeeList.length },
+    });
+
+    return apiSuccess(null, `Payroll generated for period ${month}/${year}`);
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('hr', 'approve');
+  if (!authorized) return apiError('Approval permission required for payroll processing', 403);
+
+  try {
+    const { month, year, action } = await request.json(); // action = 'approve' or 'pay'
+
+    if (!month || !year) return apiError('Month and year required', 400);
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const result = await withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        `SELECT SUM(net_salary) as total_payout, COUNT(*) as count 
+         FROM payrolls WHERE month = ? AND year = ?`,
+        [month, year]
+      );
+      const totalPayout = parseFloat(rows[0]?.total_payout || 0);
+
+      if (action === 'pay') {
+        await conn.query(
+          `UPDATE payrolls SET status = 'paid', approved_by = ?, paid_at = NOW() WHERE month = ? AND year = ?`,
+          [user.id, month, year]
+        );
+
+        // Accounting Journal Entry: Debit Salaries Expense (5020), Credit Operating Bank (1020)
+        const journalRes = await postJournalEntry(conn, {
+          entryDate: today,
+          referenceType: 'payroll',
+          referenceId: `PR-${year}${String(month).padStart(2, '0')}`,
+          narration: `Payroll disbursement for period ${month}/${year} (${rows[0]?.count} employees)`,
+          createdBy: user.id,
+          lines: [
+            {
+              accountCode: '5020',
+              debit: totalPayout,
+              credit: 0,
+              description: `Staff salaries and payroll expense ${month}/${year}`,
+            },
+            {
+              accountCode: '1020',
+              debit: 0,
+              credit: totalPayout,
+              description: `Bank disbursement for payroll ${month}/${year}`,
+            },
+          ],
+        });
+
+        return { totalPayout, journalEntry: journalRes.entryNumber };
+      } else {
+        await conn.query(
+          `UPDATE payrolls SET status = 'approved', approved_by = ? WHERE month = ? AND year = ?`,
+          [user.id, month, year]
+        );
+        return { totalPayout };
+      }
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: action === 'pay' ? 'PAYROLL_DISBURSED' : 'PAYROLL_APPROVED',
+      module: 'hr',
+      details: { month, year, ...result },
+    });
+
+    return apiSuccess(result, `Payroll successfully ${action === 'pay' ? 'paid and posted to accounting' : 'approved'}`);
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}

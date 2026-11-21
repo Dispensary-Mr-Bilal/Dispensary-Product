@@ -1,0 +1,102 @@
+# ==========================================
+# ERP DOST — PRODUCTION .GITIGNORE
+# ==========================================
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js Build Outputs & Cache
+.next/
+out/
+build/
+dist/
+
+# Environment Variables & Secrets (Keep template only)
+.env
+.env.*
+.env*.local
+!.env.example
+
+# Backups & Database Dumps (Preserves src/lib/schema.sql)
+backups/
+
+# Application & Debug Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Private Audit & Test Output Artifacts
+latest_prompt.txt
+acceptance_audit_full_matrix.json
+audit_results_summary.json
+extended_audit_results.json
+api_inventory.json
+
+# Exclude Specific Utility Scripts Containing Hardcoded Local Credentials
+scripts/audit_database.js
+scripts/cleanup_test_records.js
+scripts/verify_ui_consistency.js
+
+# Additional utility scripts containing hardcoded live database credentials
+scripts/capture_live_pages.js
+scripts/test_crud_endpoints.js
+scripts/test_settings.js
+scripts/verify_live_dom.js
+
+# Operating System & IDE Metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated diagnostic and audit JSON files
+scripts/*.json
+
+# Scripts containing mock credentials, destructive SQL or internal test workflows
+scripts/capture-admin-modal.js
+scripts/capture-all-auth-v2-screens.js
+scripts/capture-all-new-screens.js
+scripts/capture-all-viewports.js
+scripts/capture-bottom-and-admin.js
+scripts/capture-button-pages.js
+scripts/capture-final-verification.js
+scripts/capture-visual-redesign.js
+scripts/clean-all-remaining-data.js
+scripts/clean-mock-data.js
+scripts/cleanup_isolated_test_db.js
+scripts/debug-admin.js
+scripts/deep-audit-erp.js
+scripts/deep-audit-system.js
+scripts/measure-main-buttons.js
+scripts/migrate-auth-v2.js
+scripts/run_final_comprehensive_audit.js
+scripts/setup_test_db.js
+scripts/simulate_client_onboarding.js
+scripts/test-auth-and-pages.js
+scripts/test-complete-auth-lifecycle.js
+scripts/test-login-flow.js
+scripts/test-provision-and-auth.js
+scripts/test_acceptance_full_matrix.js
+scripts/verify-all-enhancements.js
+scripts/verify-button-visuals.js
+scripts/verify-rbac-roles.js
+scripts/verify-ui-fixes.js
+scripts/verify_final_release_gate.js
+
+# Internal engineering audit reports
+DISPENSARY_ERP_COMPLETE_SYSTEM_AUDIT_AND_IMPLEMENTATION_REPORT.md
+ERP_DOST_COMPLETE_16_MODULE_FUNCTIONAL_AUDIT_AND_PRE_PUSH_ACCEPTANCE_REPORT.md
+ERP_DOST_FINAL_CLIENT_HANDOVER_READINESS_REPORT.md
+ERP_DOST_FINAL_COMPLETE_INDEPENDENT_AUDIT.md
+ERP_DOST_FINAL_FUNCTIONAL_AUDIT_AND_COMPLETION_REPORT.md
+ERP_DOST_FINAL_RBAC_EDGE_CASE_VERIFICATION.md
+ERP_DOST_FINAL_RBAC_SOURCE_VERIFICATION.md
+ERP_DOST_FINAL_SECURITY_AND_PRODUCTION_ACCEPTANCE_REPORT.md
+ERP_DOST_FINAL_TARGETED_DEFECT_VERIFICATION.md
+ERP_DOST_INDEPENDENT_FINAL_PRE_PUSH_VERIFICATION.md
+ERP_DOST_REAL_DATA_AND_FINAL_UI_VERIFICATION_REPORT.md

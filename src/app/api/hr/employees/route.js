@@ -1,0 +1,144 @@
+// Module 11: HR Employees API Route Handler
+import { query } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { EmployeeSchema } from '@/lib/validation';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('hr', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const employees = await query(`SELECT * FROM employees ORDER BY id ASC`);
+    return apiSuccess(employees);
+  } catch (err) {
+    return apiError(err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('hr', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const validated = EmployeeSchema.parse(body);
+
+    const [countRows] = await query(`SELECT COUNT(*) as count FROM employees`);
+    const count = (countRows?.count || 0) + 1;
+    const employeeCode = `EMP-${String(count).padStart(3, '0')}`;
+
+    const result = await query(
+      `INSERT INTO employees (
+        employee_code, first_name, last_name, designation, department,
+        hire_date, basic_salary, phone, email, cnic, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+      [
+        employeeCode,
+        validated.first_name,
+        validated.last_name,
+        validated.designation,
+        validated.department,
+        validated.hire_date,
+        validated.basic_salary,
+        validated.phone,
+        validated.email || null,
+        validated.cnic || null,
+      ]
+    );
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'EMPLOYEE_CREATE',
+      module: 'hr',
+      recordId: result.insertId,
+      details: { employeeCode, name: `${validated.first_name} ${validated.last_name}` },
+    });
+
+    return apiSuccess({ id: result.insertId, employeeCode }, 'Employee onboarded successfully', 201);
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('hr', 'edit');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { id, first_name, last_name, designation, department, hire_date, basic_salary, phone, email, cnic, status } = body;
+
+    if (!id) return apiError('Employee ID is required', 400);
+
+    const [existing] = await query(`SELECT * FROM employees WHERE id = ?`, [id]);
+    if (!existing) return apiError('Employee not found', 404);
+
+    const updates = [];
+    const params = [];
+
+    if (first_name !== undefined) { updates.push('first_name = ?'); params.push(first_name.trim()); }
+    if (last_name !== undefined) { updates.push('last_name = ?'); params.push(last_name.trim()); }
+    if (designation !== undefined) { updates.push('designation = ?'); params.push(designation.trim()); }
+    if (department !== undefined) { updates.push('department = ?'); params.push(department.trim()); }
+    if (hire_date !== undefined) { updates.push('hire_date = ?'); params.push(hire_date); }
+    if (basic_salary !== undefined) { updates.push('basic_salary = ?'); params.push(parseFloat(basic_salary)); }
+    if (phone !== undefined) { updates.push('phone = ?'); params.push(phone ? phone.trim() : null); }
+    if (email !== undefined) { updates.push('email = ?'); params.push(email ? email.trim() : null); }
+    if (cnic !== undefined) { updates.push('cnic = ?'); params.push(cnic ? cnic.trim() : null); }
+    if (status !== undefined) { updates.push('status = ?'); params.push(status); }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await query(`UPDATE employees SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'EMPLOYEE_UPDATED',
+      module: 'hr',
+      recordId: id,
+      details: { updatedFields: updates },
+    });
+
+    return apiSuccess({ id }, 'Employee record updated successfully');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function DELETE(request) {
+  const { authorized, user } = await authorize('hr', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return apiError('Employee ID is required', 400);
+
+    const [existing] = await query(`SELECT * FROM employees WHERE id = ?`, [id]);
+    if (!existing) return apiError('Employee not found', 404);
+
+    await query(`UPDATE employees SET status = 'terminated' WHERE id = ?`, [id]);
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'EMPLOYEE_TERMINATED',
+      module: 'hr',
+      recordId: id,
+      details: { employee_code: existing.employee_code },
+    });
+
+    return apiSuccess(null, 'Employee record deactivated/terminated successfully');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}

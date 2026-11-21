@@ -1,0 +1,96 @@
+// Module 09: Journal Entries & General Ledger API Route Handler
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { postJournalEntry } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('finance', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const { searchParams } = new URL(request.url);
+  const accountId = searchParams.get('accountId');
+  const fromDate = searchParams.get('fromDate');
+  const toDate = searchParams.get('toDate');
+
+  try {
+    let sql = `
+      SELECT je.*, u.full_name as created_by_name
+      FROM journal_entries je
+      LEFT JOIN users u ON je.created_by = u.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (fromDate) {
+      sql += ` AND je.entry_date >= ?`;
+      params.push(fromDate);
+    }
+    if (toDate) {
+      sql += ` AND je.entry_date <= ?`;
+      params.push(toDate);
+    }
+
+    sql += ` ORDER BY je.id DESC LIMIT 50`;
+
+    const entries = await query(sql, params);
+
+    for (const jrn of entries) {
+      jrn.lines = await query(
+        `SELECT jel.*, coa.account_code, coa.account_name, coa.account_type
+         FROM journal_entry_lines jel
+         JOIN chart_of_accounts coa ON jel.account_id = coa.id
+         WHERE jel.journal_entry_id = ?`,
+        [jrn.id]
+      );
+    }
+
+    return apiSuccess(entries);
+  } catch (err) {
+    console.error('Fetch journals error:', err);
+    return apiError(err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('finance', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { entry_date, narration, lines, reference_type, reference_id } = await request.json();
+
+    if (!narration || !lines || !Array.isArray(lines) || lines.length < 2) {
+      return apiError('Narration and at least two journal lines (debit & credit) are required', 400);
+    }
+
+    const result = await withTransaction(async (conn) => {
+      return await postJournalEntry(conn, {
+        entryDate: entry_date || new Date().toISOString().split('T')[0],
+        referenceType: reference_type || 'manual_entry',
+        referenceId: reference_id || 'MANUAL',
+        narration,
+        lines,
+        createdBy: user.id,
+      });
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'JOURNAL_POSTED',
+      module: 'finance',
+      recordId: result.journalEntryId,
+      details: result,
+    });
+
+    return apiSuccess(result, 'Balanced journal entry posted successfully', 201);
+  } catch (err) {
+    console.error('Journal entry error:', err);
+    return apiError(err.message, 400);
+  }
+}

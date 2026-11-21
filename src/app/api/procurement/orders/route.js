@@ -1,0 +1,107 @@
+// Module 10: Purchase Orders API Route Handler
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { generatePONumber } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('procurement', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const orders = await query(
+      `SELECT po.*, s.supplier_name, s.supplier_code, u.full_name as created_by_name
+       FROM purchase_orders po
+       JOIN suppliers s ON po.supplier_id = s.id
+       LEFT JOIN users u ON po.created_by = u.id
+       ORDER BY po.id DESC`
+    );
+
+    for (const po of orders) {
+      po.items = await query(`SELECT * FROM purchase_order_items WHERE purchase_order_id = ?`, [po.id]);
+    }
+
+    return apiSuccess(orders);
+  } catch (err) {
+    return apiError(err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('procurement', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { supplier_id, order_date, expected_date, items, tax_amount } = await request.json();
+
+    if (!supplier_id || !items || !Array.isArray(items) || items.length === 0) {
+      return apiError('Supplier ID and items are required', 400);
+    }
+
+    const result = await withTransaction(async (conn) => {
+      let subtotal = 0;
+      for (const item of items) {
+        subtotal += parseFloat(item.unit_price) * parseInt(item.quantity, 10);
+      }
+      const tax = parseFloat(tax_amount || 0);
+      const grandTotal = subtotal + tax;
+
+      const poNumber = await generatePONumber();
+
+      const [poRes] = await conn.query(
+        `INSERT INTO purchase_orders (
+          po_number, supplier_id, order_date, expected_date, subtotal, tax_amount, grand_total, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
+        [poNumber, supplier_id, order_date || new Date().toISOString().split('T')[0], expected_date || null, subtotal, tax, grandTotal, user.id]
+      );
+      const poId = poRes.insertId;
+
+      for (const item of items) {
+        const itemTotal = parseFloat(item.unit_price) * parseInt(item.quantity, 10);
+        await conn.query(
+          `INSERT INTO purchase_order_items (purchase_order_id, item_type, item_id, item_name, quantity, unit_price, total_price)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [poId, item.item_type || 'medicine', item.item_id || 0, item.item_name, item.quantity, item.unit_price, itemTotal]
+        );
+      }
+
+      return { poId, poNumber, grandTotal };
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'PO_CREATE',
+      module: 'procurement',
+      recordId: result.poId,
+      details: result,
+    });
+
+    return apiSuccess(result, 'Purchase order generated successfully', 201);
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('procurement', 'approve');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { id, status } = await request.json();
+
+    await query(
+      `UPDATE purchase_orders SET status = ?, approved_by = ?, approved_at = NOW() WHERE id = ?`,
+      [status, user.id, id]
+    );
+
+    return apiSuccess(null, `Purchase order status updated to ${status}`);
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}

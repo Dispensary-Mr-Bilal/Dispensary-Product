@@ -1,0 +1,147 @@
+// First-Time SuperAdmin Setup Route Handler
+import { query, pool } from '@/lib/db';
+import { hashPassword, setSessionCookie } from '@/lib/auth';
+import { apiSuccess, apiError } from '@/lib/security';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET() {
+  try {
+    const rows = await query(`SELECT COUNT(*) as adminCount FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin'`);
+    const totalUsers = await query(`SELECT COUNT(*) as userCount FROM users`);
+    const hasSuperAdmin = (rows[0]?.adminCount || 0) > 0 || (totalUsers[0]?.userCount || 0) > 0;
+
+    return apiSuccess({
+      needsSetup: !hasSuperAdmin,
+      hasSuperAdmin,
+    });
+  } catch (err) {
+    console.error('Setup status check error:', err);
+    return apiError('Database service is initializing or unreachable. Please verify MySQL service is running: ' + err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  let connection = null;
+  try {
+    const body = await request.json();
+    const fullName = (body.fullName || body.full_name || '').trim();
+    const username = (body.username || '').trim();
+    const email = (body.email || '').trim().toLowerCase();
+    const password = body.password || '';
+    const confirmPassword = body.confirmPassword || body.confirm_password || '';
+    const phone = (body.phone || '').trim();
+    const clinicName = (body.clinicName || body.clinic_name || '').trim();
+
+    // 1. Validation
+    if (!fullName || !username || !email || !password) {
+      return apiError('Full Name, Username, Email, and Password are required', 400);
+    }
+
+    if (username.length < 3) {
+      return apiError('Username must be at least 3 characters long', 400);
+    }
+
+    if (!/^[a-zA-Z0-9_.-]+$/.test(username)) {
+      return apiError('Username may only contain letters, numbers, dots, and underscores', 400);
+    }
+
+    if (!email.includes('@') || !email.includes('.')) {
+      return apiError('Please provide a valid email address', 400);
+    }
+
+    if (password.length < 8) {
+      return apiError('Password must be at least 8 characters long for clinical ERP security', 400);
+    }
+
+    if (password !== confirmPassword) {
+      return apiError('Password and confirmation password do not match', 400);
+    }
+
+    // 2. Strict Check: If ANY SuperAdmin or user already exists, permanently reject!
+    const existingAdmin = await query(`SELECT id FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin' LIMIT 1`);
+    if (existingAdmin && existingAdmin.length > 0) {
+      return apiError('Initial system setup is already completed. Public registration of SuperAdmin is permanently locked.', 403);
+    }
+
+    // Check unique email and username
+    const duplicates = await query(
+      `SELECT username, email FROM users WHERE LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?) LIMIT 1`,
+      [username, email]
+    );
+    if (duplicates && duplicates.length > 0) {
+      return apiError('Username or email is already registered in the system', 400);
+    }
+
+    // 3. Hash password
+    const passwordHash = await hashPassword(password);
+
+    // 4. Database Transaction
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    // Double check inside transaction with row lock
+    const [txCheck] = await connection.query(`SELECT id FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin' FOR UPDATE`);
+    if (txCheck && txCheck.length > 0) {
+      await connection.rollback();
+      return apiError('Setup already completed. Concurrency lock prevented duplicate SuperAdmin creation.', 403);
+    }
+
+    const [insertResult] = await connection.query(
+      `INSERT INTO users (username, email, password_hash, full_name, phone, role, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'SuperAdmin', 'active', NOW(), NOW())`,
+      [username, email, passwordHash, fullName, phone || null]
+    );
+
+    if (clinicName) {
+      await connection.query(
+        `UPDATE system_settings SET setting_value = ? WHERE setting_key = 'clinic_name'`,
+        [clinicName]
+      );
+    }
+
+    await connection.commit();
+
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const userAgent = request.headers.get('user-agent') || 'Browser Session';
+
+    const sessionPayload = {
+      id: insertResult.insertId,
+      username,
+      email,
+      fullName,
+      role: 'SuperAdmin',
+      designationName: null,
+      departmentName: null,
+      branchName: null,
+    };
+
+    await setSessionCookie(sessionPayload, { ip, userAgent });
+
+    await logAudit({
+      userId: insertResult.insertId,
+      userName: username,
+      action: 'INITIAL_SUPERADMIN_SETUP',
+      module: 'administration',
+      recordId: insertResult.insertId,
+      details: { username, email, fullName, role: 'SuperAdmin' },
+    });
+
+    return apiSuccess(
+      { user: sessionPayload },
+      'SuperAdmin account created and authenticated successfully! Redirecting to Dashboard...',
+      201
+    );
+  } catch (err) {
+    if (connection) {
+      try { await connection.rollback(); } catch {}
+    }
+    console.error('SuperAdmin setup error:', err);
+    return apiError('Initial setup failed: ' + err.message, 500);
+  } finally {
+    if (connection) connection.release();
+  }
+}

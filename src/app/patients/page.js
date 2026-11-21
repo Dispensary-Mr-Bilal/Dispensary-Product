@@ -1,0 +1,488 @@
+'use client';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge
+} from 'lucide-react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Modal } from '@/components/ui/Modal';
+
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+
+export default function PatientsPage() {
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState(null);
+  const [patientDetails, setPatientDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [printCardPatient, setPrintCardPatient] = useState(null);
+
+  const [formData, setFormData] = useState({
+    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
+    phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
+    guardian_name: '', guardian_phone: '', emergency_contact_name: '',
+    emergency_contact_phone: '', referral_source: 'Walk-in',
+    allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+  });
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] = useState(null);
+
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false);
+  const [mergeData, setMergeData] = useState({ primary_patient_id: '', merged_patient_id: '', reason: '' });
+  const [mergeError, setMergeError] = useState('');
+  const [merging, setMerging] = useState(false);
+
+  const fetchPatients = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=15`);
+      const json = await res.json();
+      if (json.success) {
+        setPatients(json.data.patients || []);
+        setTotalPages(json.data.pagination?.totalPages || 1);
+      }
+    } catch (err) {
+      console.error('Error fetching patients:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, page]);
+
+  useEffect(() => { fetchPatients(); }, [fetchPatients]);
+
+  const handleOpenDetails = async (patient) => {
+    setSelectedPatient(patient);
+    setLoadingDetails(true);
+    try {
+      const res = await fetch(`/api/patients/${patient.id}`);
+      const json = await res.json();
+      if (json.success) setPatientDetails(json.data);
+    } catch (err) {
+      console.error('Error fetching patient details:', err);
+    } finally {
+      setLoadingDetails(false);
+    }
+  };
+
+  const resetForm = () => setFormData({
+    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
+    phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
+    guardian_name: '', guardian_phone: '', emergency_contact_name: '',
+    emergency_contact_phone: '', referral_source: 'Walk-in',
+    allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+  });
+
+  const handleCreatePatient = async (allowDuplicate = false) => {
+    setFormError('');
+    setDuplicateWarning(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/patients', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, allow_duplicate: allowDuplicate }),
+      });
+      const json = await res.json();
+      if (res.status === 409) { setDuplicateWarning(json.message); return; }
+      if (!res.ok || !json.success) { setFormError(json.message || 'Failed to register patient'); return; }
+      setIsAddModalOpen(false);
+      resetForm();
+      fetchPatients();
+    } catch (err) {
+      setFormError('Submission error: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleMergeSubmit = async (e) => {
+    e.preventDefault();
+    setMergeError('');
+    setMerging(true);
+    try {
+      const res = await fetch('/api/patients/merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mergeData),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Failed to merge patient');
+      setIsMergeModalOpen(false);
+      setMergeData({ primary_patient_id: '', merged_patient_id: '', reason: '' });
+      fetchPatients();
+    } catch (err) {
+      setMergeError(err.message);
+    } finally {
+      setMerging(false);
+    }
+  };
+
+  const setF = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
+
+  return (
+    <AppLayout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Patient Master Index & Registry"
+          subtitle="Demographics, Medical Record Numbers (MRN), allergy profiles and visit history"
+          breadcrumb={['Clinical', 'Patients']}
+          actions={
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setIsMergeModalOpen(true)}>
+                <GitMerge className="w-4 h-4 mr-1.5" /> Merge Duplicate
+              </Button>
+              <Button variant="primary" onClick={() => setIsAddModalOpen(true)}>
+                <UserPlus className="w-4 h-4 mr-1.5" /> Register New Patient
+              </Button>
+            </div>
+          }
+        />
+
+        {/* Search + Filter Bar */}
+        <div className="flex items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+          <SearchInput
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search by MRN, Name, Phone, or CNIC..."
+            className="flex-1"
+          />
+          <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+            {patients.length} record{patients.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+
+        {/* Table */}
+        <Card noPadding>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60">
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MRN</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Full Name</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Gender / DOB</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Blood Group</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Allergies</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {loading ? (
+                  <tr><td colSpan="7" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
+                ) : patients.length === 0 ? (
+                  <tr><td colSpan="7">
+                    <EmptyState icon={Users} title="No patients registered" description='Click "Register New Patient" to add your first patient.' />
+                  </td></tr>
+                ) : patients.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-teal-700 dark:text-[#08C5CF] text-xs">{p.mrn}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 block">{p.first_name} {p.last_name}</span>
+                      {p.cnic && <span className="text-[10px] text-slate-400 dark:text-slate-500">CNIC: {p.cnic}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
+                      <span>{p.gender}</span>
+                      <span className="text-slate-400 dark:text-slate-500 block text-xs">{p.dob}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1 text-sm text-slate-700 dark:text-slate-300">
+                        <Phone className="w-3 h-3 text-slate-400" /><span>{p.phone}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3"><Badge variant="purple">{p.blood_group || 'Unspecified'}</Badge></td>
+                    <td className="px-4 py-3">
+                      {p.allergies ? (
+                        <span className="text-rose-600 dark:text-rose-400 font-medium text-xs flex items-center gap-1">
+                          <ShieldAlert className="w-3 h-3" />{p.allergies}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 text-xs">None recorded</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Button variant="outline" size="sm" onClick={() => handleOpenDetails(p)}>
+                          <Eye className="w-3 h-3" /> View
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setPrintCardPatient(p)} title="Print Patient Card">
+                          <Printer className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-navy-800 flex items-center justify-between">
+              <span className="text-xs text-slate-500 dark:text-slate-400">Page {page} of {totalPages}</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
+                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        {/* Register Patient Modal */}
+        <Modal
+          isOpen={isAddModalOpen}
+          onClose={() => { setIsAddModalOpen(false); resetForm(); setFormError(''); setDuplicateWarning(null); }}
+          title="Register New Patient"
+          size="lg"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setIsAddModalOpen(false); resetForm(); }}>Cancel</Button>
+              <Button variant="primary" loading={submitting} onClick={() => handleCreatePatient(false)}>Save & Generate MRN</Button>
+            </>
+          }
+        >
+          {formError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" /><span>{formError}</span>
+            </div>
+          )}
+          {duplicateWarning && (
+            <div className="mb-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-300 text-xs space-y-3">
+              <div className="flex items-center gap-2 font-bold"><AlertCircle className="w-4 h-4 text-amber-600" /> Potential Duplicate Detected</div>
+              <p>{duplicateWarning}</p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setDuplicateWarning(null)}>Cancel</Button>
+                <Button variant="primary" size="sm" onClick={() => handleCreatePatient(true)}>Proceed (Different Person)</Button>
+              </div>
+            </div>
+          )}
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>First Name <span className="text-rose-500">*</span></label><input type="text" required value={formData.first_name} onChange={(e) => setF('first_name', e.target.value)} className={inputCls} placeholder="John" /></div>
+              <div><label className={labelCls}>Last Name <span className="text-rose-500">*</span></label><input type="text" required value={formData.last_name} onChange={(e) => setF('last_name', e.target.value)} className={inputCls} placeholder="Doe" /></div>
+              <div><label className={labelCls}>Gender <span className="text-rose-500">*</span></label>
+                <select value={formData.gender} onChange={(e) => setF('gender', e.target.value)} className={inputCls}>
+                  <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>Date of Birth <span className="text-rose-500">*</span></label><input type="date" required value={formData.dob} onChange={(e) => setF('dob', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Phone <span className="text-rose-500">*</span></label><input type="text" required value={formData.phone} onChange={(e) => setF('phone', e.target.value)} className={inputCls} placeholder="+1 555-0192" /></div>
+              <div><label className={labelCls}>CNIC / National ID</label><input type="text" value={formData.cnic} onChange={(e) => setF('cnic', e.target.value)} className={inputCls} placeholder="42101-1234567-1" /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>Blood Group</label>
+                <select value={formData.blood_group} onChange={(e) => setF('blood_group', e.target.value)} className={inputCls}>
+                  {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(g => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Email</label><input type="email" value={formData.email} onChange={(e) => setF('email', e.target.value)} className={inputCls} placeholder="patient@example.com" /></div>
+              <div><label className={labelCls}>Referral Source</label><input type="text" value={formData.referral_source} onChange={(e) => setF('referral_source', e.target.value)} className={inputCls} placeholder="Walk-in" /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label className={labelCls}>Emergency Contact</label><input type="text" value={formData.emergency_contact_name} onChange={(e) => setF('emergency_contact_name', e.target.value)} className={inputCls} placeholder="Name & Contact" /></div>
+              <div><label className={labelCls}>Guardian (for minors)</label><input type="text" value={formData.guardian_name} onChange={(e) => setF('guardian_name', e.target.value)} className={inputCls} placeholder="Parent or Guardian" /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-rose-700 dark:text-rose-400 mb-1">Known Drug / Food Allergies</label>
+                <input type="text" value={formData.allergies} onChange={(e) => setF('allergies', e.target.value)} className={`${inputCls} border-rose-200 dark:border-rose-800`} placeholder="e.g. Penicillin, Sulfa" />
+              </div>
+              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={formData.chronic_conditions} onChange={(e) => setF('chronic_conditions', e.target.value)} className={inputCls} placeholder="e.g. Hypertension, Diabetes" /></div>
+            </div>
+          </div>
+        </Modal>
+
+        {/* Patient Detail Modal */}
+        <Modal
+          isOpen={!!selectedPatient}
+          onClose={() => { setSelectedPatient(null); setPatientDetails(null); }}
+          title={selectedPatient ? `${selectedPatient.first_name} ${selectedPatient.last_name} (${selectedPatient.mrn})` : ''}
+          size="lg"
+        >
+          {loadingDetails ? (
+            <div className="py-12 flex flex-col items-center gap-3"><LoadingSpinner size="lg" /><p className="text-sm text-slate-500">Loading clinical record...</p></div>
+          ) : patientDetails ? (
+            <div className="space-y-6 text-sm">
+              <div className="p-4 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">MRN</span><span className="font-bold text-slate-900 dark:text-slate-100">{patientDetails.patient?.mrn}</span></div>
+                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Phone</span><span className="font-semibold text-slate-800 dark:text-slate-200">{patientDetails.patient?.phone}</span></div>
+                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Blood Group</span><Badge variant="purple">{patientDetails.patient?.blood_group || 'N/A'}</Badge></div>
+                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Allergies</span><span className="font-bold text-rose-600 dark:text-rose-400">{patientDetails.patient?.allergies || 'None'}</span></div>
+              </div>
+              {/* Visits */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#08C5CF]" /> Consultation Visits ({patientDetails.visits?.length || 0})
+                </h4>
+                {patientDetails.visits?.length > 0 ? (
+                  <div className="space-y-2">
+                    {patientDetails.visits.map((v) => (
+                      <div key={v.id} className="p-3 bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded-lg">
+                        <div className="flex justify-between items-start mb-1">
+                          <span className="font-bold text-slate-900 dark:text-slate-100">{v.doctor_name} <span className="text-slate-400 dark:text-slate-500 font-normal">({v.specialty})</span></span>
+                          <span className="text-slate-500 font-mono text-xs">{v.visit_date}</span>
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-300 text-xs"><strong>Complaint:</strong> {v.chief_complaint}</p>
+                        {v.diagnosis && <p className="text-teal-700 dark:text-[#08C5CF] font-medium text-xs"><strong>Diagnosis:</strong> {v.diagnosis}</p>}
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-slate-400 dark:text-slate-500 italic text-sm">No consultation visits recorded yet.</p>}
+              </div>
+              {/* Prescriptions */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-blue-600" /> Prescriptions ({patientDetails.prescriptions?.length || 0})
+                </h4>
+                {patientDetails.prescriptions?.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {patientDetails.prescriptions.map((rx) => (
+                      <div key={rx.id} className="p-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded flex justify-between items-center">
+                        <div><span className="font-bold text-slate-800 dark:text-slate-200">{rx.prescription_number}</span> <span className="text-slate-500 dark:text-slate-400">Dr. {rx.doctor_name}</span></div>
+                        <Badge variant={rx.status === 'dispensed' ? 'success' : 'warning'}>{rx.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-slate-400 dark:text-slate-500 italic text-sm">No prescriptions issued yet.</p>}
+              </div>
+              {/* Invoices */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-emerald-600" /> Invoices ({patientDetails.invoices?.length || 0})
+                </h4>
+                {patientDetails.invoices?.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {patientDetails.invoices.map((inv) => (
+                      <div key={inv.id} className="p-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded flex justify-between items-center">
+                        <div><span className="font-bold text-slate-800 dark:text-slate-200">{inv.invoice_number}</span> <span className="text-slate-500 dark:text-slate-400 uppercase text-xs">({inv.invoice_type})</span></div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-bold text-slate-900 dark:text-slate-100">${parseFloat(inv.grand_total || 0).toFixed(2)}</span>
+                          <Badge variant={inv.payment_status === 'paid' ? 'success' : 'danger'}>{inv.payment_status}</Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-slate-400 dark:text-slate-500 italic text-sm">No billing records yet.</p>}
+              </div>
+            </div>
+          ) : null}
+        </Modal>
+
+        {/* Print Card Modal */}
+        <Modal isOpen={!!printCardPatient} onClose={() => setPrintCardPatient(null)} title="Patient ID Card" size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setPrintCardPatient(null)}>Close</Button>
+              <Button variant="primary" onClick={() => window.print()}><Printer className="w-3.5 h-3.5" /> Print Card</Button>
+            </>
+          }
+        >
+          {printCardPatient && (
+            <div className="p-6 bg-gradient-to-tr from-slate-900 to-slate-800 text-white rounded-xl shadow-lg border border-slate-700 print-card">
+              <div className="flex justify-between items-start border-b border-slate-700 pb-3 mb-3">
+                <div>
+                  <h3 className="font-bold text-sm tracking-wide text-[#08C5CF]">DISPENSARY ERP</h3>
+                  <p className="text-[10px] text-slate-400">Official Patient Clinical Card</p>
+                </div>
+                <span className="text-xs font-mono font-bold bg-[#08C5CF]/20 text-teal-300 px-2 py-0.5 rounded border border-[#08C5CF]/30">{printCardPatient.mrn}</span>
+              </div>
+              <div className="space-y-1.5 text-xs">
+                <div><span className="text-slate-400 text-[10px] block">Full Name</span><span className="text-base font-bold text-white">{printCardPatient.first_name} {printCardPatient.last_name}</span></div>
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div><span className="text-slate-400 block text-[10px]">Gender / DOB</span><span>{printCardPatient.gender} • {printCardPatient.dob}</span></div>
+                  <div><span className="text-slate-400 block text-[10px]">Blood Group</span><span className="font-bold text-teal-300">{printCardPatient.blood_group || 'N/A'}</span></div>
+                </div>
+                <div className="pt-2 border-t border-slate-700/80 flex justify-between text-[10px] text-slate-400">
+                  <span>Emergency: {printCardPatient.phone}</span>
+                  <span>Dispensary ERP OPD</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        {/* 3. Patient Duplicate Merge Modal */}
+        <Modal
+          isOpen={isMergeModalOpen}
+          onClose={() => setIsMergeModalOpen(false)}
+          title="Safe Patient Record Merge Review"
+          subtitle="Consolidate duplicate patient records while preserving complete clinical, lab, prescription, and billing histories"
+          size="md"
+        >
+          {mergeError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{mergeError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleMergeSubmit} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Target Primary Patient (Record to Keep) *</label>
+              <select
+                required
+                value={mergeData.primary_patient_id}
+                onChange={(e) => setMergeData({ ...mergeData, primary_patient_id: e.target.value })}
+                className={inputCls}
+              >
+                <option value="">-- Choose Primary Patient --</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelCls}>Duplicate Patient (Record to Merge & Deactivate) *</label>
+              <select
+                required
+                value={mergeData.merged_patient_id}
+                onChange={(e) => setMergeData({ ...mergeData, merged_patient_id: e.target.value })}
+                className={inputCls}
+              >
+                <option value="">-- Choose Duplicate Patient --</option>
+                {patients
+                  .filter((p) => String(p.id) !== String(mergeData.primary_patient_id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>
+                  ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelCls}>Reason for Merge & Clinical Justification *</label>
+              <textarea
+                required
+                rows={3}
+                value={mergeData.reason}
+                onChange={(e) => setMergeData({ ...mergeData, reason: e.target.value })}
+                placeholder="e.g., Duplicate record created during walk-in visit with misspelled last name."
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm"
+              />
+            </div>
+
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-[11px] text-amber-800 dark:text-amber-300">
+              ⚠️ <strong>Safe Merge Guarantee:</strong> All appointments, consultations, prescriptions, lab orders, and financial invoices from the duplicate patient will be transferred to the primary patient. The duplicate record will be archived.
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-navy-700">
+              <Button variant="outline" type="button" onClick={() => setIsMergeModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" type="submit" disabled={merging}>
+                {merging ? 'Merging Records...' : 'Confirm & Execute Merge'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      </div>
+    </AppLayout>
+  );
+}

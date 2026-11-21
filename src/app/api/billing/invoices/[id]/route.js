@@ -1,0 +1,51 @@
+// Module 08: Single Invoice Details & Receipts Route Handler
+import { query } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request, { params }) {
+  const { authorized, user } = await authorize('billing', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const invoiceId = parseInt(params.id, 10);
+  if (!invoiceId) return apiError('Invalid invoice ID', 400);
+
+  try {
+    const rows = await query(
+      `SELECT i.*,
+              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.gender, p.dob, p.phone as patient_phone, p.address as patient_address,
+              u.full_name as cashier_name
+       FROM invoices i
+       JOIN patients p ON i.patient_id = p.id
+       LEFT JOIN users u ON i.cashier_id = u.id
+       WHERE i.id = ? LIMIT 1`,
+      [invoiceId]
+    );
+
+    if (rows.length === 0) return apiError('Invoice not found', 404);
+
+    const invoice = rows[0];
+
+    invoice.items = await query(
+      `SELECT * FROM invoice_items WHERE invoice_id = ?`,
+      [invoiceId]
+    );
+
+    invoice.payments = await query(
+      `SELECT p.*, u.full_name as cashier_name
+       FROM payments p
+       LEFT JOIN users u ON p.cashier_id = u.id
+       WHERE p.invoice_id = ?
+       ORDER BY p.id ASC`,
+      [invoiceId]
+    );
+
+    return apiSuccess(invoice);
+  } catch (err) {
+    return apiError(err.message, 500);
+  }
+}

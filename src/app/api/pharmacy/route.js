@@ -1,0 +1,182 @@
+// Module 06: Pharmacy Medicine Master API Route Handler
+import { query } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { MedicineSchema } from '@/lib/validation';
+import { logAudit } from '@/lib/audit';
+
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('pharmacy', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const { searchParams } = new URL(request.url);
+  const search = searchParams.get('search') || '';
+  const category = searchParams.get('category');
+
+  try {
+    let sql = `
+      SELECT m.*,
+             COALESCE(SUM(b.current_qty), 0) as total_stock,
+             COALESCE(SUM(b.current_qty * b.selling_price), 0) as stock_valuation
+      FROM medicines m
+      LEFT JOIN medicine_batches b ON m.id = b.medicine_id AND b.status = 'available' AND b.current_qty > 0
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (category) {
+      sql += ` AND m.category = ?`;
+      params.push(category);
+    }
+    if (search) {
+      sql += ` AND (m.brand_name LIKE ? OR m.generic_name LIKE ? OR m.item_code LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    sql += ` GROUP BY m.id ORDER BY m.brand_name ASC`;
+
+    const medicines = await query(sql, params);
+
+    // Attach active batches sorted by FEFO (First Expired First Out)
+    for (const med of medicines) {
+      med.batches = await query(
+        `SELECT id, batch_number, expiry_date, purchase_rate, selling_price, current_qty, status
+         FROM medicine_batches
+         WHERE medicine_id = ? AND current_qty > 0 AND status = 'available'
+         ORDER BY expiry_date ASC`,
+        [med.id]
+      );
+    }
+
+    return apiSuccess(medicines);
+  } catch (err) {
+    console.error('Fetch medicines error:', err);
+    return apiError('Failed to fetch medicines: ' + err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('pharmacy', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const validated = MedicineSchema.parse(body);
+
+    const [countRows] = await query(`SELECT COUNT(*) as count FROM medicines`);
+    const count = (countRows?.count || 0) + 1;
+    const itemCode = `MED-${String(count).padStart(4, '0')}`;
+
+    const result = await query(
+      `INSERT INTO medicines (
+        item_code, generic_name, brand_name, category, strength, unit, manufacturer, min_reorder_level, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+      [
+        itemCode,
+        validated.generic_name,
+        validated.brand_name,
+        validated.category,
+        validated.strength || null,
+        validated.unit || 'Pcs',
+        validated.manufacturer || null,
+        validated.min_reorder_level,
+      ]
+    );
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'MEDICINE_CREATE',
+      module: 'pharmacy',
+      recordId: result.insertId,
+      details: { itemCode, brandName: validated.brand_name },
+    });
+
+    return apiSuccess({ id: result.insertId, itemCode }, 'Medicine added successfully', 201);
+  } catch (err) {
+    console.error('Create medicine error:', err);
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('pharmacy', 'edit');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { id, brand_name, generic_name, category, strength, unit, manufacturer, min_reorder_level } = body;
+
+    if (!id) return apiError('Medicine ID is required', 400);
+
+    const [existing] = await query(`SELECT * FROM medicines WHERE id = ?`, [id]);
+    if (!existing) return apiError('Medicine not found', 404);
+
+    const updates = [];
+    const params = [];
+
+    if (brand_name !== undefined) { updates.push('brand_name = ?'); params.push(brand_name.trim()); }
+    if (generic_name !== undefined) { updates.push('generic_name = ?'); params.push(generic_name.trim()); }
+    if (category !== undefined) { updates.push('category = ?'); params.push(category.trim()); }
+    if (strength !== undefined) { updates.push('strength = ?'); params.push(strength ? strength.trim() : null); }
+    if (unit !== undefined) { updates.push('unit = ?'); params.push(unit ? unit.trim() : 'Pcs'); }
+    if (manufacturer !== undefined) { updates.push('manufacturer = ?'); params.push(manufacturer ? manufacturer.trim() : null); }
+    if (min_reorder_level !== undefined) { updates.push('min_reorder_level = ?'); params.push(parseInt(min_reorder_level, 10) || 0); }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await query(`UPDATE medicines SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'MEDICINE_UPDATED',
+      module: 'pharmacy',
+      recordId: id,
+      details: { updatedFields: updates },
+    });
+
+    return apiSuccess({ id }, 'Medicine updated successfully');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function DELETE(request) {
+  const { authorized, user } = await authorize('pharmacy', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return apiError('Medicine ID is required', 400);
+
+    const [existing] = await query(`SELECT * FROM medicines WHERE id = ?`, [id]);
+    if (!existing) return apiError('Medicine not found', 404);
+
+    const [batches] = await query(`SELECT COUNT(*) as count FROM medicine_batches WHERE medicine_id = ? AND current_qty > 0 AND status = 'available'`, [id]);
+    if (batches && batches[0]?.count > 0) {
+      return apiError('Cannot deactivate medicine with active stock inventory on hand', 400);
+    }
+
+    await query(`UPDATE medicines SET status = 'inactive' WHERE id = ?`, [id]);
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'MEDICINE_DEACTIVATED',
+      module: 'pharmacy',
+      recordId: id,
+      details: { item_code: existing.item_code, brand_name: existing.brand_name },
+    });
+
+    return apiSuccess(null, 'Medicine deactivated successfully');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
