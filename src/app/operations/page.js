@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Activity, Plus, Syringe, CheckCircle2, 
-  AlertCircle, DollarSign, Clock 
+  AlertCircle, DollarSign, Clock, Bed, DoorOpen, Calendar, UserCheck, ShieldAlert
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
@@ -12,17 +12,35 @@ const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border b
 const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
 
 export default function OperationsPage() {
+  const [activeTab, setActiveTab] = useState('requests');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Data states
   const [services, setServices] = useState([]);
   const [requests, setRequests] = useState([]);
   const [patients, setPatients] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('requests');
+  const [doctors, setDoctors] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [beds, setBeds] = useState([]);
+  const [admissions, setAdmissions] = useState([]);
+  const [theaters, setTheaters] = useState([]);
+  const [bookings, setBookings] = useState([]);
 
   // Modals
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [isAddServiceModalOpen, setIsAddServiceModalOpen] = useState(false);
+  const [isAddRoomModalOpen, setIsAddRoomModalOpen] = useState(false);
+  const [isAddBedModalOpen, setIsAddBedModalOpen] = useState(false);
+  const [isAdmitModalOpen, setIsAdmitModalOpen] = useState(false);
+  const [isDischargeModalOpen, setIsDischargeModalOpen] = useState(false);
+  const [selectedAdmission, setSelectedAdmission] = useState(null);
+  const [isBookTheaterModalOpen, setIsBookTheaterModalOpen] = useState(false);
+  const [isAddTheaterModalOpen, setIsAddTheaterModalOpen] = useState(false);
 
-  // New Service Form
+  // Forms
   const [serviceForm, setServiceForm] = useState({
     service_code: '',
     service_name: '',
@@ -31,7 +49,6 @@ export default function OperationsPage() {
     description: '',
   });
 
-  // Request Form
   const [reqForm, setReqForm] = useState({
     patient_id: '',
     service_id: '',
@@ -39,26 +56,91 @@ export default function OperationsPage() {
     notes: 'Standard procedure administration',
   });
 
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [roomForm, setRoomForm] = useState({
+    room_number: '',
+    room_name: '',
+    department: 'General Ward',
+    floor: 'Ground Floor',
+    room_type: 'general',
+    charge_per_day: '50.00',
+    capacity: '2',
+  });
+
+  const [bedForm, setBedForm] = useState({
+    room_id: '',
+    bed_number: '',
+    bed_type: 'standard',
+    daily_charge: '25.00',
+  });
+
+  const [admitForm, setAdmitForm] = useState({
+    patient_id: '',
+    doctor_id: '',
+    room_id: '',
+    bed_id: '',
+    department: 'Inpatient',
+    reason: '',
+    diagnosis: '',
+  });
+
+  const [dischargeForm, setDischargeForm] = useState({
+    discharge_summary: 'Patient discharged in stable condition',
+    discharge_condition: 'Stable',
+  });
+
+  const [theaterForm, setTheaterForm] = useState({
+    theater_code: '',
+    theater_name: '',
+    department: 'Surgery',
+    floor: '2nd Floor',
+  });
+
+  const [bookingForm, setBookingForm] = useState({
+    theater_id: '',
+    patient_id: '',
+    doctor_id: '',
+    procedure_name: '',
+    scheduled_start: '',
+    scheduled_end: '',
+    notes: '',
+  });
 
   const fetchOperationsData = useCallback(async () => {
     try {
       setLoading(true);
-      const [srvRes, reqRes, patRes] = await Promise.all([
-        fetch('/api/operations/services'),
-        fetch('/api/operations/requests'),
-        fetch('/api/patients?limit=100'),
+      const [srvRes, reqRes, patRes, docRes, rmRes, bdRes, admRes, thRes, bkRes] = await Promise.all([
+        fetch('/api/operations/services').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/requests').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/patients?limit=100').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/doctors').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/rooms').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/beds').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/admissions').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/theaters').catch(() => ({ json: () => ({ success: false }) })),
+        fetch('/api/operations/theaters/bookings').catch(() => ({ json: () => ({ success: false }) })),
       ]);
-      const [srvJson, reqJson, patJson] = await Promise.all([
-        srvRes.json(),
-        reqJson.json(),
-        patJson.json(),
+
+      const [srv, req, pat, doc, rm, bd, adm, th, bk] = await Promise.all([
+        srvRes.json().catch(() => ({ success: false })),
+        reqRes.json().catch(() => ({ success: false })),
+        patRes.json().catch(() => ({ success: false })),
+        docRes.json().catch(() => ({ success: false })),
+        rmRes.json().catch(() => ({ success: false })),
+        bdRes.json().catch(() => ({ success: false })),
+        admRes.json().catch(() => ({ success: false })),
+        thRes.json().catch(() => ({ success: false })),
+        bkRes.json().catch(() => ({ success: false })),
       ]);
-      if (srvJson.success) setServices(srvJson.data || []);
-      if (reqJson.success) setRequests(reqJson.data || []);
-      if (patJson.success) setPatients(patJson.data.patients || []);
+
+      if (srv.success) setServices(srv.data || []);
+      if (req.success) setRequests(req.data || []);
+      if (pat.success) setPatients(pat.data?.patients || pat.data || []);
+      if (doc.success) setDoctors(doc.data || []);
+      if (rm.success) setRooms(rm.data || []);
+      if (bd.success) setBeds(bd.data || []);
+      if (adm.success) setAdmissions(adm.data || []);
+      if (th.success) setTheaters(th.data || []);
+      if (bk.success) setBookings(bk.data || []);
     } catch (err) {
       console.error('Error fetching operations data:', err);
     } finally {
@@ -70,6 +152,7 @@ export default function OperationsPage() {
     fetchOperationsData();
   }, [fetchOperationsData]);
 
+  // Handle Procedure Request
   const handleCreateRequest = async (e) => {
     e.preventDefault();
     setError('');
@@ -99,6 +182,7 @@ export default function OperationsPage() {
     }
   };
 
+  // Handle Create Service
   const handleCreateService = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -120,13 +204,185 @@ export default function OperationsPage() {
         setError(json.message || 'Failed to add service');
       } else {
         setIsAddServiceModalOpen(false);
-        setServiceForm({
-          service_code: '',
-          service_name: '',
-          department: 'CLINIC',
-          charge: '0.00',
-          description: '',
-        });
+        setServiceForm({ service_code: '', service_name: '', department: 'CLINIC', charge: '0.00', description: '' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Create Room
+  const handleCreateRoom = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(roomForm),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to create room');
+      } else {
+        setSuccessMsg(`Room '${roomForm.room_number}' created successfully`);
+        setIsAddRoomModalOpen(false);
+        setRoomForm({ room_number: '', room_name: '', department: 'General Ward', floor: 'Ground Floor', room_type: 'general', charge_per_day: '50.00', capacity: '2' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Create Bed
+  const handleCreateBed = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/beds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...bedForm, room_id: parseInt(bedForm.room_id, 10) }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to create bed');
+      } else {
+        setSuccessMsg(`Bed '${bedForm.bed_number}' added successfully`);
+        setIsAddBedModalOpen(false);
+        setBedForm({ room_id: '', bed_number: '', bed_type: 'standard', daily_charge: '25.00' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Admit Patient
+  const handleAdmitPatient = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/admissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...admitForm,
+          patient_id: parseInt(admitForm.patient_id, 10),
+          doctor_id: admitForm.doctor_id ? parseInt(admitForm.doctor_id, 10) : null,
+          room_id: parseInt(admitForm.room_id, 10),
+          bed_id: parseInt(admitForm.bed_id, 10),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to admit patient');
+      } else {
+        setSuccessMsg(`Patient admitted successfully under ${json.data.admissionNumber}`);
+        setIsAdmitModalOpen(false);
+        setAdmitForm({ patient_id: '', doctor_id: '', room_id: '', bed_id: '', department: 'Inpatient', reason: '', diagnosis: '' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Discharge Patient
+  const handleDischargePatient = async (e) => {
+    e.preventDefault();
+    if (!selectedAdmission) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/admissions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: selectedAdmission.id,
+          action: 'discharge',
+          ...dischargeForm,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to discharge patient');
+      } else {
+        setSuccessMsg(`Patient discharged! Inpatient stay invoiced under ${json.data.invoiceNumber || 'N/A'} ($${parseFloat(json.data.totalCharges || 0).toFixed(2)})`);
+        setIsDischargeModalOpen(false);
+        setSelectedAdmission(null);
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Create Operation Theater
+  const handleCreateTheater = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/theaters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(theaterForm),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to add operation theater');
+      } else {
+        setSuccessMsg(`Operation Theater '${theaterForm.theater_name}' added successfully`);
+        setIsAddTheaterModalOpen(false);
+        setTheaterForm({ theater_code: '', theater_name: '', department: 'Surgery', floor: '2nd Floor' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Book Theater
+  const handleBookTheater = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/theaters/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...bookingForm,
+          theater_id: parseInt(bookingForm.theater_id, 10),
+          patient_id: parseInt(bookingForm.patient_id, 10),
+          doctor_id: parseInt(bookingForm.doctor_id, 10),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to schedule theater booking');
+      } else {
+        setSuccessMsg(`Operation Theater booked under ${json.data.bookingNumber}`);
+        setIsBookTheaterModalOpen(false);
+        setBookingForm({ theater_id: '', patient_id: '', doctor_id: '', procedure_name: '', scheduled_start: '', scheduled_end: '', notes: '' });
         fetchOperationsData();
       }
     } catch (err) {
@@ -150,33 +406,50 @@ export default function OperationsPage() {
   };
 
   const tabs = [
-    { id: 'requests', label: 'Procedure Service Requests', badge: requests.length || undefined },
-    { id: 'services', label: 'Clinical Services Catalogue', badge: services.length || undefined },
+    { id: 'requests', label: 'Procedure Requests', badge: requests.length || undefined },
+    { id: 'rooms', label: 'Rooms & Beds', badge: rooms.length || undefined },
+    { id: 'admissions', label: 'Inpatient (IPD)', badge: admissions.filter(a => a.status === 'admitted').length || undefined },
+    { id: 'theaters', label: 'Operation Theaters', badge: bookings.filter(b => b.status === 'scheduled').length || undefined },
+    { id: 'services', label: 'Services Catalogue', badge: services.length || undefined },
   ];
+
+  // Available beds for selected room in admitForm
+  const availableBedsForRoom = beds.filter(
+    (b) => String(b.room_id) === String(admitForm.room_id) && b.status === 'available'
+  );
 
   return (
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
-          title="Clinic Operations & Service Procedures"
-          subtitle="Nursing procedures, injection administration, wound dressings, nebulization and vaccine tracking"
-          breadcrumb="Clinical / Operations"
+          title="Hospital Operations & Inpatient Care"
+          subtitle="Clinical procedures, inpatient admissions, ward rooms & beds, and operation theater schedules"
+          breadcrumb="Hospital / Operations"
           actions={
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="md" onClick={() => setIsAddServiceModalOpen(true)}>
-                <Plus className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Service
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="md" onClick={() => setIsAddRoomModalOpen(true)}>
+                <DoorOpen className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Room
               </Button>
-              <Button variant="primary" size="md" onClick={() => setIsRequestModalOpen(true)}>
-                <Syringe className="w-4 h-4 mr-1.5" /> Request Clinical Procedure
+              <Button variant="outline" size="md" onClick={() => setIsAddBedModalOpen(true)}>
+                <Bed className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Bed
+              </Button>
+              <Button variant="outline" size="md" onClick={() => setIsBookTheaterModalOpen(true)}>
+                <Calendar className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Schedule OT
+              </Button>
+              <Button variant="primary" size="md" onClick={() => setIsAdmitModalOpen(true)}>
+                <UserCheck className="w-4 h-4 mr-1.5" /> Admit Patient
               </Button>
             </div>
           }
         />
 
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>{successMsg}</span>
+          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+            <button onClick={() => setSuccessMsg('')} className="text-emerald-600 hover:text-emerald-800 font-bold text-sm">×</button>
           </div>
         )}
 
@@ -264,7 +537,286 @@ export default function OperationsPage() {
           </Card>
         )}
 
-        {/* Tab 2: Services Catalogue */}
+        {/* Tab 2: Rooms & Beds */}
+        {activeTab === 'rooms' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ward Rooms & Bed Occupancy</h3>
+                <p className="text-xs text-slate-500">Monitor real-time bed capacity and room allocation</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setIsAddBedModalOpen(true)}>
+                  <Plus className="w-3.5 h-3.5 mr-1 text-[#08C5CF]" /> Add Bed
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setIsAddRoomModalOpen(true)}>
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Room
+                </Button>
+              </div>
+            </div>
+
+            {rooms.length === 0 ? (
+              <EmptyState
+                icon={DoorOpen}
+                title="No hospital rooms configured"
+                description="Create ward rooms, private cabins, or ICU units to begin inpatient bed management."
+                action={
+                  <Button variant="primary" size="md" onClick={() => setIsAddRoomModalOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1.5" /> Add First Room
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {rooms.map((rm) => {
+                  const roomBeds = beds.filter((b) => b.room_id === rm.id);
+                  return (
+                    <Card key={rm.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-all">
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <span className="font-mono text-xs bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
+                            Room {rm.room_number}
+                          </span>
+                          <span className="ml-2 text-xs font-semibold text-slate-900 dark:text-slate-100">{rm.room_name}</span>
+                        </div>
+                        <Badge variant={rm.room_type === 'icu' ? 'danger' : rm.room_type === 'private' ? 'primary' : 'neutral'}>
+                          {rm.room_type.toUpperCase()}
+                        </Badge>
+                      </div>
+
+                      <div className="text-xs text-slate-500 space-y-1 my-3">
+                        <div className="flex justify-between">
+                          <span>Department:</span>
+                          <span className="font-medium text-slate-700 dark:text-slate-300">{rm.department} ({rm.floor})</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Daily Room Charge:</span>
+                          <span className="font-bold text-emerald-600 font-mono">${parseFloat(rm.charge_per_day).toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Capacity / Available:</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">
+                            {rm.capacity} beds max ({rm.available_beds || 0} free)
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="border-t border-slate-100 dark:border-navy-800 pt-2.5">
+                        <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">Beds in Room:</span>
+                        {roomBeds.length === 0 ? (
+                          <span className="text-[11px] text-slate-400 italic">No beds added yet.</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {roomBeds.map((b) => (
+                              <span
+                                key={b.id}
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded-md border flex items-center gap-1 ${
+                                  b.status === 'available'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 border-emerald-200'
+                                    : b.status === 'occupied'
+                                    ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 border-rose-200'
+                                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                <Bed className="w-3 h-3" />
+                                {b.bed_number} ({b.status})
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: Inpatient Admissions (IPD) */}
+        {activeTab === 'admissions' && (
+          <Card noPadding>
+            <div className="p-4 border-b border-slate-200 dark:border-navy-700 flex justify-between items-center">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Active Patient Inpatient Admissions</h3>
+                <p className="text-xs text-slate-500">Track current room stay, attending physician, and discharge billing</p>
+              </div>
+              <Button variant="primary" size="sm" onClick={() => setIsAdmitModalOpen(true)}>
+                <UserCheck className="w-4 h-4 mr-1.5" /> New Inpatient Admission
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                  <tr>
+                    <th className="py-3 px-4">Admission #</th>
+                    <th className="py-3 px-4">Patient Information</th>
+                    <th className="py-3 px-4">Room & Bed</th>
+                    <th className="py-3 px-4">Doctor / Department</th>
+                    <th className="py-3 px-4">Admitted At</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {loading ? (
+                    <tr>
+                      <td colSpan="7" className="text-center py-10">
+                        <LoadingSpinner text="Loading admissions..." />
+                      </td>
+                    </tr>
+                  ) : admissions.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="py-6">
+                        <EmptyState
+                          icon={UserCheck}
+                          title="No inpatient admissions recorded"
+                          description="Admit registered patients into available beds to begin inpatient tracking."
+                          action={
+                            <Button variant="primary" size="sm" onClick={() => setIsAdmitModalOpen(true)}>
+                              <UserCheck className="w-4 h-4 mr-1.5" /> Admit Patient
+                            </Button>
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    admissions.map((adm) => (
+                      <tr key={adm.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{adm.admission_number}</td>
+                        <td className="py-2.5 px-4">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{adm.patient_name}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">{adm.mrn}</span>
+                        </td>
+                        <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                          Room {adm.room_number} &bull; Bed {adm.bed_number}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                          {adm.doctor_name || 'Staff Physician'} ({adm.department})
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-500 font-mono text-[11px]">{new Date(adm.admission_date).toLocaleString()}</td>
+                        <td className="py-2.5 px-4">
+                          <Badge variant={adm.status === 'admitted' ? 'warning' : 'success'}>
+                            {adm.status.toUpperCase()}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          {adm.status === 'admitted' ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedAdmission(adm);
+                                setIsDischargeModalOpen(true);
+                              }}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Discharge & Bill
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              Invoiced: ${parseFloat(adm.invoice_total || 0).toFixed(2)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* Tab 4: Operation Theaters */}
+        {activeTab === 'theaters' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Operation Theaters & Surgical Schedules</h3>
+                <p className="text-xs text-slate-500">Manage surgical suites and conflict-free procedure bookings</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setIsAddTheaterModalOpen(true)}>
+                  <Plus className="w-3.5 h-3.5 mr-1 text-[#08C5CF]" /> Add Theater
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setIsBookTheaterModalOpen(true)}>
+                  <Calendar className="w-3.5 h-3.5 mr-1" /> Schedule Procedure
+                </Button>
+              </div>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4">Booking #</th>
+                      <th className="py-3 px-4">Theater</th>
+                      <th className="py-3 px-4">Patient Information</th>
+                      <th className="py-3 px-4">Procedure</th>
+                      <th className="py-3 px-4">Surgeon</th>
+                      <th className="py-3 px-4">Scheduled Start & End</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="7" className="text-center py-10">
+                          <LoadingSpinner text="Loading OT schedules..." />
+                        </td>
+                      </tr>
+                    ) : bookings.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-6">
+                          <EmptyState
+                            icon={Calendar}
+                            title="No surgical bookings scheduled"
+                            description="Reserve an operation theater for upcoming elective or emergency procedures."
+                            action={
+                              <Button variant="primary" size="sm" onClick={() => setIsBookTheaterModalOpen(true)}>
+                                <Calendar className="w-4 h-4 mr-1.5" /> Book Theater
+                              </Button>
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      bookings.map((bk) => (
+                        <tr key={bk.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{bk.booking_number}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                            {bk.theater_name} ({bk.theater_code})
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{bk.patient_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{bk.mrn}</span>
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{bk.procedure_name}</td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{bk.surgeon_name}</td>
+                          <td className="py-2.5 px-4 text-[11px] font-mono text-slate-500">
+                            {new Date(bk.scheduled_start).toLocaleString()} - {new Date(bk.scheduled_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="py-2.5 px-4 text-center">
+                            <Badge variant={
+                              bk.status === 'completed' ? 'success' :
+                              bk.status === 'in_progress' ? 'primary' : 'warning'
+                            }>
+                              {bk.status.toUpperCase()}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Tab 5: Services Catalogue */}
         {activeTab === 'services' && (
           services.length === 0 ? (
             <EmptyState
@@ -299,7 +851,7 @@ export default function OperationsPage() {
           )
         )}
 
-        {/* 1. Request Procedure Modal */}
+        {/* Modal: Request Procedure */}
         <Modal
           isOpen={isRequestModalOpen}
           onClose={() => setIsRequestModalOpen(false)}
@@ -308,7 +860,7 @@ export default function OperationsPage() {
           size="md"
         >
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -318,133 +870,725 @@ export default function OperationsPage() {
             <div>
               <label className={labelCls}>Select Patient *</label>
               <select
-                required
+                className={inputCls}
                 value={reqForm.patient_id}
                 onChange={(e) => setReqForm({ ...reqForm, patient_id: e.target.value })}
-                className={inputCls}
+                required
               >
                 <option value="">-- Choose Patient --</option>
                 {patients.map((p) => (
-                  <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
+                  <option key={p.id} value={p.id}>
+                    {p.first_name} {p.last_name} ({p.mrn})
+                  </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className={labelCls}>Select Service Procedure *</label>
+              <label className={labelCls}>Procedure / Service *</label>
               <select
-                required
+                className={inputCls}
                 value={reqForm.service_id}
                 onChange={(e) => setReqForm({ ...reqForm, service_id: e.target.value })}
-                className={`${inputCls} font-semibold`}
+                required
               >
-                <option value="">-- Choose Procedure --</option>
+                <option value="">-- Choose Clinical Service --</option>
                 {services.map((s) => (
-                  <option key={s.id} value={s.id}>{s.service_name} (${parseFloat(s.charge).toFixed(2)} - {s.department})</option>
+                  <option key={s.id} value={s.id}>
+                    {s.service_name} (${parseFloat(s.charge).toFixed(2)})
+                  </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className={labelCls}>Clinical Instructions & Notes</label>
-              <textarea
-                rows={2}
-                value={reqForm.notes}
-                onChange={(e) => setReqForm({ ...reqForm, notes: e.target.value })}
+              <label className={labelCls}>Department</label>
+              <input
+                type="text"
                 className={inputCls}
+                value={reqForm.department}
+                onChange={(e) => setReqForm({ ...reqForm, department: e.target.value })}
               />
             </div>
 
-            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsRequestModalOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Queue Procedure & Generate Bill
+            <div>
+              <label className={labelCls}>Clinical Notes / Instructions</label>
+              <textarea
+                className={`${inputCls} h-20 py-2 resize-none`}
+                value={reqForm.notes}
+                onChange={(e) => setReqForm({ ...reqForm, notes: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsRequestModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Scheduling...' : 'Confirm & Bill Procedure'}
               </Button>
             </div>
           </form>
         </Modal>
 
-        {/* 2. Add Service Modal */}
+        {/* Modal: Add Room */}
         <Modal
-          isOpen={isAddServiceModalOpen}
-          onClose={() => setIsAddServiceModalOpen(false)}
-          title="Add New Clinical Service Procedure"
-          subtitle="Configure a consultation service, nursing procedure, or clinical assessment"
+          isOpen={isAddRoomModalOpen}
+          onClose={() => setIsAddRoomModalOpen(false)}
+          title="Add Inpatient Ward Room"
+          subtitle="Configure a new inpatient room, private room, or ICU suite"
           size="md"
         >
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleCreateRoom} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Room Number *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. 101, ICU-1"
+                  value={roomForm.room_number}
+                  onChange={(e) => setRoomForm({ ...roomForm, room_number: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Room Name *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. Male Medical Ward"
+                  value={roomForm.room_name}
+                  onChange={(e) => setRoomForm({ ...roomForm, room_name: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Department</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={roomForm.department}
+                  onChange={(e) => setRoomForm({ ...roomForm, department: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Floor</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={roomForm.floor}
+                  onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Room Type</label>
+                <select
+                  className={inputCls}
+                  value={roomForm.room_type}
+                  onChange={(e) => setRoomForm({ ...roomForm, room_type: e.target.value })}
+                >
+                  <option value="general">General</option>
+                  <option value="semi_private">Semi-Private</option>
+                  <option value="private">Private</option>
+                  <option value="deluxe">Deluxe</option>
+                  <option value="icu">ICU</option>
+                  <option value="isolation">Isolation</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Daily Charge ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  className={inputCls}
+                  value={roomForm.charge_per_day}
+                  onChange={(e) => setRoomForm({ ...roomForm, charge_per_day: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Max Bed Capacity</label>
+                <input
+                  type="number"
+                  min="1"
+                  className={inputCls}
+                  value={roomForm.capacity}
+                  onChange={(e) => setRoomForm({ ...roomForm, capacity: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsAddRoomModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Create Room'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Add Bed */}
+        <Modal
+          isOpen={isAddBedModalOpen}
+          onClose={() => setIsAddBedModalOpen(false)}
+          title="Add Bed to Room"
+          subtitle="Configure a hospital bed under an existing ward room"
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleCreateBed} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Target Room *</label>
+              <select
+                className={inputCls}
+                value={bedForm.room_id}
+                onChange={(e) => setBedForm({ ...bedForm, room_id: e.target.value })}
+                required
+              >
+                <option value="">-- Choose Room --</option>
+                {rooms.map((rm) => (
+                  <option key={rm.id} value={rm.id}>
+                    Room {rm.room_number} - {rm.room_name} ({rm.capacity} beds max)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Bed Number / Code *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. B-01, B-02"
+                  value={bedForm.bed_number}
+                  onChange={(e) => setBedForm({ ...bedForm, bed_number: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Bed Type</label>
+                <select
+                  className={inputCls}
+                  value={bedForm.bed_type}
+                  onChange={(e) => setBedForm({ ...bedForm, bed_type: e.target.value })}
+                >
+                  <option value="standard">Standard</option>
+                  <option value="electric">Electric</option>
+                  <option value="fowler">Fowler</option>
+                  <option value="icu">ICU</option>
+                  <option value="pediatric">Pediatric</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Daily Bed Facility Charge ($)</label>
+              <input
+                type="number"
+                step="0.01"
+                className={inputCls}
+                value={bedForm.daily_charge}
+                onChange={(e) => setBedForm({ ...bedForm, daily_charge: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsAddBedModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Add Bed'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Admit Patient */}
+        <Modal
+          isOpen={isAdmitModalOpen}
+          onClose={() => setIsAdmitModalOpen(false)}
+          title="Admit Patient to Inpatient Care (IPD)"
+          subtitle="Assign patient to an available room & bed under an attending physician"
+          size="lg"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAdmitPatient} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Select Patient *</label>
+                <select
+                  className={inputCls}
+                  value={admitForm.patient_id}
+                  onChange={(e) => setAdmitForm({ ...admitForm, patient_id: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose Registered Patient --</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name} ({p.mrn})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Attending Physician</label>
+                <select
+                  className={inputCls}
+                  value={admitForm.doctor_id}
+                  onChange={(e) => setAdmitForm({ ...admitForm, doctor_id: e.target.value })}
+                >
+                  <option value="">-- Choose Doctor --</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.specialization})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Select Room *</label>
+                <select
+                  className={inputCls}
+                  value={admitForm.room_id}
+                  onChange={(e) => setAdmitForm({ ...admitForm, room_id: e.target.value, bed_id: '' })}
+                  required
+                >
+                  <option value="">-- Choose Room --</option>
+                  {rooms.map((rm) => (
+                    <option key={rm.id} value={rm.id}>
+                      Room {rm.room_number} - {rm.room_name} ({rm.available_beds || 0} free beds)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Assign Available Bed *</label>
+                <select
+                  className={inputCls}
+                  value={admitForm.bed_id}
+                  onChange={(e) => setAdmitForm({ ...admitForm, bed_id: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose Available Bed --</option>
+                  {availableBedsForRoom.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      Bed {b.bed_number} (${parseFloat(b.daily_charge).toFixed(2)}/day)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Reason for Admission *</label>
+              <textarea
+                className={`${inputCls} h-16 py-2 resize-none`}
+                placeholder="Clinical reason, symptoms, or admission observation orders"
+                value={admitForm.reason}
+                onChange={(e) => setAdmitForm({ ...admitForm, reason: e.target.value })}
+                required
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Preliminary Diagnosis</label>
+              <input
+                type="text"
+                className={inputCls}
+                placeholder="e.g. Acute exacerbation of COPD, Post-op observation"
+                value={admitForm.diagnosis}
+                onChange={(e) => setAdmitForm({ ...admitForm, diagnosis: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsAdmitModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Admitting...' : 'Confirm Admission'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Discharge Patient */}
+        <Modal
+          isOpen={isDischargeModalOpen}
+          onClose={() => setIsDischargeModalOpen(false)}
+          title="Discharge Patient & Generate Inpatient Invoice"
+          subtitle={selectedAdmission ? `Discharging ${selectedAdmission.patient_name} (${selectedAdmission.admission_number})` : ''}
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleDischargePatient} className="space-y-4 text-xs">
+            <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/60 rounded-xl space-y-1">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Room / Bed:</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  Room {selectedAdmission?.room_number} &bull; Bed {selectedAdmission?.bed_number}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Admitted At:</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">
+                  {selectedAdmission ? new Date(selectedAdmission.admission_date).toLocaleString() : ''}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Discharge Condition</label>
+              <select
+                className={inputCls}
+                value={dischargeForm.discharge_condition}
+                onChange={(e) => setDischargeForm({ ...dischargeForm, discharge_condition: e.target.value })}
+              >
+                <option value="Stable">Stable</option>
+                <option value="Recovered">Fully Recovered</option>
+                <option value="Transferred">Transferred to Tertiary Center</option>
+                <option value="LAMA">Left Against Medical Advice (LAMA)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className={labelCls}>Discharge Clinical Summary</label>
+              <textarea
+                className={`${inputCls} h-20 py-2 resize-none`}
+                placeholder="Discharge orders, home medications, or follow-up instructions"
+                value={dischargeForm.discharge_summary}
+                onChange={(e) => setDischargeForm({ ...dischargeForm, discharge_summary: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsDischargeModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Processing...' : 'Discharge & Generate IPD Invoice'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Schedule OT */}
+        <Modal
+          isOpen={isBookTheaterModalOpen}
+          onClose={() => setIsBookTheaterModalOpen(false)}
+          title="Schedule Operation Theater Booking"
+          subtitle="Reserves a surgical suite with strict conflict & overlap prevention"
+          size="lg"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleBookTheater} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Select Operation Theater *</label>
+                <select
+                  className={inputCls}
+                  value={bookingForm.theater_id}
+                  onChange={(e) => setBookingForm({ ...bookingForm, theater_id: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose Theater --</option>
+                  {theaters.map((th) => (
+                    <option key={th.id} value={th.id}>
+                      {th.theater_name} ({th.theater_code}) - {th.department}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Select Patient *</label>
+                <select
+                  className={inputCls}
+                  value={bookingForm.patient_id}
+                  onChange={(e) => setBookingForm({ ...bookingForm, patient_id: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose Patient --</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.first_name} {p.last_name} ({p.mrn})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Lead Surgeon *</label>
+                <select
+                  className={inputCls}
+                  value={bookingForm.doctor_id}
+                  onChange={(e) => setBookingForm({ ...bookingForm, doctor_id: e.target.value })}
+                  required
+                >
+                  <option value="">-- Choose Surgeon --</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.full_name} ({d.specialization})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Surgical Procedure Name *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. Laparoscopic Appendectomy"
+                  value={bookingForm.procedure_name}
+                  onChange={(e) => setBookingForm({ ...bookingForm, procedure_name: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Scheduled Start Time *</label>
+                <input
+                  type="datetime-local"
+                  className={inputCls}
+                  value={bookingForm.scheduled_start}
+                  onChange={(e) => setBookingForm({ ...bookingForm, scheduled_start: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Scheduled End Time *</label>
+                <input
+                  type="datetime-local"
+                  className={inputCls}
+                  value={bookingForm.scheduled_end}
+                  onChange={(e) => setBookingForm({ ...bookingForm, scheduled_end: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Special OT Equipment / Notes</label>
+              <textarea
+                className={`${inputCls} h-16 py-2 resize-none`}
+                placeholder="C-arm fluoroscopy, specific anesthesia requirements, blood units arranged"
+                value={bookingForm.notes}
+                onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsBookTheaterModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Checking Conflicts...' : 'Schedule Procedure'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Add Theater */}
+        <Modal
+          isOpen={isAddTheaterModalOpen}
+          onClose={() => setIsAddTheaterModalOpen(false)}
+          title="Add Operation Theater Suite"
+          subtitle="Configure a new surgical theater suite in your facility"
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleCreateTheater} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Theater Code *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. OT-01, OT-CAR"
+                  value={theaterForm.theater_code}
+                  onChange={(e) => setTheaterForm({ ...theaterForm, theater_code: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Theater Name *</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="e.g. General Surgical Suite 1"
+                  value={theaterForm.theater_name}
+                  onChange={(e) => setTheaterForm({ ...theaterForm, theater_name: e.target.value })}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Department</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={theaterForm.department}
+                  onChange={(e) => setTheaterForm({ ...theaterForm, department: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Floor / Wing</label>
+                <input
+                  type="text"
+                  className={inputCls}
+                  value={theaterForm.floor}
+                  onChange={(e) => setTheaterForm({ ...theaterForm, floor: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsAddTheaterModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Create Theater'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Modal: Add Service */}
+        <Modal
+          isOpen={isAddServiceModalOpen}
+          onClose={() => setIsAddServiceModalOpen(false)}
+          title="Add Clinical Procedure / Service"
+          subtitle="Configure a billable outpatient or nursing procedure"
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleCreateService} className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Service Code *</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. SRV-OPD-GEN"
-                  value={serviceForm.service_code}
-                  onChange={(e) => setServiceForm({ ...serviceForm, service_code: e.target.value.toUpperCase() })}
                   className={inputCls}
+                  placeholder="e.g. SRV-INJ, SRV-WND"
+                  value={serviceForm.service_code}
+                  onChange={(e) => setServiceForm({ ...serviceForm, service_code: e.target.value })}
+                  required
                 />
               </div>
               <div>
-                <label className={labelCls}>Department *</label>
+                <label className={labelCls}>Service Name *</label>
                 <input
                   type="text"
+                  className={inputCls}
+                  placeholder="e.g. IM/IV Injection Administration"
+                  value={serviceForm.service_name}
+                  onChange={(e) => setServiceForm({ ...serviceForm, service_name: e.target.value })}
                   required
-                  placeholder="e.g. CLINIC"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Department</label>
+                <input
+                  type="text"
+                  className={inputCls}
                   value={serviceForm.department}
                   onChange={(e) => setServiceForm({ ...serviceForm, department: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Standard Fee ($) *</label>
+                <input
+                  type="number"
+                  step="0.01"
                   className={inputCls}
+                  value={serviceForm.charge}
+                  onChange={(e) => setServiceForm({ ...serviceForm, charge: e.target.value })}
+                  required
                 />
               </div>
             </div>
 
             <div>
-              <label className={labelCls}>Service Procedure Name *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. General OPD Medical Consultation"
-                value={serviceForm.service_name}
-                onChange={(e) => setServiceForm({ ...serviceForm, service_name: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls}>Standard Charge / Fee ($) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={serviceForm.charge}
-                onChange={(e) => setServiceForm({ ...serviceForm, charge: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label className={labelCls}>Clinical Description</label>
+              <label className={labelCls}>Description</label>
               <textarea
-                rows={2}
-                placeholder="Description of the clinical service procedure..."
+                className={`${inputCls} h-16 py-2 resize-none`}
+                placeholder="Procedure description"
                 value={serviceForm.description}
                 onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
-                className={inputCls}
               />
             </div>
 
-            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsAddServiceModalOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Save Clinical Service
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsAddServiceModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Add Service'}
               </Button>
             </div>
           </form>

@@ -1,0 +1,188 @@
+// Module 13: Hospital Beds API Route Handler
+import { query } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { logAudit } from '@/lib/audit';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('operations', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const roomId = searchParams.get('roomId');
+    const status = searchParams.get('status');
+
+    let sql = `
+      SELECT b.*,
+             r.room_number, r.room_name, r.department, r.floor, r.room_type, r.charge_per_day as room_charge
+      FROM beds b
+      JOIN rooms r ON b.room_id = r.id
+      WHERE b.is_active = 1
+    `;
+    const params = [];
+
+    if (roomId) {
+      sql += ' AND b.room_id = ?';
+      params.push(roomId);
+    }
+    if (status) {
+      sql += ' AND b.status = ?';
+      params.push(status);
+    }
+
+    sql += ' ORDER BY r.room_number ASC, b.bed_number ASC';
+
+    const beds = await query(sql, params);
+    return apiSuccess(beds);
+  } catch (err) {
+    console.error('Fetch beds error:', err);
+    return apiError('Failed to fetch beds: ' + err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('operations', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { room_id, bed_number, bed_type, daily_charge, status } = body;
+
+    if (!room_id || !bed_number) {
+      return apiError('Room ID and Bed Number are required', 400);
+    }
+
+    // Verify room exists and check capacity
+    const [room] = await query('SELECT * FROM rooms WHERE id = ? AND is_active = 1', [room_id]);
+    if (!room) return apiError('Target room not found or inactive', 404);
+
+    const [existingBed] = await query(
+      'SELECT id FROM beds WHERE room_id = ? AND bed_number = ? AND is_active = 1',
+      [room_id, bed_number.trim()]
+    );
+    if (existingBed) {
+      return apiError(`Bed '${bed_number}' already exists in Room '${room.room_number}'`, 409);
+    }
+
+    const [currentBeds] = await query('SELECT COUNT(*) as c FROM beds WHERE room_id = ? AND is_active = 1', [room_id]);
+    if (currentBeds && currentBeds[0].c >= room.capacity) {
+      return apiError(`Room capacity reached (${room.capacity} beds maximum). Increase room capacity first.`, 400);
+    }
+
+    const res = await query(
+      `INSERT INTO beds (room_id, bed_number, bed_type, daily_charge, status, is_active)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+      [
+        room_id,
+        bed_number.trim(),
+        bed_type || 'standard',
+        parseFloat(daily_charge || 0),
+        status || 'available'
+      ]
+    );
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'BED_CREATED',
+      module: 'operations',
+      recordId: res.insertId,
+      details: { room_id, bed_number, bed_type, daily_charge }
+    });
+
+    return apiSuccess({ id: res.insertId, bed_number }, 'Bed created successfully', 201);
+  } catch (err) {
+    console.error('Create bed error:', err);
+    return apiError('Failed to create bed: ' + err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('operations', 'edit');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { id, bed_type, daily_charge, status, is_active } = body;
+
+    if (!id) return apiError('Bed ID is required', 400);
+
+    const [bed] = await query('SELECT * FROM beds WHERE id = ?', [id]);
+    if (!bed) return apiError('Bed not found', 404);
+
+    const updates = [];
+    const params = [];
+
+    if (bed_type !== undefined) { updates.push('bed_type = ?'); params.push(bed_type); }
+    if (daily_charge !== undefined) { updates.push('daily_charge = ?'); params.push(parseFloat(daily_charge)); }
+    if (status !== undefined) {
+      // Prevent manual override to available if patient is still admitted
+      if (status === 'available' && bed.status === 'occupied') {
+        const [activeAdm] = await query('SELECT id FROM patient_admissions WHERE bed_id = ? AND status = "admitted"', [id]);
+        if (activeAdm) {
+          return apiError('Cannot mark bed as available while a patient is actively admitted to it. Discharge patient first.', 400);
+        }
+      }
+      updates.push('status = ?');
+      params.push(status);
+    }
+    if (is_active !== undefined) { updates.push('is_active = ?'); params.push(is_active ? 1 : 0); }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await query(`UPDATE beds SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'BED_UPDATED',
+      module: 'operations',
+      recordId: id,
+      details: { updatedFields: updates }
+    });
+
+    return apiSuccess({ id }, 'Bed updated successfully');
+  } catch (err) {
+    console.error('Update bed error:', err);
+    return apiError('Failed to update bed: ' + err.message, 400);
+  }
+}
+
+export async function DELETE(request) {
+  const { authorized, user } = await authorize('operations', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+    if (!id) return apiError('Bed ID is required', 400);
+
+    const [bed] = await query('SELECT * FROM beds WHERE id = ?', [id]);
+    if (!bed) return apiError('Bed not found', 404);
+
+    if (bed.status === 'occupied') {
+      return apiError('Cannot deactivate bed while occupied by an admitted patient', 400);
+    }
+
+    await query('UPDATE beds SET is_active = 0 WHERE id = ?', [id]);
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'BED_DEACTIVATED',
+      module: 'operations',
+      recordId: id,
+      details: { bed_number: bed.bed_number, room_id: bed.room_id }
+    });
+
+    return apiSuccess(null, 'Bed deactivated successfully');
+  } catch (err) {
+    console.error('Delete bed error:', err);
+    return apiError('Failed to delete bed: ' + err.message, 400);
+  }
+}

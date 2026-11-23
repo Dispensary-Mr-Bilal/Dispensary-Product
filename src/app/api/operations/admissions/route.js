@@ -1,0 +1,297 @@
+// Module 13: Inpatient Patient Admissions (IPD) API Route Handler
+import { query, withTransaction } from '@/lib/db';
+import { authorize } from '@/lib/authorization';
+import { apiSuccess, apiError } from '@/lib/security';
+import { generateInvoiceNumber } from '@/lib/utilities';
+import { logAudit } from '@/lib/audit';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+export async function GET(request) {
+  const { authorized, user } = await authorize('operations', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get('status');
+    const patientId = searchParams.get('patientId');
+
+    let sql = `
+      SELECT pa.*,
+             CONCAT(p.first_name, ' ', p.last_name) as patient_name,
+             p.mrn, p.phone as patient_phone, p.gender as patient_gender, p.blood_group,
+             d.full_name as doctor_name,
+             r.room_number, r.room_name, r.room_type, r.charge_per_day as room_charge,
+             b.bed_number, b.bed_type, b.daily_charge as bed_charge,
+             inv.invoice_number, inv.grand_total as invoice_total, inv.payment_status as invoice_status
+      FROM patient_admissions pa
+      JOIN patients p ON pa.patient_id = p.id
+      JOIN rooms r ON pa.room_id = r.id
+      JOIN beds b ON pa.bed_id = b.id
+      LEFT JOIN doctors d ON pa.doctor_id = d.id
+      LEFT JOIN invoices inv ON pa.invoice_id = inv.id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (status) {
+      sql += ' AND pa.status = ?';
+      params.push(status);
+    }
+    if (patientId) {
+      sql += ' AND pa.patient_id = ?';
+      params.push(patientId);
+    }
+
+    sql += ' ORDER BY pa.id DESC';
+
+    const admissions = await query(sql, params);
+    return apiSuccess(admissions);
+  } catch (err) {
+    console.error('Fetch admissions error:', err);
+    return apiError('Failed to fetch admissions: ' + err.message, 500);
+  }
+}
+
+export async function POST(request) {
+  const { authorized, user } = await authorize('operations', 'create');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { patient_id, doctor_id, department, room_id, bed_id, reason, diagnosis } = body;
+
+    if (!patient_id || !room_id || !bed_id || !reason) {
+      return apiError('Patient, Room, Bed and Admission Reason are required', 400);
+    }
+
+    const result = await withTransaction(async (conn) => {
+      // 1. Verify patient exists and has no active admission
+      const [patRows] = await conn.query('SELECT id, mrn, first_name, last_name FROM patients WHERE id = ?', [patient_id]);
+      if (patRows.length === 0) throw new Error('Patient record not found');
+
+      const [activeAdm] = await conn.query(
+        'SELECT id, admission_number FROM patient_admissions WHERE patient_id = ? AND status = "admitted"',
+        [patient_id]
+      );
+      if (activeAdm.length > 0) {
+        throw new Error(`Patient already has an active admission (${activeAdm[0].admission_number}). Discharge patient before creating a new admission.`);
+      }
+
+      // 2. Verify bed is available
+      const [bedRows] = await conn.query(
+        'SELECT id, bed_number, status, is_active FROM beds WHERE id = ? AND room_id = ?',
+        [bed_id, room_id]
+      );
+      if (bedRows.length === 0) throw new Error('Selected bed does not belong to the selected room');
+      if (bedRows[0].status !== 'available' || bedRows[0].is_active !== 1) {
+        throw new Error(`Bed '${bedRows[0].bed_number}' is currently ${bedRows[0].status}. Only available beds can be assigned.`);
+      }
+
+      // 3. Generate sequential admission number: ADM-YYYYMM-XXXX
+      const now = new Date();
+      const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const [countRows] = await conn.query(
+        'SELECT COUNT(*) as cnt FROM patient_admissions WHERE admission_number LIKE ?',
+        [`ADM-${ym}-%`]
+      );
+      const count = (countRows[0]?.cnt || 0) + 1;
+      const admissionNumber = `ADM-${ym}-${String(count).padStart(4, '0')}`;
+
+      // 4. Create patient admission
+      const [admRes] = await conn.query(
+        `INSERT INTO patient_admissions (
+          admission_number, patient_id, doctor_id, department, room_id, bed_id,
+          admission_date, reason, diagnosis, status
+        ) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?, 'admitted')`,
+        [
+          admissionNumber,
+          patient_id,
+          doctor_id || null,
+          department || 'Inpatient',
+          room_id,
+          bed_id,
+          reason.trim(),
+          diagnosis ? diagnosis.trim() : null
+        ]
+      );
+      const admissionId = admRes.insertId;
+
+      // 5. Update bed status to occupied
+      await conn.query('UPDATE beds SET status = "occupied" WHERE id = ?', [bed_id]);
+
+      // 6. Record in bed assignments history
+      await conn.query(
+        `INSERT INTO bed_assignments (admission_id, bed_id, patient_id, assigned_at, notes)
+         VALUES (?, ?, ?, NOW(), ?)`,
+        [admissionId, bed_id, patient_id, `Admitted to room/bed under admission ${admissionNumber}`]
+      );
+
+      return {
+        admissionId,
+        admissionNumber,
+        patientName: `${patRows[0].first_name} ${patRows[0].last_name}`,
+        mrn: patRows[0].mrn,
+        status: 'admitted'
+      };
+    });
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'PATIENT_ADMITTED',
+      module: 'operations',
+      recordId: result.admissionId,
+      details: result
+    });
+
+    return apiSuccess(result, 'Patient successfully admitted to inpatient care', 201);
+  } catch (err) {
+    console.error('Admission creation error:', err);
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('operations', 'edit');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const body = await request.json();
+    const { id, action, discharge_summary, discharge_condition, diagnosis, notes } = body;
+
+    if (!id) return apiError('Admission ID is required', 400);
+
+    const [adm] = await query('SELECT * FROM patient_admissions WHERE id = ?', [id]);
+    if (!adm) return apiError('Admission record not found', 404);
+
+    if (action === 'discharge') {
+      if (adm.status !== 'admitted') {
+        return apiError(`Cannot discharge admission with status '${adm.status}'`, 400);
+      }
+
+      const result = await withTransaction(async (conn) => {
+        // 1. Get room and bed charges
+        const [roomRows] = await conn.query('SELECT charge_per_day FROM rooms WHERE id = ?', [adm.room_id]);
+        const [bedRows] = await conn.query('SELECT daily_charge FROM beds WHERE id = ?', [adm.bed_id]);
+
+        const roomCharge = parseFloat(roomRows[0]?.charge_per_day || 0);
+        const bedCharge = parseFloat(bedRows[0]?.daily_charge || 0);
+        const dailyRate = roomCharge + bedCharge;
+
+        // 2. Compute duration in days (minimum 1 day)
+        const admitDate = new Date(adm.admission_date);
+        const dischargeDate = new Date();
+        const diffMs = dischargeDate.getTime() - admitDate.getTime();
+        const daysStayed = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+        const totalCharges = daysStayed * dailyRate;
+
+        // 3. Generate billing invoice
+        let invoiceId = null;
+        let invoiceNumber = null;
+        if (totalCharges > 0) {
+          invoiceNumber = await generateInvoiceNumber();
+          const [invRes] = await conn.query(
+            `INSERT INTO invoices (
+              invoice_number, patient_id, invoice_type, reference_id,
+              subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
+            ) VALUES (?, ?, 'ipd', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
+            [
+              invoiceNumber,
+              adm.patient_id,
+              adm.admission_number,
+              totalCharges,
+              totalCharges,
+              totalCharges,
+              `Inpatient Stay Charges (${daysStayed} day(s)) for Admission ${adm.admission_number}`
+            ]
+          );
+          invoiceId = invRes.insertId;
+
+          // Itemize room charge
+          if (roomCharge > 0) {
+            await conn.query(
+              `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
+               VALUES (?, 'room_charge', ?, 'Room Accommodation Charge', ?, ?, ?)`,
+              [invoiceId, adm.room_id, daysStayed, roomCharge, daysStayed * roomCharge]
+            );
+          }
+          // Itemize bed charge
+          if (bedCharge > 0) {
+            await conn.query(
+              `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
+               VALUES (?, 'bed_charge', ?, 'Bed Facility Charge', ?, ?, ?)`,
+              [invoiceId, adm.bed_id, daysStayed, bedCharge, daysStayed * bedCharge]
+            );
+          }
+        }
+
+        // 4. Update admission record to discharged
+        await conn.query(
+          `UPDATE patient_admissions SET
+            status = 'discharged',
+            discharge_date = NOW(),
+            discharge_summary = ?,
+            discharge_condition = ?,
+            invoice_id = ?
+           WHERE id = ?`,
+          [
+            discharge_summary ? discharge_summary.trim() : 'Patient discharged in stable condition',
+            discharge_condition || 'Stable',
+            invoiceId,
+            id
+          ]
+        );
+
+        // 5. Release bed to available
+        await conn.query('UPDATE beds SET status = "available" WHERE id = ?', [adm.bed_id]);
+
+        // 6. Update bed assignments history
+        await conn.query(
+          `UPDATE bed_assignments SET released_at = NOW(), notes = ?
+           WHERE admission_id = ? AND bed_id = ? AND released_at IS NULL`,
+          ['Patient discharged; bed released to service', id, adm.bed_id]
+        );
+
+        return {
+          admissionId: id,
+          admissionNumber: adm.admission_number,
+          status: 'discharged',
+          daysStayed,
+          totalCharges,
+          invoiceId,
+          invoiceNumber
+        };
+      });
+
+      await logAudit({
+        userId: user.id,
+        userName: user.username,
+        action: 'PATIENT_DISCHARGED',
+        module: 'operations',
+        recordId: id,
+        details: result
+      });
+
+      return apiSuccess(result, 'Patient successfully discharged and IPD invoice generated');
+    }
+
+    // Generic update (diagnosis or summary)
+    const updates = [];
+    const params = [];
+    if (diagnosis !== undefined) { updates.push('diagnosis = ?'); params.push(diagnosis ? diagnosis.trim() : null); }
+    if (discharge_summary !== undefined) { updates.push('discharge_summary = ?'); params.push(discharge_summary ? discharge_summary.trim() : null); }
+    if (discharge_condition !== undefined) { updates.push('discharge_condition = ?'); params.push(discharge_condition ? discharge_condition.trim() : null); }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await query(`UPDATE patient_admissions SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
+
+    return apiSuccess({ id }, 'Admission record updated successfully');
+  } catch (err) {
+    console.error('Admission update error:', err);
+    return apiError(err.message, 400);
+  }
+}
