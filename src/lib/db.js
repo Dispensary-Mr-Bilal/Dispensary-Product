@@ -5,7 +5,7 @@ let _poolInstance = null;
 
 export function getPool() {
   if (!_poolInstance) {
-    const isSslEnabled = process.env.MYSQL_SSL === 'true' || process.env.TIDB_ENABLE_SSL === 'true';
+    const isSslEnabled = process.env.MYSQL_SSL === 'true';
 
     _poolInstance = mysql.createPool({
       host: process.env.MYSQL_HOST || '127.0.0.1',
