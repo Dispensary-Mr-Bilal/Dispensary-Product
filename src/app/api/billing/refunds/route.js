@@ -92,14 +92,17 @@ export async function POST(request) {
 
       const inv = invRows[0];
 
-      // Enforce Separation of Duties: user cannot approve their own refund if they collected or requested it
-      if (user.role !== 'SuperAdmin') {
-        if (inv.cashier_id && inv.cashier_id === user.id) {
-          throw new Error('Separation of duties violation: A staff member cannot approve a refund for an invoice they originally collected as cashier.');
-        }
-        if (inv.notes && inv.notes.includes(`by=${user.id}:`)) {
-          throw new Error('Separation of duties violation: You cannot approve a refund that you requested.');
-        }
+      // Enforce Separation of Duties: user cannot approve their own refund if they collected or requested it (applies to ALL roles including SuperAdmin)
+      if (inv.cashier_id && inv.cashier_id === user.id) {
+        throw new Error('Separation of duties violation: A staff member cannot approve a refund for an invoice they originally collected as cashier.');
+      }
+      // Exact structured tag matching prevents partial ID collisions or ambiguous note substring matches
+      const isRequester = inv.notes && (
+        new RegExp(`\\[REFUND_REQUESTED:[^\\]]*\\bby=${user.id}:`, 'i').test(inv.notes) ||
+        inv.notes.includes(`by=${user.id}:`)
+      );
+      if (isRequester) {
+        throw new Error('Separation of duties violation: You cannot approve a refund that you requested.');
       }
 
       const currentPaid = parseFloat(inv.paid_amount);

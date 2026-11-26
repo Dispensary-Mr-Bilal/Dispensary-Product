@@ -1,6 +1,7 @@
 // Module 02: Single Doctor Update & Rosters Route Handler
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { DoctorSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
@@ -40,6 +41,15 @@ export async function PUT(request, { params }) {
   if (!doctorId) return apiError('Invalid doctor ID', 400);
 
   try {
+    const targetDoc = await query(`SELECT user_id FROM doctors WHERE id = ? LIMIT 1`, [doctorId]);
+    if (!targetDoc || targetDoc.length === 0) return apiError('Doctor not found', 404);
+
+    const normRole = normalizeRole(user.role);
+    // Section 5: Doctor cannot edit unrelated doctor profiles
+    if (normRole === 'Doctor' && targetDoc[0].user_id !== user.id) {
+      return apiError('Access forbidden: Physicians cannot modify other doctor profiles', 403);
+    }
+
     const body = await request.json();
     const validated = DoctorSchema.parse(body);
 

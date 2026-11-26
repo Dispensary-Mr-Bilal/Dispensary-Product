@@ -95,6 +95,16 @@ export async function PATCH(request) {
   try {
     const { id, status } = await request.json();
 
+    const existing = await query(`SELECT id, created_by FROM purchase_orders WHERE id = ?`, [id]);
+    if (!existing || existing.length === 0) {
+      return apiError('Purchase order not found', 404);
+    }
+
+    // Separation of duties: Creator cannot approve their own purchase order (applies to ALL roles including SuperAdmin)
+    if (existing[0].created_by === user.id) {
+      return apiError('Separation of duties violation: You cannot approve a purchase order you created', 403);
+    }
+
     await query(
       `UPDATE purchase_orders SET status = ?, approved_by = ?, approved_at = NOW() WHERE id = ?`,
       [status, user.id, id]

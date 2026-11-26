@@ -10,6 +10,7 @@ import {
   Stethoscope, Users, Calendar, Ticket, FileText, Settings
 } from 'lucide-react';
 import { FloralPetals } from '@/components/ui/FloralGraphics';
+import { isRoleAuthorizedForRoute } from '@/lib/permissions-config';
 
 // Primary top navigation items
 const primaryNav = [
@@ -158,6 +159,22 @@ function SidebarInner({ user, collapsed, onNavigate }) {
     }
   };
 
+  const itemMatchesRole = (item) => {
+    if (!item?.href) return false;
+    if (item.href === '/dashboard' || item.href === '/settings') return true;
+    const mod = item.href.replace('/', '').split('?')[0];
+    return isRoleAuthorizedForRoute(user?.role, mod);
+  };
+
+  const filteredPrimary = primaryNav.filter(itemMatchesRole);
+
+  const filteredGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(itemMatchesRole),
+    }))
+    .filter((group) => group.items.length > 0);
+
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden select-none">
       {/* Brand Header — Enlarged, Clearly Visible Logo */}
@@ -193,13 +210,13 @@ function SidebarInner({ user, collapsed, onNavigate }) {
       <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 pl-3 pr-1.5 space-y-2 relative z-10 sidebar-scroll">
         {/* Primary Items */}
         <div className="space-y-0.5">
-          {primaryNav.map((item) => (
+          {filteredPrimary.map((item) => (
             <NavItem key={item.name} item={item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
         </div>
 
         {/* Grouped Modules */}
-        {navGroups.map((group) => (
+        {filteredGroups.map((group) => (
           <div key={group.label} className="pt-2">
             {!collapsed ? (
               <p className="px-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-slate-400">

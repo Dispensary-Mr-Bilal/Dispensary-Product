@@ -87,6 +87,11 @@ export async function PATCH(request, { params }) {
       const { authorized, user } = await authorize('laboratory', 'edit');
       if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+      // Section 8 & 10: Verified or released results are immutable and cannot be overwritten
+      if (order.status === 'verified' || order.status === 'released') {
+        return apiError('Forbidden: Verified or released diagnostic laboratory results are immutable and cannot be modified', 403);
+      }
+
       const { results } = body; // [{ itemId, result_value, flag, reference_range, unit, notes }]
       if (!results || !Array.isArray(results)) {
         return apiError('Results array required', 400);
@@ -115,8 +120,8 @@ export async function PATCH(request, { params }) {
     }
 
     if (action === 'verify') {
-      const { authorized, user } = await authorize('laboratory', 'approve');
-      if (!authorized) return apiError('Approval permission required to verify lab results', 403);
+      const { authorized, user } = await authorize('laboratory', 'verify');
+      if (!authorized) return apiError('Verification authority required: Only an authorized LabVerifier/Pathologist can verify lab results', 403);
 
       await query(
         `UPDATE lab_order_items SET verified_by = ?, verified_at = NOW() WHERE lab_order_id = ?`,
@@ -136,8 +141,8 @@ export async function PATCH(request, { params }) {
     }
 
     if (action === 'release') {
-      const { authorized, user } = await authorize('laboratory', 'approve');
-      if (!authorized) return apiError('Approval permission required to release lab report', 403);
+      const { authorized, user } = await authorize('laboratory', 'release');
+      if (!authorized) return apiError('Release authority required: Only an authorized LabVerifier/Pathologist can release diagnostic reports', 403);
 
       await query(
         `UPDATE lab_order_items SET released_by = ?, released_at = NOW() WHERE lab_order_id = ?`,

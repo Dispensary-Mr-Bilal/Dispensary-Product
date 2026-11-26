@@ -1,6 +1,7 @@
 // Module 01: Patients API Route Handler
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { PatientSchema } from '@/lib/validation';
 import { generateMRN } from '@/lib/utilities';
@@ -43,8 +44,18 @@ export async function GET(request) {
       [...params, limit, offset]
     );
 
+    // Section 22: Field-level masking in list and search responses
+    const normRole = normalizeRole(user.role);
+    const nonClinicalRoles = ['Admin', 'Receptionist', 'Cashier', 'Accountant', 'Auditor'];
+    const sanitizedPatients = patients.map(p => {
+      if (nonClinicalRoles.includes(normRole)) {
+        return { ...p, allergies: null };
+      }
+      return p;
+    });
+
     return apiSuccess({
-      patients,
+      patients: sanitizedPatients,
       pagination: {
         page,
         limit,

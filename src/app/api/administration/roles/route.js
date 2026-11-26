@@ -1,6 +1,6 @@
 // Administration Roles & Permissions Matrix API Route Handler
 import { query } from '@/lib/db';
-import { authorize, SYSTEM_MODULES, PRIMARY_ROLES } from '@/lib/authorization';
+import { authorize, SYSTEM_MODULES, PRIMARY_ROLES, normalizeRole } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
 
@@ -42,7 +42,7 @@ export async function PATCH(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   // Security rule: Only SuperAdmin can customize the RBAC permission matrix
-  if (user.role !== 'SuperAdmin') {
+  if (normalizeRole(user.role) !== 'SuperAdmin') {
     return apiError('Only an authorized SuperAdmin can modify the role permission matrix', 403);
   }
 

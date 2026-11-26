@@ -1,6 +1,7 @@
 // Module 01: Single Patient Details, Update & History Route Handler
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { PatientSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
@@ -65,11 +66,52 @@ export async function GET(request, { params }) {
       [patientId]
     );
 
+    const normRole = normalizeRole(user.role);
+
+    // Section 22: Patient Information Access Restrictions
+    // Non-clinical roles (Receptionist, Cashier, Accountant, Auditor) have restricted clinical visibility
+    const isClinicalRole = ['SuperAdmin', 'Doctor', 'Nurse', 'MedicalDirector'].includes(normRole);
+    const isPharmacyRole = ['Pharmacist'].includes(normRole);
+    const isLabRole = ['LabAdmin', 'LabTechnician', 'LabVerifier'].includes(normRole);
+
+    let sanitizedVisits = visits;
+    let sanitizedPrescriptions = prescriptions;
+    let sanitizedLabOrders = labOrders;
+    let sanitizedPatient = { ...patient };
+
+    if (!isClinicalRole) {
+      if (!isPharmacyRole && !isLabRole) {
+        // Admin, Receptionist, Cashier, Accountant, Auditor:
+        // Strictly blocked from medical histories, allergies, chronic conditions, clinical notes, diagnoses, prescriptions, and lab results
+        sanitizedPatient.allergies = null;
+        sanitizedPatient.chronic_conditions = null;
+        sanitizedPatient.medical_history = null;
+        sanitizedPatient.notes = null;
+        sanitizedVisits = [];
+        sanitizedPrescriptions = [];
+        sanitizedLabOrders = [];
+      } else if (isPharmacyRole) {
+        // Pharmacist: view allergies, chronic conditions and prescriptions for dispensing; no general clinical notes or lab orders
+        sanitizedPatient.medical_history = null;
+        sanitizedPatient.notes = null;
+        sanitizedVisits = [];
+        sanitizedLabOrders = [];
+      } else if (isLabRole) {
+        // Lab staff: view lab orders; no prescriptions or doctor consultation notes
+        sanitizedPatient.allergies = null;
+        sanitizedPatient.chronic_conditions = null;
+        sanitizedPatient.medical_history = null;
+        sanitizedPatient.notes = null;
+        sanitizedVisits = [];
+        sanitizedPrescriptions = [];
+      }
+    }
+
     return apiSuccess({
-      patient,
-      visits,
-      prescriptions,
-      labOrders,
+      patient: sanitizedPatient,
+      visits: sanitizedVisits,
+      prescriptions: sanitizedPrescriptions,
+      labOrders: sanitizedLabOrders,
       invoices,
     });
   } catch (err) {
@@ -88,6 +130,22 @@ export async function PUT(request, { params }) {
   try {
     const body = await request.json();
     const validated = PatientSchema.parse(body);
+
+    const normRole = normalizeRole(user.role);
+    const nonClinical = ['Receptionist', 'Cashier', 'Accountant'];
+    let finalAllergies = validated.allergies || null;
+    let finalChronic = validated.chronic_conditions || null;
+    let finalNotes = validated.notes || null;
+
+    if (nonClinical.includes(normRole)) {
+      // Field-level protection: Non-clinical roles cannot modify clinical allergies, chronic conditions, or notes
+      const existingPatient = await query(`SELECT allergies, chronic_conditions, notes FROM patients WHERE id = ? LIMIT 1`, [patientId]);
+      if (existingPatient && existingPatient.length > 0) {
+        finalAllergies = existingPatient[0].allergies;
+        finalChronic = existingPatient[0].chronic_conditions;
+        finalNotes = existingPatient[0].notes;
+      }
+    }
 
     await query(
       `UPDATE patients SET
@@ -113,9 +171,9 @@ export async function PUT(request, { params }) {
         validated.emergency_contact_name || null,
         validated.emergency_contact_phone || null,
         validated.referral_source || 'Walk-in',
-        validated.allergies || null,
-        validated.chronic_conditions || null,
-        validated.notes || null,
+        finalAllergies,
+        finalChronic,
+        finalNotes,
         validated.consent_agreed ? 1 : 0,
         patientId,
       ]
@@ -140,6 +198,11 @@ export async function PUT(request, { params }) {
 export async function DELETE(request, { params }) {
   const { authorized, user } = await authorize('patients', 'delete');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const normRole = normalizeRole(user.role);
+  if (!['SuperAdmin', 'Admin'].includes(normRole)) {
+    return apiError('Access forbidden: Only System Administrators can deactivate patient master records', 403);
+  }
 
   const patientId = parseInt(params.id, 10);
   if (!patientId) return apiError('Invalid patient ID', 400);

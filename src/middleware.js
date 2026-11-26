@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
+import { normalizeRole, isRoleAuthorizedForRoute } from './lib/permissions-config';
 
 const SECRET_KEY = process.env.JWT_SECRET || 'f4a7c8d9e2b1456a89c0123456789abcdef0123456789abcdef0123456789abcdef0';
 const key = new TextEncoder().encode(SECRET_KEY);
@@ -31,10 +32,12 @@ export async function middleware(request) {
   const sessionCookie = request.cookies.get(COOKIE_NAME)?.value;
 
   let isValidSession = false;
+  let sessionPayload = null;
 
   if (sessionCookie) {
     try {
-      await jwtVerify(sessionCookie, key, { algorithms: ['HS256'] });
+      const verified = await jwtVerify(sessionCookie, key, { algorithms: ['HS256'] });
+      sessionPayload = verified.payload;
       isValidSession = true;
     } catch {
       isValidSession = false;
@@ -54,18 +57,37 @@ export async function middleware(request) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  // Allow public access to setup and password recovery
-  if (pathname.startsWith('/setup') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password')) {
+  // Allow public access to setup, signup, and password recovery
+  if (
+    pathname.startsWith('/setup') ||
+    pathname.startsWith('/signup') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password')
+  ) {
     return NextResponse.next();
   }
 
   // Protect all ERP functional routes
-  const isProtected = PROTECTED_PREFIXES.some(prefix => pathname.startsWith(prefix));
-  if (isProtected) {
-    if (!isValidSession) {
+  const matchedPrefix = PROTECTED_PREFIXES.find(prefix => pathname.startsWith(prefix));
+  if (matchedPrefix) {
+    if (!isValidSession || !sessionPayload) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('from', pathname);
       return NextResponse.redirect(loginUrl);
+    }
+
+    // Role-Based Route Authorization for Direct URL Navigation
+    const userRole = sessionPayload.role;
+    const moduleName = matchedPrefix.replace('/', '');
+
+    if (moduleName !== 'dashboard' && moduleName !== 'settings') {
+      const isAllowed = isRoleAuthorizedForRoute(userRole, moduleName);
+      if (!isAllowed) {
+        // Block unauthorized direct URL access and redirect to dashboard
+        const deniedUrl = new URL('/dashboard', request.url);
+        deniedUrl.searchParams.set('denied', moduleName);
+        return NextResponse.redirect(deniedUrl);
+      }
     }
   }
 

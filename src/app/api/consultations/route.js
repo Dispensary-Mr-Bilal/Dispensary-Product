@@ -1,6 +1,7 @@
 // Module 05: Consultations & EMR API Route Handler
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { ConsultationSchema } from '@/lib/validation';
 import { generatePrescriptionNumber, generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
@@ -57,6 +58,12 @@ export async function GET(request) {
 export async function POST(request) {
   const { authorized, user } = await authorize('consultations', 'create');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  // Clinical privilege verification: Only licensed physicians (Doctor or MedicalDirector) can create clinical consultations & write prescriptions
+  const normRole = normalizeRole(user.role);
+  if (!['Doctor', 'MedicalDirector'].includes(normRole)) {
+    return apiError('Access forbidden: Only authorized physicians (Doctor or Medical Director) can create clinical consultations and write prescriptions', 403);
+  }
 
   try {
     const body = await request.json();

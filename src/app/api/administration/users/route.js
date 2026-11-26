@@ -1,6 +1,7 @@
 // Administration Users Management API Route Handler
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { hashPassword } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
@@ -58,8 +59,13 @@ export async function POST(request) {
     }
 
     // Role protection rule: Only SuperAdmin can assign the SuperAdmin role
-    if (role === 'SuperAdmin' && user.role !== 'SuperAdmin') {
+    if (normalizeRole(role) === 'SuperAdmin' && normalizeRole(user.role) !== 'SuperAdmin') {
       return apiError('Only an authorized SuperAdmin can create another SuperAdmin account', 403);
+    }
+
+    // Section 14: HR Manager cannot assign privileged roles (Admin or SuperAdmin)
+    if (normalizeRole(user.role) === 'HRManager' && ['SuperAdmin', 'Admin'].includes(normalizeRole(role))) {
+      return apiError('Access forbidden: HR Managers cannot assign privileged Admin or SuperAdmin roles', 403);
     }
 
     // Check unique username and email
@@ -140,8 +146,13 @@ export async function PATCH(request) {
     }
 
     // Role protection rule: Only SuperAdmin can modify SuperAdmin or promote to SuperAdmin
-    if ((role === 'SuperAdmin' || targetUser[0].role === 'SuperAdmin') && user.role !== 'SuperAdmin') {
+    if ((normalizeRole(role) === 'SuperAdmin' || normalizeRole(targetUser[0].role) === 'SuperAdmin') && normalizeRole(user.role) !== 'SuperAdmin') {
       return apiError('Only an authorized SuperAdmin can modify SuperAdmin roles or accounts', 403);
+    }
+
+    // Section 14: HR Manager cannot modify privileged administrative accounts or promote users to Admin
+    if (normalizeRole(user.role) === 'HRManager' && (['SuperAdmin', 'Admin'].includes(normalizeRole(role)) || ['SuperAdmin', 'Admin'].includes(normalizeRole(targetUser[0].role)))) {
+      return apiError('Access forbidden: HR Managers cannot modify or promote users to privileged administrative roles', 403);
     }
 
     const updates = [];

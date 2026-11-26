@@ -1,6 +1,7 @@
 // Module 15: Reports & Analytics API Route Handler
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
+import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 
 
@@ -18,6 +19,18 @@ export async function GET(request) {
   if (type === 'patients') type = 'clinical';
   const fromDate = searchParams.get('fromDate');
   const toDate = searchParams.get('toDate');
+
+  const normRole = normalizeRole(user.role);
+
+  // Section 28 Test 21: Accountant cannot retrieve laboratory result values through reports
+  if ((type === 'laboratory' || type === 'clinical') && normRole === 'Accountant') {
+    return apiError('Access forbidden: Accountants cannot retrieve clinical laboratory or diagnostic consultation reports', 403);
+  }
+
+  // Section 5 & 13: Clinical & Inventory staff restricted from general accounting ledgers
+  if (type === 'financial' && ['Doctor', 'Nurse', 'LabTechnician', 'Receptionist', 'InventoryManager'].includes(normRole)) {
+    return apiError('Access forbidden: Clinical and operational staff cannot retrieve general accounting financial ledgers', 403);
+  }
 
   try {
     if (type === 'financial') {

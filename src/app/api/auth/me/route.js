@@ -1,6 +1,6 @@
 // Current User Profile & Effective Permissions Route Handler
 import { getSessionUser } from '@/lib/auth';
-import { getRolePermissions } from '@/lib/authorization';
+import { getRolePermissions, normalizeRole } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -20,11 +20,12 @@ export async function GET() {
     return response;
   }
 
-  const permissions = await getRolePermissions(user.role);
+  const normRole = normalizeRole(user.role);
+  const permissions = await getRolePermissions(normRole);
 
   const response = apiSuccess({
     user,
-    permissions: user.role === 'SuperAdmin' ? 'ALL' : permissions,
+    permissions: normRole === 'SuperAdmin' ? 'ALL' : permissions,
   });
 
   response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
