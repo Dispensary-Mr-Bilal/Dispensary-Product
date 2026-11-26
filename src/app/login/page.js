@@ -1,14 +1,13 @@
 'use client';
-import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Plus, Lock, User, AlertCircle, ArrowRight, Eye, EyeOff, Sparkles } from 'lucide-react';
+import Image from 'next/image';
+import { Lock, User, AlertCircle, ArrowRight, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/UiElements';
-import { FloralPetals } from '@/components/ui/FloralGraphics';
 
-function LoginForm() {
+export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -64,8 +63,14 @@ function LoginForm() {
       if (!res.ok || !data.success) {
         setError(data.message || 'Authentication failed. Please check credentials.');
       } else {
-        const from = searchParams.get('from');
-        const redirectUrl = from && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard';
+        let redirectUrl = '/dashboard';
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const from = params.get('from');
+          if (from && from.startsWith('/') && !from.startsWith('//')) {
+            redirectUrl = from;
+          }
+        }
         window.location.href = redirectUrl;
       }
     } catch (err) {
@@ -76,155 +81,151 @@ function LoginForm() {
   };
 
   return (
-    <div className="h-screen w-full bg-gradient-to-b from-[#102746] via-[#102D50] to-[#071629] flex flex-col justify-center items-center px-4 sm:px-6 relative overflow-hidden select-none">
-      {/* Decorative Floral Graphics - Strictly Behind Content & Contained in Viewport */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
-        <FloralPetals className="absolute -top-10 -left-10 sm:-top-14 sm:-left-14 w-48 h-48 sm:w-60 sm:h-60 opacity-35" />
-        <FloralPetals className="absolute -bottom-10 -right-10 sm:-bottom-14 sm:-right-14 w-56 h-56 sm:w-68 sm:h-68 opacity-45 rotate-45" />
-      </div>
-
-      <div className="w-full max-w-sm sm:max-w-md relative z-10 flex flex-col items-center">
-        {/* Header Branding */}
-        <div className="text-center mb-2.5 sm:mb-3">
-          <div className="inline-flex w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] items-center justify-center text-white shadow-[0_0_20px_rgba(8,197,207,0.4)] mb-1.5 border border-white/25">
-            <Plus className="w-6 h-6 stroke-[3]" />
+    <div
+      className="min-h-screen w-full flex flex-col justify-center items-center px-4 sm:px-6 relative overflow-hidden select-none bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: "url('/img/back.jpeg')" }}
+    >
+      <div className="w-full max-w-[450px] relative z-10 flex flex-col items-center">
+        {/* Exact Reference Card with Gradient, Rounded Corners, Top-Left Accent & Glow */}
+        <div className="w-full relative overflow-hidden rounded-[32px] sm:rounded-[36px] bg-gradient-to-b from-white via-[#F8FCFD] to-[#EDF6FA] p-8 sm:p-10 shadow-[0_25px_60px_-15px_rgba(8,127,140,0.35),0_0_35px_rgba(255,255,255,0.8)] border-2 border-white/90 backdrop-blur-xs">
+          {/* Top-Left Lime-to-Fresh-Green Curved Accent Swoosh matching Reference */}
+          <div className="absolute top-0 left-0 w-28 h-28 pointer-events-none select-none overflow-hidden">
+            <svg viewBox="0 0 100 100" className="w-full h-full" fill="none">
+              <path
+                d="M 0,0 L 56,0 C 38,18 18,38 0,56 Z"
+                fill="url(#cardCornerGreen)"
+              />
+              <path
+                d="M 0,0 L 64,0 C 44,24 24,44 0,64 Z"
+                fill="url(#cardCornerGreen)"
+                opacity="0.85"
+              />
+              <defs>
+                <linearGradient id="cardCornerGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#84E1BC" />
+                  <stop offset="35%" stopColor="#31C48D" />
+                  <stop offset="100%" stopColor="#16C79A" />
+                </linearGradient>
+              </defs>
+            </svg>
           </div>
-          <h2 className="text-xl sm:text-[22px] font-bold tracking-tight text-white leading-tight">
-            ERP DOST
-          </h2>
-          <p className="mt-0.5 text-[10px] sm:text-[11px] text-[#55DDE5] font-semibold uppercase tracking-wider">
-            Hospital &amp; Clinical Management Suite
-          </p>
-        </div>
 
-        {/* Needs Setup Banner */}
-        {needsSetup && (
-          <div className="w-full mb-2 p-2 rounded-xl bg-[#08C5CF]/15 border border-[#08C5CF]/30 text-white text-[11px] sm:text-xs flex items-center justify-between gap-2 shadow-lg">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-[#08C5CF] shrink-0" />
-              <span className="truncate">No SuperAdmin provisioned yet.</span>
+          {/* Logo inside card */}
+          <div className="flex justify-center mb-7 relative z-10">
+            <Image
+              src="/img/login.png"
+              alt="DMS Dispensary Management System"
+              width={260}
+              height={76}
+              className="h-16 sm:h-20 w-auto max-w-[260px] object-contain"
+              priority
+            />
+          </div>
+
+          {/* Needs Setup Banner */}
+          {needsSetup && (
+            <div className="mb-4 p-2.5 rounded-xl bg-[#087F8C]/10 border border-[#087F8C]/25 text-[#102746] text-xs flex items-center justify-between gap-2 shadow-xs relative z-10">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#087F8C] shrink-0" />
+                <span className="truncate font-medium">Initial setup required.</span>
+              </div>
+              <Link
+                href="/setup"
+                className="px-2.5 py-1 rounded-lg bg-[#087F8C] text-white font-bold text-xs hover:bg-[#076F7B] transition-colors whitespace-nowrap shrink-0"
+              >
+                Run Setup →
+              </Link>
             </div>
-            <Link
-              href="/setup"
-              className="px-2 py-0.5 rounded-lg bg-[#08C5CF] text-[#10234F] font-bold text-[10px] sm:text-[11px] hover:bg-[#55DDE5] transition-colors whitespace-nowrap shrink-0"
-            >
-              Run Initial Setup →
-            </Link>
-          </div>
-        )}
-
-        {/* Login Card */}
-        <div className="w-full bg-[#102746]/95 backdrop-blur-md py-4 sm:py-5 px-5 sm:px-7 shadow-2xl rounded-2xl border border-[#1E3A63]">
-          <div className="mb-2.5 pb-1.5 border-b border-white/10 text-center">
-            <h3 className="text-xs sm:text-sm font-bold text-white">Staff &amp; Executive Sign In</h3>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">Enter your MySQL-authenticated credentials</p>
-          </div>
+          )}
 
           {error && (
-            <div className="mb-2 p-2 rounded-xl bg-[#FF8178]/15 border border-[#FF8178]/30 flex items-start gap-2 text-[#FF8178] text-[11px] font-semibold">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <div className="mb-4 p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2 text-rose-700 text-xs font-semibold relative z-10">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-2 text-xs">
-            <div>
-              <label htmlFor="username" className="block text-[11px] font-semibold text-slate-300 mb-0.5">
-                Email or Username
-              </label>
-              <div className="relative flex items-center">
-                <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                <input
-                  id="username"
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Enter email or username"
-                  className="w-full pl-10 pr-3 h-8 sm:h-8.5 bg-[#071629] border border-navy-700 rounded-lg text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF] transition-all"
-                />
-              </div>
+          <form onSubmit={handleLogin} className="space-y-4 text-xs relative z-10">
+            {/* Email or Username input */}
+            <div className="relative flex items-center">
+              <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+              <input
+                id="username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Email or Username"
+                className="w-full pl-11 pr-4 h-12 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+              />
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-0.5">
-                <label htmlFor="password" className="block text-[11px] font-semibold text-slate-300">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-[10px] sm:text-[11px] text-[#55DDE5] hover:text-[#08C5CF] transition-colors"
-                >
-                  Forgot Password?
-                </Link>
-              </div>
-              <div className="relative flex items-center">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full pl-10 pr-10 h-8 sm:h-8.5 bg-[#071629] border border-navy-700 rounded-lg text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF] transition-all"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-0.5"
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                </button>
-              </div>
+            {/* Password input with show/hide toggle */}
+            <div className="relative flex items-center">
+              <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                className="w-full pl-11 pr-11 h-12 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#102746] cursor-pointer p-1"
+                title={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+              </button>
             </div>
 
-            <div className="flex items-center justify-between pt-0.5">
-              <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
+            {/* Remember me and Forgot Password row */}
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-[#475569] font-medium select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-navy-700 text-[#08C5CF] focus:ring-[#08C5CF]"
+                  className="w-4 h-4 rounded-md border-slate-300 text-[#087F8C] focus:ring-[#087F8C]"
                 />
-                <span>Remember this workstation</span>
+                <span>Remember me</span>
               </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-[#087F8C] hover:text-[#076F7B] hover:underline transition-colors"
+              >
+                Forgot Password?
+              </Link>
             </div>
 
-            <div className="pt-1">
-              <Button
+            {/* Vibrant Fresh Green Gradient Sign In Button */}
+            <div className="pt-2">
+              <button
                 type="submit"
-                loading={loading}
-                variant="primary"
-                size="md"
-                className="w-full justify-center text-xs h-8 sm:h-8.5 shadow-md font-semibold cursor-pointer rounded-lg"
+                disabled={loading}
+                className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-sm sm:text-base shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
               >
-                Sign In to System <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-              </Button>
+                {loading ? (
+                  <span>Signing In...</span>
+                ) : (
+                  <>
+                    <span>Sign In to System</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>
-
-        {/* Footer */}
-        <div className="mt-2 text-center text-[10px] sm:text-[11px] text-[#55DDE5]">
-          <p>ERP DOST • Clinical &amp; Hospital Management</p>
-          <p className="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">Multi-Tier Role Based Access Control • Encrypted Sessions</p>
-        </div>
       </div>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginForm />
-    </Suspense>
   );
 }

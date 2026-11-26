@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Activity, Plus, Syringe, CheckCircle2, 
@@ -8,8 +8,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function OperationsPage() {
   const [activeTab, setActiveTab] = useState('requests');
@@ -428,13 +428,13 @@ export default function OperationsPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAddRoomModalOpen(true)}>
-                <DoorOpen className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Room
+                <DoorOpen className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Add Room
               </Button>
               <Button variant="outline" size="md" onClick={() => setIsAddBedModalOpen(true)}>
-                <Bed className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Bed
+                <Bed className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Add Bed
               </Button>
               <Button variant="outline" size="md" onClick={() => setIsBookTheaterModalOpen(true)}>
-                <Calendar className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Schedule OT
+                <Calendar className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Schedule OT
               </Button>
               <Button variant="primary" size="md" onClick={() => setIsAdmitModalOpen(true)}>
                 <UserCheck className="w-4 h-4 mr-1.5" /> Admit Patient
@@ -497,7 +497,7 @@ export default function OperationsPage() {
                   ) : (
                     requests.map((r) => (
                       <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{r.request_number}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{r.request_number}</td>
                         <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{new Date(r.created_at).toLocaleDateString()}</td>
                         <td className="py-2.5 px-4">
                           <span className="font-semibold text-slate-900 dark:text-slate-100 block">{r.patient_name}</span>
@@ -547,7 +547,7 @@ export default function OperationsPage() {
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setIsAddBedModalOpen(true)}>
-                  <Plus className="w-3.5 h-3.5 mr-1 text-[#08C5CF]" /> Add Bed
+                  <Plus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Add Bed
                 </Button>
                 <Button variant="primary" size="sm" onClick={() => setIsAddRoomModalOpen(true)}>
                   <Plus className="w-3.5 h-3.5 mr-1" /> Add Room
@@ -684,7 +684,7 @@ export default function OperationsPage() {
                   ) : (
                     admissions.map((adm) => (
                       <tr key={adm.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{adm.admission_number}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{adm.admission_number}</td>
                         <td className="py-2.5 px-4">
                           <span className="font-semibold text-slate-900 dark:text-slate-100 block">{adm.patient_name}</span>
                           <span className="text-[10px] text-slate-400 font-mono">{adm.mrn}</span>
@@ -738,7 +738,7 @@ export default function OperationsPage() {
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setIsAddTheaterModalOpen(true)}>
-                  <Plus className="w-3.5 h-3.5 mr-1 text-[#08C5CF]" /> Add Theater
+                  <Plus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Add Theater
                 </Button>
                 <Button variant="primary" size="sm" onClick={() => setIsBookTheaterModalOpen(true)}>
                   <Calendar className="w-3.5 h-3.5 mr-1" /> Schedule Procedure
@@ -785,7 +785,7 @@ export default function OperationsPage() {
                     ) : (
                       bookings.map((bk) => (
                         <tr key={bk.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{bk.booking_number}</td>
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{bk.booking_number}</td>
                           <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
                             {bk.theater_name} ({bk.theater_code})
                           </td>

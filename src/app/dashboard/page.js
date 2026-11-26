@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, StatCard, Button } from '@/components/ui/UiElements';
-import { FloralPetals } from '@/components/ui/FloralGraphics';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
   PieChart, Pie, Cell, CartesianGrid
@@ -20,10 +19,10 @@ function MedicalBagGraphic({ className = "w-28 h-20" }) {
   return (
     <svg viewBox="0 0 160 120" fill="none" className={className} aria-hidden="true">
       {/* Subtle background glow */}
-      <circle cx="80" cy="65" r="45" fill="#08C5CF" opacity="0.12" filter="blur(8px)" />
+      <circle cx="80" cy="65" r="45" fill="#087F8C" opacity="0.12" filter="blur(8px)" />
 
       {/* Bag shadow */}
-      <ellipse cx="80" cy="108" rx="42" ry="7" fill="#10234F" opacity="0.15" />
+      <ellipse cx="80" cy="108" rx="42" ry="7" fill="#102746" opacity="0.15" />
 
       {/* Bag Handle */}
       <path
@@ -61,29 +60,29 @@ function MedicalBagGraphic({ className = "w-28 h-20" }) {
       {/* Stethoscope Accent Tube */}
       <path
         d="M116 75 C128 75 138 88 132 100 C128 106 120 106 118 100"
-        stroke="#55DDE5"
+        stroke="#087F8C"
         strokeWidth="3.5"
         strokeLinecap="round"
         fill="none"
         opacity="0.85"
       />
-      <circle cx="118" cy="100" r="4.5" fill="#08C5CF" />
+      <circle cx="118" cy="100" r="4.5" fill="#087F8C" />
 
       {/* Decorative Plus Symbols */}
-      <circle cx="26" cy="38" r="6" fill="#08C5CF" opacity="0.25" />
-      <text x="23" y="42" fill="#08C5CF" fontSize="11" fontWeight="bold" opacity="0.7">+</text>
-      <circle cx="140" cy="46" r="7" fill="#55DDE5" opacity="0.3" />
-      <text x="136" y="51" fill="#55DDE5" fontSize="13" fontWeight="bold" opacity="0.75">+</text>
+      <circle cx="26" cy="38" r="6" fill="#087F8C" opacity="0.25" />
+      <text x="23" y="42" fill="#087F8C" fontSize="11" fontWeight="bold" opacity="0.7">+</text>
+      <circle cx="140" cy="46" r="7" fill="#087F8C" opacity="0.3" />
+      <text x="136" y="51" fill="#087F8C" fontSize="13" fontWeight="bold" opacity="0.75">+</text>
 
       <defs>
         <linearGradient id="bagBodyGrad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#FFFFFF" />
           <stop offset="35%" stopColor="#E4F9FC" />
-          <stop offset="100%" stopColor="#08C5CF" />
+          <stop offset="100%" stopColor="#087F8C" />
         </linearGradient>
         <linearGradient id="handleGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#55DDE5" />
-          <stop offset="100%" stopColor="#08C5CF" />
+          <stop offset="0%" stopColor="#087F8C" />
+          <stop offset="100%" stopColor="#087F8C" />
         </linearGradient>
       </defs>
     </svg>
@@ -216,32 +215,20 @@ export default function DashboardPage() {
   return (
     <AppLayout>
       <div className="space-y-5">
-        {/* EXECUTIVE CLINICAL BANNER WITH ELEGANT FLORAL GRAPHICS & ACTION BUTTONS */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-white via-[#F4FAFF] to-[#EBF6FE] dark:from-[#102746] dark:via-[#132f54] dark:to-[#0f233d] border border-[#D5E6F7] dark:border-[#1E3A63] p-4 sm:p-5 shadow-sm">
-          {/* Subtle glowing translucent cyan flower petals in the upper-right background */}
-          <div className="absolute -right-6 -top-8 w-44 h-44 opacity-25 dark:opacity-20 pointer-events-none transition-transform hover:scale-105">
-            <FloralPetals />
-          </div>
-          {/* Matching subtle floral decoration in the upper-left top area */}
-          <div className="absolute -left-6 -top-8 w-36 h-36 opacity-20 dark:opacity-15 pointer-events-none select-none z-0 rotate-180" aria-hidden="true">
-            <FloralPetals className="w-full h-full" />
-          </div>
-          <div className="absolute right-48 -bottom-10 w-28 h-28 opacity-15 pointer-events-none">
-            <FloralPetals />
-          </div>
-
+        {/* EXECUTIVE CLINICAL BANNER WITH SUBTLE DEPTH & ACTION BUTTONS */}
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#E8F5F7] via-[#EFF9F6] to-[#F0F8FA] dark:from-[#102746] dark:via-[#132f54] dark:to-[#0f233d] border border-[#D5EBF0] dark:border-[#1E3A63] p-4 sm:p-5 shadow-sm">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="max-w-xl">
               <div className="flex items-center gap-2 mb-1">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#08C5CF]/15 text-[#08C5CF] border border-[#08C5CF]/20">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#08C5CF] animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#087F8C] animate-pulse"></span>
                   Live Clinical System
                 </span>
                 <span className="text-[11px] text-[#657A9D] dark:text-slate-400 font-medium">
                   ERP Dost / Executive Dashboard
                 </span>
               </div>
-              <h1 className="text-[20px] sm:text-[22px] font-bold text-[#10234F] dark:text-white tracking-tight leading-snug">
+              <h1 className="text-[20px] sm:text-[22px] font-bold text-[#102746] dark:text-white tracking-tight leading-snug">
                 Executive Clinical & Healthcare Dashboard
               </h1>
               <p className="text-[12px] text-[#657A9D] dark:text-slate-300 mt-1 leading-relaxed">
@@ -259,13 +246,13 @@ export default function DashboardPage() {
               </Link>
               <Link href="/billing">
                 <Button size="md" variant="outline" className="bg-white/90 dark:bg-[#102746]">
-                  <FileText className="w-4 h-4 text-[#08C5CF]" />
+                  <FileText className="w-4 h-4 text-[#087F8C]" />
                   <span>New Bill</span>
                 </Button>
               </Link>
               <Link href="/pharmacy">
                 <Button size="md" variant="outline" className="bg-white/90 dark:bg-[#102746]">
-                  <Package className="w-4 h-4 text-[#A879FF]" />
+                  <Package className="w-4 h-4 text-[#087F8C]" />
                   <span>Dispense</span>
                 </Button>
               </Link>
@@ -313,7 +300,7 @@ export default function DashboardPage() {
             label="Queue & Wait Time"
             value={`${kpis.waitingPatients ?? 0} waiting`}
             subtext={`Avg Wait: ~${kpis.avgWaitTime ?? 0} mins`}
-            color="purple"
+            color="cyan"
           />
           <StatCard
             icon={ShoppingBag}
@@ -338,8 +325,8 @@ export default function DashboardPage() {
             <div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-2 border-b border-[#E2EDF8]/70 dark:border-navy-800/70">
                 <div>
-                  <h3 className="section-title text-[14.5px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="section-title text-[14.5px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-[#087F8C]" />
                     Sale Statistics
                   </h3>
                   <p className="caption-text text-[11px] text-[#657A9D] mt-0.5">Your monthly &amp; yearly sales overview</p>
@@ -348,11 +335,11 @@ export default function DashboardPage() {
                 {/* Legend & Monthly/Yearly Selector */}
                 <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
                   <div className="flex items-center gap-3 text-[11px] font-semibold">
-                    <span className="flex items-center gap-1.5 text-[#10234F] dark:text-slate-300">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#08C5CF]" /> Sales
+                    <span className="flex items-center gap-1.5 text-[#102746] dark:text-slate-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#087F8C]" /> Sales
                     </span>
-                    <span className="flex items-center gap-1.5 text-[#10234F] dark:text-slate-300">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#A879FF]" /> Purchase
+                    <span className="flex items-center gap-1.5 text-[#102746] dark:text-slate-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#16C79A]" /> Purchase
                     </span>
                   </div>
 
@@ -362,8 +349,8 @@ export default function DashboardPage() {
                       onClick={() => setChartPeriod('monthly')}
                       className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                         chartPeriod === 'monthly'
-                          ? 'bg-[#08C5CF] text-white shadow-sm'
-                          : 'text-[#657A9D] hover:text-[#10234F]'
+                          ? 'bg-[#087F8C] text-white shadow-sm'
+                          : 'text-[#657A9D] hover:text-[#102746]'
                       }`}
                     >
                       Monthly
@@ -373,8 +360,8 @@ export default function DashboardPage() {
                       onClick={() => setChartPeriod('yearly')}
                       className={`px-3 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                         chartPeriod === 'yearly'
-                          ? 'bg-[#08C5CF] text-white shadow-sm'
-                          : 'text-[#657A9D] hover:text-[#10234F]'
+                          ? 'bg-[#087F8C] text-white shadow-sm'
+                          : 'text-[#657A9D] hover:text-[#102746]'
                       }`}
                     >
                       Yearly
@@ -392,12 +379,12 @@ export default function DashboardPage() {
                   >
                     <defs>
                       <linearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#08C5CF" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#08C5CF" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#087F8C" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#087F8C" stopOpacity={0.0} />
                       </linearGradient>
                       <linearGradient id="purchaseGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#A879FF" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#A879FF" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="#16C79A" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="#16C79A" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EDF8" opacity={0.8} />
@@ -406,9 +393,9 @@ export default function DashboardPage() {
                     <Tooltip
                       contentStyle={{
                         backgroundColor: '#FFFFFF',
-                        borderColor: '#08C5CF',
+                        borderColor: '#087F8C',
                         borderRadius: '0.75rem',
-                        color: '#10234F',
+                        color: '#102746',
                         fontSize: '11px',
                         fontWeight: '600',
                         boxShadow: '0 4px 20px rgba(8,197,207,0.18)'
@@ -418,20 +405,20 @@ export default function DashboardPage() {
                     <Area
                       type="natural"
                       dataKey="sales"
-                      stroke="#08C5CF"
+                      stroke="#087F8C"
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#salesGrad)"
-                      dot={{ r: 3, fill: '#08C5CF', strokeWidth: 1.5, stroke: '#FFFFFF' }}
+                      dot={{ r: 3, fill: '#087F8C', strokeWidth: 1.5, stroke: '#FFFFFF' }}
                     />
                     <Area
                       type="natural"
                       dataKey="purchase"
-                      stroke="#A879FF"
+                      stroke="#16C79A"
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#purchaseGrad)"
-                      dot={{ r: 3, fill: '#A879FF', strokeWidth: 1.5, stroke: '#FFFFFF' }}
+                      dot={{ r: 3, fill: '#16C79A', strokeWidth: 1.5, stroke: '#FFFFFF' }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -445,8 +432,8 @@ export default function DashboardPage() {
               {/* Header: Title & Filters (Compact Stack Prevents Overflow on Laptop Screens) */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-[#E2EDF8]/70 dark:border-navy-800/70">
                 <div className="min-w-0">
-                  <h3 className="section-title text-[14.5px] font-semibold text-[#10234F] dark:text-white flex items-center gap-1.5 leading-tight">
-                    <TrendingUp className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="section-title text-[14.5px] font-semibold text-[#102746] dark:text-white flex items-center gap-1.5 leading-tight">
+                    <TrendingUp className="w-4 h-4 text-[#087F8C]" />
                     Profit Statistics
                   </h3>
                   <p className="caption-text text-[11px] text-[#657A9D] mt-0.5">
@@ -463,8 +450,8 @@ export default function DashboardPage() {
                       onClick={() => setProfitFilter(f.toLowerCase())}
                       className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer text-[10px] ${
                         profitFilter === f.toLowerCase()
-                          ? 'bg-[#08C5CF] text-white font-semibold shadow-xs'
-                          : 'text-[#657A9D] hover:text-[#10234F]'
+                          ? 'bg-[#087F8C] text-white font-semibold shadow-xs'
+                          : 'text-[#657A9D] hover:text-[#102746]'
                       }`}
                     >
                       {f}
@@ -491,13 +478,13 @@ export default function DashboardPage() {
                           paddingAngle={0}
                           dataKey="value"
                         >
-                          <Cell fill="#08C5CF" />
+                          <Cell fill="#16C79A" />
                           <Cell fill="#EAF3FF" opacity={0.7} />
                         </Pie>
                       </PieChart>
                     </ResponsiveContainer>
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                      <span className="text-[17px] font-bold text-[#10234F] dark:text-white leading-none">
+                      <span className="text-[17px] font-bold text-[#102746] dark:text-white leading-none">
                         {profitMarginVal}%
                       </span>
                       <span className="text-[9.5px] font-medium text-[#657A9D] mt-1">
@@ -513,11 +500,11 @@ export default function DashboardPage() {
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8] dark:border-navy-800">
                     <div className="flex items-center justify-between">
                       <span className="text-[11.5px] font-semibold text-[#657A9D]">Total Collected</span>
-                      <span className="p-1 rounded-md bg-[#08C5CF]/15 text-[#08C5CF] shrink-0">
+                      <span className="p-1 rounded-md bg-[#087F8C]/15 text-[#087F8C] shrink-0">
                         <Download className="w-3.5 h-3.5 rotate-180" />
                       </span>
                     </div>
-                    <p className="text-[14.5px] font-bold text-[#10234F] dark:text-white mt-0.5">
+                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">
                       ${Number(currentProfit.collected ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                     <p className="text-[10.5px] font-semibold text-[#16C79A] mt-0.5">
@@ -529,11 +516,11 @@ export default function DashboardPage() {
                   <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8] dark:border-navy-800">
                     <div className="flex items-center justify-between">
                       <span className="text-[11.5px] font-semibold text-[#657A9D]">Total Expense</span>
-                      <span className="p-1 rounded-md bg-[#A879FF]/15 text-[#A879FF] shrink-0">
+                      <span className="p-1 rounded-md bg-[#087F8C]/15 text-[#087F8C] shrink-0">
                         <TrendingUp className="w-3.5 h-3.5" />
                       </span>
                     </div>
-                    <p className="text-[14.5px] font-bold text-[#10234F] dark:text-white mt-0.5">
+                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">
                       ${Number(currentProfit.expenses ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                     <p className="caption-text text-[10.5px] text-[#657A9D] mt-0.5">Dispensary overheads</p>
@@ -551,21 +538,21 @@ export default function DashboardPage() {
           <Card className="h-full min-h-[285px] sm:min-h-[295px] p-4 flex flex-col justify-between">
             <div className="flex-1 flex flex-col min-h-0">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#E2EDF8]/60 dark:border-navy-800/60">
-                <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-white flex items-center gap-1.5">
-                  <Activity className="w-4 h-4 text-[#08C5CF]" />
+                <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-white flex items-center gap-1.5">
+                  <Activity className="w-4 h-4 text-[#087F8C]" />
                   Recent Activity
                 </h3>
-                <Link href="/billing" className="text-[11px] font-semibold text-[#08C5CF] hover:text-[#06A0A9] transition-colors shrink-0">
+                <Link href="/billing" className="text-[11px] font-semibold text-[#087F8C] hover:text-[#06A0A9] transition-colors shrink-0">
                   View All →
                 </Link>
               </div>
 
               {recentActivityList.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-                  <div className="w-8 h-8 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#08C5CF] flex items-center justify-center mb-1.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#087F8C] flex items-center justify-center mb-1.5 shadow-xs">
                     <Activity className="w-4 h-4" />
                   </div>
-                  <p className="text-[12px] font-semibold text-[#10234F] dark:text-slate-200">No recent activity recorded.</p>
+                  <p className="text-[12px] font-semibold text-[#102746] dark:text-slate-200">No recent activity recorded.</p>
                   <p className="caption-text text-[10.5px] text-[#657A9D] dark:text-slate-400 mt-0.5">Transactions will appear here</p>
                 </div>
               ) : (
@@ -577,8 +564,8 @@ export default function DashboardPage() {
                           item.type === 'sale'
                             ? 'bg-[#16C79A]/15 text-[#16C79A]'
                             : item.type === 'patient'
-                            ? 'bg-[#A879FF]/15 text-[#A879FF]'
-                            : 'bg-[#08C5CF]/15 text-[#08C5CF]'
+                            ? 'bg-[#087F8C]/15 text-[#087F8C]'
+                            : 'bg-[#087F8C]/15 text-[#087F8C]'
                         }`}>
                           {item.type === 'sale' ? (
                             <ShoppingBag className="w-3.5 h-3.5" />
@@ -589,12 +576,12 @@ export default function DashboardPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-[#10234F] dark:text-white text-[12px] leading-tight truncate">{item.title}</p>
+                          <p className="font-semibold text-[#102746] dark:text-white text-[12px] leading-tight truncate">{item.title}</p>
                           <p className="caption-text text-[11px] text-[#657A9D] leading-tight mt-0.5 truncate">{formatActivitySubtitle(item.subtitle)}</p>
                         </div>
                       </div>
                       <span className={`font-bold text-[12px] shrink-0 ${
-                        item.type === 'sale' ? 'text-[#16C79A]' : item.type === 'stock' ? 'text-[#08C5CF]' : 'text-[#657A9D]'
+                        item.type === 'sale' ? 'text-[#16C79A]' : item.type === 'stock' ? 'text-[#087F8C]' : 'text-[#657A9D]'
                       }`}>
                         {item.amount}
                       </span>
@@ -604,7 +591,7 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="pt-2 border-t border-[#E2EDF8]/50 dark:border-navy-800/50 flex items-center justify-end mt-auto shrink-0">
-              <Link href="/billing" className="text-[11px] font-semibold text-[#08C5CF] hover:underline">
+              <Link href="/billing" className="text-[11px] font-semibold text-[#087F8C] hover:underline">
                 Open Billing Ledger →
               </Link>
             </div>
@@ -614,21 +601,21 @@ export default function DashboardPage() {
           <Card className="h-full min-h-[285px] sm:min-h-[295px] p-4 flex flex-col justify-between">
             <div className="flex-1 flex flex-col min-h-0">
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#E2EDF8]/60 dark:border-navy-800/60">
-                <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-white flex items-center gap-1.5">
-                  <CalendarIcon className="w-4 h-4 text-[#A879FF]" />
+                <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-white flex items-center gap-1.5">
+                  <CalendarIcon className="w-4 h-4 text-[#087F8C]" />
                   Upcoming Appointments
                 </h3>
-                <Link href="/appointments" className="text-[11px] font-semibold text-[#08C5CF] hover:text-[#06A0A9] transition-colors shrink-0">
+                <Link href="/appointments" className="text-[11px] font-semibold text-[#087F8C] hover:text-[#06A0A9] transition-colors shrink-0">
                   View All →
                 </Link>
               </div>
 
               {upcomingAppointmentsList.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-                  <div className="w-8 h-8 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#A879FF] flex items-center justify-center mb-1.5 shadow-xs">
+                  <div className="w-8 h-8 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#087F8C] flex items-center justify-center mb-1.5 shadow-xs">
                     <CalendarIcon className="w-4 h-4" />
                   </div>
-                  <p className="text-[12px] font-semibold text-[#10234F] dark:text-slate-200">No upcoming appointments scheduled.</p>
+                  <p className="text-[12px] font-semibold text-[#102746] dark:text-slate-200">No upcoming appointments scheduled.</p>
                   <p className="caption-text text-[10.5px] text-[#657A9D] dark:text-slate-400 mt-0.5">Scheduled visits will appear here</p>
                 </div>
               ) : (
@@ -636,16 +623,16 @@ export default function DashboardPage() {
                   {upcomingAppointmentsList.slice(0, 3).map((apt, idx) => (
                     <div key={idx} className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8]/80 dark:border-navy-800 flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <div className="w-7 h-7 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#08C5CF] flex items-center justify-center shrink-0 font-bold text-[11px]">
+                        <div className="w-7 h-7 rounded-full bg-[#EAF3FF] dark:bg-navy-800 text-[#087F8C] flex items-center justify-center shrink-0 font-bold text-[11px]">
                           {apt.patient_name ? apt.patient_name.charAt(0).toUpperCase() : 'P'}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-[#10234F] dark:text-white text-[12px] leading-tight truncate">{apt.patient_name}</p>
+                          <p className="font-semibold text-[#102746] dark:text-white text-[12px] leading-tight truncate">{apt.patient_name}</p>
                           <p className="caption-text text-[11px] text-[#657A9D] leading-tight mt-0.5 truncate">{apt.specialty || apt.reason || 'General Checkup'}</p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="block font-bold text-[11px] text-[#10234F] dark:text-slate-200">
+                        <span className="block font-bold text-[11px] text-[#102746] dark:text-slate-200">
                           {formatSlotTime(apt.slot_time)}
                         </span>
                         <Badge variant={apt.status?.toLowerCase() === 'confirmed' ? 'mint' : 'peach'} size="sm" className="mt-0.5 text-[9px] px-1.5 py-0 capitalize">
@@ -658,7 +645,7 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="pt-2 border-t border-[#E2EDF8]/50 dark:border-navy-800/50 flex items-center justify-end mt-auto shrink-0">
-              <Link href="/appointments" className="text-[11px] font-semibold text-[#08C5CF] hover:underline">
+              <Link href="/appointments" className="text-[11px] font-semibold text-[#087F8C] hover:underline">
                 View Calendar Roster →
               </Link>
             </div>
@@ -670,7 +657,7 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#E2EDF8]/60 dark:border-navy-800/60">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                  <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-white truncate">
+                  <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-white truncate">
                     Clinical Alerts
                   </h3>
                 </div>
@@ -679,7 +666,7 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setAlertTab('stock')}
                     className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
-                      alertTab === 'stock' ? 'bg-[#08C5CF] text-white shadow-xs' : 'text-[#657A9D]'
+                      alertTab === 'stock' ? 'bg-[#087F8C] text-white shadow-xs' : 'text-[#657A9D]'
                     }`}
                   >
                     Stock ({lowStockList.length})
@@ -688,7 +675,7 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setAlertTab('expiry')}
                     className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
-                      alertTab === 'expiry' ? 'bg-[#08C5CF] text-white shadow-xs' : 'text-[#657A9D]'
+                      alertTab === 'expiry' ? 'bg-[#087F8C] text-white shadow-xs' : 'text-[#657A9D]'
                     }`}
                   >
                     Expiry ({expiryList.length})
@@ -703,7 +690,7 @@ export default function DashboardPage() {
                       {lowStockList.slice(0, 3).map((item, idx) => (
                         <div key={idx} className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8]/80 dark:border-navy-800 flex items-center justify-between text-xs">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#10234F] dark:text-white truncate text-[12px]">{item.brand_name}</p>
+                            <p className="font-semibold text-[#102746] dark:text-white truncate text-[12px]">{item.brand_name}</p>
                             <p className="caption-text text-[10px] text-[#657A9D] truncate">Min Reorder: {item.min_reorder_level}</p>
                           </div>
                           <Badge variant="danger" size="sm" className="shrink-0 ml-1">
@@ -717,7 +704,7 @@ export default function DashboardPage() {
                       <div className="w-8 h-8 rounded-full bg-[#16C79A]/15 text-[#16C79A] flex items-center justify-center mb-1.5 shadow-xs">
                         <CheckCircle2 className="w-4.5 h-4.5" />
                       </div>
-                      <p className="text-[12px] font-semibold text-[#10234F] dark:text-slate-200">All stock levels healthy</p>
+                      <p className="text-[12px] font-semibold text-[#102746] dark:text-slate-200">All stock levels healthy</p>
                       <p className="caption-text text-[10px] text-[#657A9D] mt-0.5">No critical shortages reported</p>
                     </div>
                   )
@@ -727,7 +714,7 @@ export default function DashboardPage() {
                       {expiryList.slice(0, 3).map((item, idx) => (
                         <div key={idx} className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8]/80 dark:border-navy-800 flex items-center justify-between text-xs">
                           <div className="min-w-0">
-                            <p className="font-semibold text-[#10234F] dark:text-white truncate text-[12px]">{item.brand_name}</p>
+                            <p className="font-semibold text-[#102746] dark:text-white truncate text-[12px]">{item.brand_name}</p>
                             <p className="caption-text text-[10px] text-[#657A9D] truncate">Batch: {item.batch_number}</p>
                           </div>
                           <Badge variant="warning" size="sm" className="shrink-0 ml-1">
@@ -741,7 +728,7 @@ export default function DashboardPage() {
                       <div className="w-8 h-8 rounded-full bg-[#16C79A]/15 text-[#16C79A] flex items-center justify-center mb-1.5 shadow-xs">
                         <CheckCircle2 className="w-4.5 h-4.5" />
                       </div>
-                      <p className="text-[12px] font-semibold text-[#10234F] dark:text-slate-200">No medicines near expiry</p>
+                      <p className="text-[12px] font-semibold text-[#102746] dark:text-slate-200">No medicines near expiry</p>
                       <p className="caption-text text-[10px] text-[#657A9D] mt-0.5">All active batches verified safe</p>
                     </div>
                   )
@@ -749,7 +736,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="pt-2 border-t border-[#E2EDF8]/50 dark:border-navy-800/50 flex items-center justify-end mt-auto shrink-0">
-              <Link href="/pharmacy" className="text-[11px] font-semibold text-[#08C5CF] hover:underline">
+              <Link href="/pharmacy" className="text-[11px] font-semibold text-[#087F8C] hover:underline">
                 Manage Pharmacy Stock →
               </Link>
             </div>
@@ -760,11 +747,11 @@ export default function DashboardPage() {
             <div>
               {/* Dynamic Month Header with Integrated Working Navigation in Single Line */}
               <div className="flex items-center justify-between mb-2 pb-1.5 border-b border-[#E2EDF8]/60 dark:border-navy-800/60">
-                <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-white flex items-center gap-1.5">
-                  <CalendarIcon className="w-4 h-4 text-[#08C5CF]" />
+                <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-white flex items-center gap-1.5">
+                  <CalendarIcon className="w-4 h-4 text-[#087F8C]" />
                   Calendar
                 </h3>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-[#10234F] dark:text-white">
+                <div className="flex items-center gap-1 text-[11px] font-bold text-[#102746] dark:text-white">
                   <span>{monthName}</span>
                   <div className="flex items-center ml-1">
                     <button
@@ -807,8 +794,8 @@ export default function DashboardPage() {
                       onClick={() => setSelectedDay(day)}
                       className={`h-5 w-5 mx-auto flex items-center justify-center rounded-full text-[10px] transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#08C5CF] text-white font-bold shadow-[0_0_8px_rgba(8,197,207,0.45)]'
-                          : 'text-[#10234F] dark:text-slate-300 hover:bg-[#EAF3FF] dark:hover:bg-navy-800'
+                          ? 'bg-[#087F8C] text-white font-bold shadow-[0_0_8px_rgba(8,197,207,0.45)]'
+                          : 'text-[#102746] dark:text-slate-300 hover:bg-[#EAF3FF] dark:hover:bg-navy-800'
                       }`}
                     >
                       {day}
@@ -820,14 +807,12 @@ export default function DashboardPage() {
 
             {/* Smart Healthcare Compact Decorative Card featuring the 3D-Style Medical Bag */}
             <div className="p-2 rounded-xl bg-gradient-to-r from-[#EAF3FF] to-[#E4F9FC] dark:from-navy-900 dark:to-navy-800 border border-[#E2EDF8] dark:border-navy-700 relative overflow-hidden flex items-center justify-between mt-auto">
-              <FloralPetals className="absolute -bottom-6 -right-6 w-14 h-14 opacity-40 pointer-events-none" />
-
               <div className="relative z-10 flex-1 min-w-0 pr-2">
                 <div className="flex items-center gap-1.5 mb-0.5">
-                  <div className="w-3.5 h-3.5 rounded bg-[#08C5CF] text-white flex items-center justify-center font-bold text-[8px] shadow-sm shrink-0">
+                  <div className="w-3.5 h-3.5 rounded bg-[#087F8C] text-white flex items-center justify-center font-bold text-[8px] shadow-sm shrink-0">
                     <Plus className="w-2.5 h-2.5 stroke-[3]" />
                   </div>
-                  <h4 className="text-[11px] font-bold text-[#10234F] dark:text-white leading-tight truncate">
+                  <h4 className="text-[11px] font-bold text-[#102746] dark:text-white leading-tight truncate">
                     Smart Healthcare
                   </h4>
                 </div>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Receipt, DollarSign, Lock, Unlock, Printer, 
@@ -9,8 +9,8 @@ import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/c
 import { Modal } from '@/components/ui/Modal';
 import { PrintInvoice } from '@/components/print/PrintTemplates';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function BillingPage() {
   const [invoices, setInvoices] = useState([]);
@@ -239,7 +239,7 @@ export default function BillingPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by Invoice Number, Patient Name or MRN..."
-              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 dark:bg-[#102746] border border-slate-200 dark:border-navy-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#08C5CF] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 dark:bg-[#102746] border border-slate-200 dark:border-navy-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#087F8C] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
             />
           </div>
           <select
@@ -291,7 +291,7 @@ export default function BillingPage() {
                 ) : (
                   invoices.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{inv.invoice_number}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{inv.invoice_number}</td>
                       <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
                         {new Date(inv.created_at).toLocaleDateString()}
                       </td>
@@ -564,7 +564,7 @@ export default function BillingPage() {
                   value={refundReason}
                   onChange={(e) => setRefundReason(e.target.value)}
                   placeholder="e.g., Patient returned unconsumed medicine or service cancelled"
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm"
                 />
               </div>
 

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
@@ -8,8 +8,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function HRPage() {
   const [employees, setEmployees] = useState([]);
@@ -185,7 +185,7 @@ export default function HRPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
-                <Fingerprint className="w-4 h-4 mr-1 text-[#08C5CF] dark:text-[#08C5CF]" /> Log Attendance
+                <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C] dark:text-[#087F8C]" /> Log Attendance
               </Button>
               <Button variant="secondary" size="md" onClick={handleGeneratePayroll}>
                 <DollarSign className="w-4 h-4 mr-1" /> Calculate Monthly Payroll
@@ -240,7 +240,7 @@ export default function HRPage() {
                     </Badge>
                   </div>
                   <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{emp.first_name} {emp.last_name}</h3>
-                  <p className="text-xs text-teal-700 dark:text-[#08C5CF] font-medium">{emp.designation} • {emp.department}</p>
+                  <p className="text-xs text-teal-700 dark:text-[#087F8C] font-medium">{emp.designation} • {emp.department}</p>
                   <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
                     <p>Phone: <strong className="text-slate-800 dark:text-slate-200">{emp.phone}</strong></p>
                     <p>Hire Date: <strong className="text-slate-800 dark:text-slate-200">{emp.hire_date}</strong></p>
@@ -286,7 +286,7 @@ export default function HRPage() {
                         <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200">{att.clock_in || '-'}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{att.clock_out || '-'}</td>
                         <td className="py-2.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200 font-mono">{att.total_hours} hrs</td>
-                        <td className="py-2.5 px-4 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#08C5CF]">
+                        <td className="py-2.5 px-4 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#087F8C]">
                           {att.verification_method}
                         </td>
                         <td className="py-2.5 px-4 text-right">
@@ -341,7 +341,7 @@ export default function HRPage() {
                     ) : (
                       payrolls.map((pr) => (
                         <tr key={pr.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{pr.payroll_number}</td>
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{pr.payroll_number}</td>
                           <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{pr.month}/{pr.year}</td>
                           <td className="py-2.5 px-4">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{pr.first_name} {pr.last_name}</span>

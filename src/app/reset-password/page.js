@@ -61,28 +61,28 @@ function ResetPasswordForm() {
       <FloralPetals className="absolute -bottom-16 -right-16 w-72 h-72 opacity-50 pointer-events-none rotate-45" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 text-center">
-        <div className="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] items-center justify-center text-white shadow-[0_0_25px_rgba(8,197,207,0.45)] mb-3 border border-white/25">
+        <div className="inline-flex w-14 h-14 rounded-2xl bg-[#087F8C] items-center justify-center text-[#102746] shadow-[0_0_25px_rgba(8,197,207,0.45)] mb-3 border border-white/25">
           <KeyRound className="w-7 h-7 stroke-[2.5]" />
         </div>
         <h2 className="text-[22px] font-bold tracking-tight text-white">
           Create New Password
         </h2>
-        <p className="mt-0.5 text-[11px] text-[#55DDE5] font-semibold uppercase tracking-wider">
+        <p className="mt-0.5 text-[11px] text-[#087F8C] font-semibold uppercase tracking-wider">
           ERP DOST Clinical Security
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 sm:px-0">
-        <div className="bg-[#102746]/95 backdrop-blur-md py-7 px-6 shadow-2xl rounded-2xl border border-[#1E3A63] sm:px-8">
+        <div className="bg-white py-7 px-6 shadow-[0_20px_50px_rgba(16,39,70,0.18)] rounded-2xl border border-slate-100 sm:px-8">
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-[#FF8178]/15 border border-[#FF8178]/30 flex items-start gap-2.5 text-[#FF8178] text-xs font-semibold">
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-700 text-xs font-semibold">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {message && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{message}</span>
             </div>
@@ -90,7 +90,7 @@ function ResetPasswordForm() {
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div>
-              <label className="block font-semibold text-slate-300 mb-1.5">
+              <label className="block font-semibold text-[#102746] mb-1.5">
                 Reset Security Token *
               </label>
               <input
@@ -99,28 +99,28 @@ function ResetPasswordForm() {
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 placeholder="Enter or paste token"
-                className="w-full px-3.5 h-10 bg-[#071629] border border-navy-700 rounded-xl text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF] font-mono"
+                className="w-full px-3.5 h-10 bg-slate-50 border border-slate-200 rounded-xl text-[#102746] placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#087F8C]/25 focus:border-[#087F8C] focus:bg-white font-mono transition-all"
               />
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-300 mb-1.5">
+              <label className="block font-semibold text-[#102746] mb-1.5">
                 New Password * (Min 8 chars)
               </label>
               <div className="relative flex items-center">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                 <input
                   type={showNewPass ? 'text' : 'password'}
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-10 h-10 bg-[#071629] border border-navy-700 rounded-xl text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF]"
+                  className="w-full pl-10 pr-10 h-10 bg-slate-50 border border-slate-200 rounded-xl text-[#102746] placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#087F8C]/25 focus:border-[#087F8C] focus:bg-white transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPass(!showNewPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] cursor-pointer p-0.5"
                   title={showNewPass ? 'Hide password' : 'Show password'}
                   aria-label={showNewPass ? 'Hide password' : 'Show password'}
                 >
@@ -130,23 +130,23 @@ function ResetPasswordForm() {
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-300 mb-1.5">
+              <label className="block font-semibold text-[#102746] mb-1.5">
                 Confirm New Password *
               </label>
               <div className="relative flex items-center">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                 <input
                   type={showConfirmPass ? 'text' : 'password'}
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-10 h-10 bg-[#071629] border border-navy-700 rounded-xl text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF]"
+                  className="w-full pl-10 pr-10 h-10 bg-slate-50 border border-slate-200 rounded-xl text-[#102746] placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#087F8C]/25 focus:border-[#087F8C] focus:bg-white transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPass(!showConfirmPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] cursor-pointer p-0.5"
                   title={showConfirmPass ? 'Hide password' : 'Show password'}
                   aria-label={showConfirmPass ? 'Hide password' : 'Show password'}
                 >
@@ -161,16 +161,16 @@ function ResetPasswordForm() {
                 loading={loading}
                 variant="primary"
                 size="md"
-                className="w-full justify-center text-xs h-10 shadow-md font-semibold"
+                className="w-full justify-center text-xs h-10 shadow-lg shadow-[#16C79A]/25 font-bold bg-[#16C79A] hover:bg-[#13B088] text-white"
               >
                 Set New Password <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </div>
 
-            <div className="pt-3 text-center border-t border-white/10">
+            <div className="pt-3 text-center border-t border-slate-100">
               <Link
                 href="/login"
-                className="text-xs text-[#55DDE5] hover:text-white transition-colors"
+                className="text-xs font-semibold text-[#087F8C] hover:text-[#076F7B] hover:underline transition-colors"
               >
                 Return to Login
               </Link>

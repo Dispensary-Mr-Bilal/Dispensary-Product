@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   FileText, Plus, Stethoscope, Pill, FlaskConical, AlertCircle, 
@@ -9,8 +9,8 @@ import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/c
 import { Modal } from '@/components/ui/Modal';
 import { PrintPrescription } from '@/components/print/PrintTemplates';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function ConsultationsPage() {
   const [consultations, setConsultations] = useState([]);
@@ -248,7 +248,7 @@ export default function ConsultationsPage() {
                 ) : (
                   consultations.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{c.consultation_number}</td>
+                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{c.consultation_number}</td>
                       <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">{c.visit_date}</td>
                       <td className="py-3 px-4">
                         <span className="font-semibold text-slate-900 dark:text-slate-100 block">{c.patient_name}</span>
@@ -256,11 +256,11 @@ export default function ConsultationsPage() {
                       </td>
                       <td className="py-3 px-4">
                         <span className="font-medium text-slate-800 dark:text-slate-200 block">{c.doctor_name}</span>
-                        <span className="text-[10px] text-[#08C5CF] dark:text-[#08C5CF]">{c.specialty}</span>
+                        <span className="text-[10px] text-[#087F8C] dark:text-[#087F8C]">{c.specialty}</span>
                       </td>
                       <td className="py-3 px-4 max-w-xs">
                         <span className="text-slate-800 dark:text-slate-200 font-medium block truncate">{c.chief_complaint}</span>
-                        {c.diagnosis && <span className="text-[10px] text-teal-700 dark:text-[#08C5CF] font-semibold block truncate">Dx: {c.diagnosis}</span>}
+                        {c.diagnosis && <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-semibold block truncate">Dx: {c.diagnosis}</span>}
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         BP: {c.bp || '-'} • P: {c.pulse || '-'} • T: {c.temperature || '-'}°
@@ -352,8 +352,8 @@ export default function ConsultationsPage() {
 
             {/* Vital Signs Grid */}
             <div className="p-3 bg-teal-50/50 dark:bg-teal-950/20 rounded-xl border border-teal-100 dark:border-teal-900/50">
-              <span className="text-[11px] font-bold text-teal-800 dark:text-[#08C5CF] uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-                <HeartPulse className="w-4 h-4 text-[#08C5CF] dark:text-[#08C5CF]" /> Recorded Vital Signs
+              <span className="text-[11px] font-bold text-teal-800 dark:text-[#087F8C] uppercase tracking-wider block mb-2 flex items-center gap-1.5">
+                <HeartPulse className="w-4 h-4 text-[#087F8C] dark:text-[#087F8C]" /> Recorded Vital Signs
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                 <div>
@@ -448,7 +448,7 @@ export default function ConsultationsPage() {
             <div className="border border-slate-200 dark:border-navy-700 rounded-xl p-4 bg-slate-50/50 dark:bg-[#0E1B33]/30 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-                  <Pill className="w-4 h-4 text-[#08C5CF] dark:text-[#08C5CF]" /> Prescribe Medications (Rx)
+                  <Pill className="w-4 h-4 text-[#087F8C] dark:text-[#087F8C]" /> Prescribe Medications (Rx)
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">{formData.prescriptions.length} items added</span>
               </div>
@@ -520,7 +520,7 @@ export default function ConsultationsPage() {
                         <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{it.dosage}</td>
                         <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{it.frequency}</td>
                         <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{it.duration_days} days</td>
-                        <td className="py-2 px-3 font-semibold text-[#08C5CF] dark:text-[#08C5CF]">{it.quantity}</td>
+                        <td className="py-2 px-3 font-semibold text-[#087F8C] dark:text-[#087F8C]">{it.quantity}</td>
                         <td className="py-2 px-3 text-right">
                           <button
                             type="button"

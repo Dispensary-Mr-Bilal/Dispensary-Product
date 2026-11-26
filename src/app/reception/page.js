@@ -1,12 +1,12 @@
-'use client';
+﻿'use client';
 import { useState, useEffect } from 'react';
 import { Ticket, UserCheck, PhoneCall, CheckCircle2, AlertTriangle, Printer, Clock } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function ReceptionQueuePage() {
   const [queues, setQueues] = useState([]);
@@ -108,14 +108,14 @@ export default function ReceptionQueuePage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {withDoctorList.length > 0 ? withDoctorList.map((q) => (
-              <div key={q.id} className="bg-slate-800/90 rounded-xl p-4 border border-[#08C5CF]/40 shadow-inner">
+              <div key={q.id} className="bg-slate-800/90 rounded-xl p-4 border border-[#087F8C]/40 shadow-inner">
                 <div className="flex justify-between items-center mb-2">
-                  <span className="text-xs text-[#08C5CF] font-semibold">{q.room_number || 'Chamber'}</span>
+                  <span className="text-xs text-[#087F8C] font-semibold">{q.room_number || 'Chamber'}</span>
                   <Badge variant="primary">With Doctor</Badge>
                 </div>
                 <div className="text-[22px] font-black text-white font-mono">{q.token_number}</div>
                 <p className="text-xs font-bold text-slate-200 mt-1 truncate">{q.patient_name}</p>
-                <p className="text-xs text-[#08C5CF] truncate">{q.doctor_name}</p>
+                <p className="text-xs text-[#087F8C] truncate">{q.doctor_name}</p>
               </div>
             )) : (
               <div className="col-span-full py-4 text-center text-xs text-slate-400">No patient currently in consultation. Waiting tokens appear here when called.</div>
@@ -141,7 +141,7 @@ export default function ReceptionQueuePage() {
                   <tr><td colSpan="7"><EmptyState icon={Ticket} title="No patients in queue" description="Check-in a patient to issue their first token." /></td></tr>
                 ) : queues.map((q) => (
                   <tr key={q.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-lg font-extrabold text-teal-700 dark:text-[#08C5CF]">{q.token_number}</td>
+                    <td className="px-4 py-3 font-mono text-lg font-extrabold text-teal-700 dark:text-[#087F8C]">{q.token_number}</td>
                     <td className="px-4 py-3">
                       <span className="font-bold text-slate-900 dark:text-slate-100 block">{q.patient_name}</span>
                       <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">{q.mrn} • {q.gender}</span>
@@ -151,7 +151,7 @@ export default function ReceptionQueuePage() {
                       <span className="text-xs text-slate-500 dark:text-slate-400">{q.department} ({q.room_number})</span>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={q.priority === 'emergency' ? 'danger' : q.priority === 'elderly' ? 'purple' : q.priority === 'vip' ? 'primary' : 'default'}>
+                      <Badge variant={q.priority === 'emergency' ? 'danger' : q.priority === 'elderly' ? 'primary' : q.priority === 'vip' ? 'primary' : 'default'}>
                         {q.priority}
                       </Badge>
                     </td>

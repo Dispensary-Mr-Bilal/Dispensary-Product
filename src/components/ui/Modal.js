@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -61,13 +61,13 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', footer })
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2EDF8] dark:border-[#1E3A63] shrink-0 bg-white dark:bg-[#102746]">
-          <h2 id="modal-title" className="text-base font-bold text-[#10234F] dark:text-white tracking-tight">
+          <h2 id="modal-title" className="text-base font-bold text-[#102746] dark:text-white tracking-tight">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#657A9D] hover:text-[#10234F] dark:hover:text-white hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-[#08C5CF]/30"
+            className="p-1.5 rounded-xl text-[#657A9D] hover:text-[#102746] dark:hover:text-white hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-colors cursor-pointer outline-none focus:ring-2 focus:ring-[#087F8C]/30"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -75,7 +75,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', footer })
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-[#10234F] dark:text-slate-100">
+        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-[#102746] dark:text-slate-100">
           {children}
         </div>
 

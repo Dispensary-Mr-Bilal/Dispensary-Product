@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   FlaskConical, CheckCircle2, AlertTriangle, 
@@ -9,7 +9,7 @@ import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } fro
 import { Modal } from '@/components/ui/Modal';
 import { PrintLabReport } from '@/components/print/PrintTemplates';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 
 export default function LaboratoryPage() {
   const [orders, setOrders] = useState([]);
@@ -245,7 +245,7 @@ export default function LaboratoryPage() {
                   ) : (
                     orders.map((ord) => (
                       <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{ord.order_number}</td>
+                        <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{ord.order_number}</td>
                         <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">{ord.order_date}</td>
                         <td className="py-3 px-4">
                           <span className="font-semibold text-slate-900 dark:text-slate-100 block">{ord.patient_name}</span>
@@ -264,7 +264,7 @@ export default function LaboratoryPage() {
                           <Badge variant={
                             ord.status === 'released' ? 'success' :
                             ord.status === 'verified' ? 'primary' :
-                            ord.status === 'in_process' ? 'purple' :
+                            ord.status === 'in_process' ? 'primary' :
                             ord.status === 'sample_collected' ? 'warning' : 'default'
                           }>
                             {ord.status.replace('_', ' ')}
@@ -284,7 +284,7 @@ export default function LaboratoryPage() {
                             )}
                             {ord.status === 'in_process' && (
                               <Button variant="secondary" size="sm" onClick={() => handleVerify(ord.id)}>
-                                <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#08C5CF]" /> Verify
+                                <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Verify
                               </Button>
                             )}
                             {ord.status === 'verified' && (
@@ -294,7 +294,7 @@ export default function LaboratoryPage() {
                             )}
                             {ord.status === 'released' && (
                               <Button variant="outline" size="sm" onClick={() => setSelectedPrintOrder(ord)}>
-                                <Printer className="w-3.5 h-3.5 mr-1 text-[#08C5CF] dark:text-[#08C5CF]" /> Print Report
+                                <Printer className="w-3.5 h-3.5 mr-1 text-[#087F8C] dark:text-[#087F8C]" /> Print Report
                               </Button>
                             )}
                           </div>
@@ -457,7 +457,7 @@ export default function LaboratoryPage() {
           <form onSubmit={handleCreateTest} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Test Code *</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Test Code *</label>
                 <input
                   type="text"
                   required
@@ -468,7 +468,7 @@ export default function LaboratoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Category *</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Category *</label>
                 <select
                   value={testForm.category}
                   onChange={(e) => setTestForm({ ...testForm, category: e.target.value })}
@@ -485,7 +485,7 @@ export default function LaboratoryPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Test Name *</label>
+              <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Test Name *</label>
               <input
                 type="text"
                 required
@@ -498,7 +498,7 @@ export default function LaboratoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Sample Type *</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Sample Type *</label>
                 <input
                   type="text"
                   required
@@ -509,7 +509,7 @@ export default function LaboratoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Base Price ($)</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Base Price ($)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -520,7 +520,7 @@ export default function LaboratoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Turnaround (Hours)</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Turnaround (Hours)</label>
                 <input
                   type="number"
                   min="1"
@@ -533,7 +533,7 @@ export default function LaboratoryPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Normal / Reference Range</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Normal / Reference Range</label>
                 <input
                   type="text"
                   placeholder="e.g. 4.5 - 11.0 x10^3 (or leave blank)"
@@ -543,7 +543,7 @@ export default function LaboratoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5">Measurement Units</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Measurement Units</label>
                 <input
                   type="text"
                   placeholder="e.g. /uL, mg/dL (or leave blank)"

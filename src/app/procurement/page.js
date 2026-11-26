@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
@@ -8,8 +8,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function ProcurementPage() {
   const [suppliers, setSuppliers] = useState([]);
@@ -288,7 +288,7 @@ export default function ProcurementPage() {
                   ) : (
                     purchaseOrders.map((po) => (
                       <tr key={po.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{po.po_number}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{po.po_number}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{po.order_date}</td>
                         <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{po.supplier_name}</td>
                         <td className="py-2.5 px-4">
@@ -337,7 +337,7 @@ export default function ProcurementPage() {
                   ) : (
                     grns.map((g) => (
                       <tr key={g.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{g.grn_number}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{g.grn_number}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{g.received_date}</td>
                         <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{g.po_number || 'Direct GRN'}</td>
@@ -394,7 +394,7 @@ export default function ProcurementPage() {
                 <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{st.item_name}</h3>
                 <div className="mt-2 pt-2 border-t border-slate-100 dark:border-navy-800 flex justify-between items-center text-xs">
                   <span className="text-slate-500 dark:text-slate-400">Current Qty:</span>
-                  <span className="font-bold text-teal-700 dark:text-[#08C5CF] text-sm">{st.current_qty} {st.unit}</span>
+                  <span className="font-bold text-teal-700 dark:text-[#087F8C] text-sm">{st.current_qty} {st.unit}</span>
                 </div>
               </Card>
             ))}

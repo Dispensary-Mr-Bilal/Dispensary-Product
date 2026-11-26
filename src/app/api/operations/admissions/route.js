@@ -49,6 +49,9 @@ export async function GET(request) {
     const admissions = await query(sql, params);
     return apiSuccess(admissions);
   } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
+      return apiSuccess([]);
+    }
     console.error('Fetch admissions error:', err);
     return apiError('Failed to fetch admissions: ' + err.message, 500);
   }

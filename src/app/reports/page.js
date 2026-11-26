@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   BarChart3, DollarSign, Stethoscope, Pill, FlaskConical, 
@@ -7,8 +7,8 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function ReportsPage() {
   const [reportType, setReportType] = useState('financial');
@@ -169,7 +169,7 @@ export default function ReportsPage() {
                   </Card>
 
                   <Card className="text-center bg-teal-50/50 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800">
-                    <span className="text-[10px] text-teal-700 dark:text-[#08C5CF] font-bold uppercase block">Net Income</span>
+                    <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-bold uppercase block">Net Income</span>
                     <span className="text-[17px] font-bold font-mono text-teal-900 dark:text-teal-200 mt-1 block">
                       ${data.totals.netIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
@@ -246,7 +246,7 @@ export default function ReportsPage() {
                         <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                           <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{d.doctor_name}</td>
                           <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{d.specialty}</td>
-                          <td className="py-2 px-4 text-right font-bold text-teal-700 dark:text-[#08C5CF]">{d.visit_count}</td>
+                          <td className="py-2 px-4 text-right font-bold text-teal-700 dark:text-[#087F8C]">{d.visit_count}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -303,7 +303,7 @@ export default function ReportsPage() {
                           <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{s.category}</td>
                           <td className="py-2 px-4 text-center font-mono font-bold text-slate-800 dark:text-slate-200">{s.current_stock}</td>
                           <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">${parseFloat(s.cost_value).toFixed(2)}</td>
-                          <td className="py-2 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#08C5CF]">${parseFloat(s.retail_value).toFixed(2)}</td>
+                          <td className="py-2 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">${parseFloat(s.retail_value).toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -5,17 +5,17 @@ import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
 // ─── Card ──────────────────────────────────────────────────────────────────────
 export function Card({ children, title, subtitle, action, className = '', variant = 'default', noPadding = false }) {
   const variants = {
-    default: 'bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-[#1E3A63] shadow-[0_2px_12px_rgba(16,39,70,0.03)]',
-    flat: 'bg-[#EAF3FF]/40 dark:bg-navy-900/60 border border-[#E2EDF8] dark:border-navy-800',
-    bordered: 'bg-white dark:bg-[#102746] border-2 border-[#E2EDF8] dark:border-navy-700',
+    default: 'bg-white dark:bg-[#102746] border border-[#E2E8F0] dark:border-[#1E3A63] shadow-sm',
+    flat: 'bg-slate-50 dark:bg-navy-900/60 border border-[#E2E8F0] dark:border-navy-800',
+    bordered: 'bg-white dark:bg-[#102746] border-2 border-[#E2E8F0] dark:border-navy-700',
   };
   return (
     <div className={`rounded-[14px] overflow-hidden transition-all duration-200 ${variants[variant] || variants.default} ${className}`}>
       {(title || action) && (
-        <div className="px-4 py-3 border-b border-[#E2EDF8] dark:border-[#1E3A63]/60 flex items-center justify-between gap-3">
+        <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-[#1E3A63]/60 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            {title && <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-slate-100 leading-tight">{title}</h3>}
-            {subtitle && <p className="caption-text text-[10.5px] text-[#657A9D] dark:text-slate-400 mt-0.5">{subtitle}</p>}
+            {title && <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-slate-100 leading-tight">{title}</h3>}
+            {subtitle && <p className="caption-text text-[10.5px] text-[#64748B] dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
@@ -28,21 +28,21 @@ export function Card({ children, title, subtitle, action, className = '', varian
 // ─── Badge ─────────────────────────────────────────────────────────────────────
 export function Badge({ children, variant = 'default', size = 'md', className = '' }) {
   const variants = {
-    default:  'bg-slate-100 dark:bg-navy-800 text-[#10234F] dark:text-slate-300 border border-slate-200 dark:border-navy-700',
-    primary:  'bg-[#08C5CF]/15 text-[#08C5CF] border border-[#08C5CF]/30',
-    cyan:     'bg-[#08C5CF]/15 text-[#08C5CF] border border-[#08C5CF]/30',
-    teal:     'bg-[#08C5CF]/15 text-[#08C5CF] border border-[#08C5CF]/30',
-    aqua:     'bg-[#55DDE5]/20 text-[#08C5CF] border border-[#55DDE5]/40',
+    default:  'bg-slate-100 dark:bg-navy-800 text-[#102746] dark:text-slate-300 border border-slate-200 dark:border-navy-700',
+    primary:  'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    cyan:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    teal:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    aqua:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
     success:  'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
     mint:     'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
     green:    'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
     warning:  'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
     peach:    'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
-    danger:   'bg-[#FF8178]/15 text-[#FF8178] border border-[#FF8178]/30',
-    coral:    'bg-[#FF8178]/15 text-[#FF8178] border border-[#FF8178]/30',
-    purple:   'bg-[#A879FF]/15 text-[#A879FF] border border-[#A879FF]/30',
-    violet:   'bg-[#A879FF]/15 text-[#A879FF] border border-[#A879FF]/30',
-    info:     'bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30',
+    danger:   'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    coral:    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    purple:   'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    violet:   'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    info:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
   };
   const sizes = {
     sm: 'text-[9.5px] px-2 py-0.5',
@@ -91,19 +91,19 @@ export function Button({
 
   const variants = {
     primary:
-      'bg-gradient-to-r from-[#08C5CF] to-[#13C9DC] hover:from-[#07B5BF] hover:to-[#10B6C7] text-white shadow-sm hover:shadow focus:ring-[#08C5CF] border border-transparent',
+      'bg-[#16C79A] hover:bg-[#13B088] text-white shadow-sm hover:shadow focus:ring-[#16C79A] border border-transparent font-semibold',
     secondary:
-      'bg-[#10234F] dark:bg-[#1E3A63] hover:bg-[#0D1C40] dark:hover:bg-[#254677] text-white shadow-sm focus:ring-[#10234F] border border-transparent',
+      'bg-[#087F8C] hover:bg-[#076F7B] text-white shadow-sm hover:shadow focus:ring-[#087F8C] border border-transparent font-semibold',
     outline:
-      'border border-[#E2EDF8] dark:border-[#1E3A63] bg-white dark:bg-[#102746] hover:bg-[#F3F7FF] dark:hover:bg-[#163359] text-[#10234F] dark:text-slate-100 shadow-sm focus:ring-[#08C5CF]',
+      'border border-[#E2E8F0] dark:border-[#1E3A63] bg-white dark:bg-[#102746] hover:bg-[#F8FAFC] dark:hover:bg-[#163359] text-[#102746] dark:text-slate-100 shadow-sm focus:ring-[#087F8C]',
     danger:
-      'bg-[#FF8178] hover:bg-[#F26A60] text-white shadow-sm hover:shadow focus:ring-[#FF8178] border border-transparent',
+      'bg-rose-500 hover:bg-rose-600 text-white shadow-sm hover:shadow focus:ring-rose-500 border border-transparent',
     success:
-      'bg-[#16C79A] hover:bg-[#13B38A] text-white shadow-sm hover:shadow focus:ring-[#16C79A] border border-transparent',
+      'bg-[#16C79A] hover:bg-[#13B088] text-white shadow-sm hover:shadow focus:ring-[#16C79A] border border-transparent font-semibold',
     ghost:
-      'hover:bg-[#EAF3FF] dark:hover:bg-navy-800 text-[#657A9D] hover:text-[#10234F] dark:text-slate-300 dark:hover:text-white focus:ring-[#08C5CF] border border-transparent',
+      'hover:bg-slate-100 dark:hover:bg-navy-800 text-[#64748B] hover:text-[#102746] dark:text-slate-300 dark:hover:text-white focus:ring-[#087F8C] border border-transparent',
     link:
-      'text-[#08C5CF] hover:underline focus:ring-[#08C5CF] underline-offset-4 p-0 h-auto min-h-0 border-0 shadow-none',
+      'text-[#087F8C] hover:underline focus:ring-[#087F8C] underline-offset-4 p-0 h-auto min-h-0 border-0 shadow-none',
   };
 
   return (
@@ -124,16 +124,16 @@ export function Button({
 export function StatCard({ label, value, subtext, icon: Icon, color = 'cyan', className = '' }) {
   const configs = {
     cyan: {
-      bg: 'bg-[#08C5CF]/15 text-[#08C5CF]',
-      stroke: '#08C5CF',
-      fill: 'rgba(8, 197, 207, 0.12)',
+      bg: 'bg-[#087F8C]/15 text-[#087F8C]',
+      stroke: '#087F8C',
+      fill: 'rgba(8, 127, 140, 0.12)',
       subColor: 'text-[#16C79A]',
     },
     purple: {
-      bg: 'bg-[#A879FF]/15 text-[#A879FF]',
-      stroke: '#A879FF',
-      fill: 'rgba(168, 121, 255, 0.12)',
-      subColor: 'text-[#657A9D]',
+      bg: 'bg-[#087F8C]/15 text-[#087F8C]',
+      stroke: '#087F8C',
+      fill: 'rgba(8, 127, 140, 0.12)',
+      subColor: 'text-[#16C79A]',
     },
     mint: {
       bg: 'bg-[#16C79A]/15 text-[#16C79A]',
@@ -142,10 +142,10 @@ export function StatCard({ label, value, subtext, icon: Icon, color = 'cyan', cl
       subColor: 'text-[#16C79A]',
     },
     blue: {
-      bg: 'bg-sky-500/15 text-sky-500',
-      stroke: '#13C9DC',
-      fill: 'rgba(19, 201, 220, 0.12)',
-      subColor: 'text-sky-500',
+      bg: 'bg-[#102746]/10 text-[#102746]',
+      stroke: '#102746',
+      fill: 'rgba(16, 39, 70, 0.10)',
+      subColor: 'text-[#087F8C]',
     },
   };
   const cfg = configs[color] || configs.cyan;
@@ -158,7 +158,7 @@ export function StatCard({ label, value, subtext, icon: Icon, color = 'cyan', cl
           <p className="text-[11.5px] sm:text-[12px] font-semibold text-[#657A9D] dark:text-slate-400 leading-snug">
             {label}
           </p>
-          <p className="kpi-value text-[19px] sm:text-[20px] font-bold text-[#10234F] dark:text-white leading-tight mt-1 tracking-tight">
+          <p className="kpi-value text-[19px] sm:text-[20px] font-bold text-[#102746] dark:text-white leading-tight mt-1 tracking-tight">
             {value}
           </p>
         </div>
@@ -214,7 +214,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search...', classN
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className="w-full pl-10 pr-3.5 h-9 text-[12px] bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] shadow-none transition-all"
+        className="w-full pl-10 pr-3.5 h-9 text-[12px] bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] shadow-none transition-all"
       />
     </div>
   );
@@ -225,7 +225,7 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-2">
-        <Loader2 className="w-6 h-6 animate-spin text-[#08C5CF]" />
+        <Loader2 className="w-6 h-6 animate-spin text-[#087F8C]" />
         <p className="table-text text-[11.5px] text-[#657A9D] font-medium">Loading records...</p>
       </div>
     );
@@ -233,7 +233,7 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
   if (!data || data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-2 text-[#657A9D]">
-        <AlertCircle className="w-7 h-7 opacity-30 text-[#08C5CF]" />
+        <AlertCircle className="w-7 h-7 opacity-30 text-[#087F8C]" />
         <p className="table-text text-[11.5px] font-semibold">{emptyMessage}</p>
       </div>
     );
@@ -259,7 +259,7 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-3.5 py-2 text-[#10234F] dark:text-slate-200 ${col.className || ''}`}
+                  className={`px-3.5 py-2 text-[#102746] dark:text-slate-200 ${col.className || ''}`}
                 >
                   {col.render ? col.render(row[col.key], row) : (row[col.key] ?? '—')}
                 </td>
@@ -277,11 +277,11 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   return (
     <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
       {Icon && (
-        <div className="w-11 h-11 rounded-xl bg-[#08C5CF]/15 flex items-center justify-center mb-2.5 text-[#08C5CF]">
+        <div className="w-11 h-11 rounded-xl bg-[#087F8C]/15 flex items-center justify-center mb-2.5 text-[#087F8C]">
           <Icon className="w-5 h-5" />
         </div>
       )}
-      <h3 className="card-title text-[13px] font-semibold text-[#10234F] dark:text-slate-200 mb-1">{title}</h3>
+      <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-slate-200 mb-1">{title}</h3>
       {description && <p className="body-text text-[11.5px] text-[#657A9D] max-w-xs">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
@@ -291,7 +291,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 // ─── LoadingSpinner ────────────────────────────────────────────────────────────
 export function LoadingSpinner({ size = 'md', className = '' }) {
   const sizes = { sm: 'w-3.5 h-3.5', md: 'w-4.5 h-4.5', lg: 'w-6 h-6', xl: 'w-8 h-8' };
-  return <Loader2 className={`animate-spin text-[#08C5CF] ${sizes[size] || sizes.md} ${className}`} />;
+  return <Loader2 className={`animate-spin text-[#087F8C] ${sizes[size] || sizes.md} ${className}`} />;
 }
 
 // ─── PageHeader (20px Title, Compact Actions) ──────────────────────────────────
@@ -304,14 +304,14 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, children }) {
             {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
               <span key={i} className="flex items-center gap-1.5">
                 {i > 0 && <span>/</span>}
-                <span className={i === arr.length - 1 ? 'text-[#08C5CF] font-semibold' : ''}>
+                <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
                   {crumb}
                 </span>
               </span>
             ))}
           </div>
         )}
-        <h1 className="page-title text-[20px] font-bold text-[#10234F] dark:text-white tracking-tight leading-tight">{title}</h1>
+        <h1 className="page-title text-[20px] font-bold text-[#102746] dark:text-white tracking-tight leading-tight">{title}</h1>
         {subtitle && <p className="caption-text text-[11px] text-[#657A9D] mt-0.5">{subtitle}</p>}
       </div>
       {(actions || children) && (
@@ -344,7 +344,7 @@ export function Input({
   return (
     <div className={wrapperClassName}>
       {label && (
-        <label className="form-label block text-[11.5px] font-medium text-[#10234F] dark:text-slate-300 mb-1">
+        <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300 mb-1">
           {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
         </label>
       )}
@@ -357,7 +357,7 @@ export function Input({
         <input
           className={`w-full h-9 text-[12px] bg-white dark:bg-[#071629] border ${
             error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
-          } rounded-xl text-[#10234F] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all disabled:opacity-60 shadow-none ${
+          } rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none ${
             hasLeading ? 'pl-10' : 'pl-3.5'
           } ${
             hasTrailing ? 'pr-10' : 'pr-3.5'
@@ -395,7 +395,7 @@ export function PasswordInput({
     <div className={wrapperClassName}>
       {label && (
         <div className="flex items-center justify-between mb-1">
-          <label className="form-label block text-[11.5px] font-medium text-[#10234F] dark:text-slate-300">
+          <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300">
             {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
           </label>
           {helper && <div>{helper}</div>}
@@ -414,13 +414,13 @@ export function PasswordInput({
           placeholder={placeholder}
           className={`w-full h-9 text-[12px] bg-white dark:bg-[#071629] border ${
             error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
-          } rounded-xl text-[#10234F] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all disabled:opacity-60 shadow-none pl-10 pr-10 ${className}`}
+          } rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none pl-10 pr-10 ${className}`}
           {...props}
         />
         <button
           type="button"
           onClick={() => setShow(!show)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#10234F] dark:hover:text-white transition-colors cursor-pointer p-0.5"
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] dark:hover:text-white transition-colors cursor-pointer p-0.5"
           title={show ? 'Hide password' : 'Show password'}
           aria-label={show ? 'Hide password' : 'Show password'}
         >
@@ -437,14 +437,14 @@ export function Select({ label, required, error, children, className = '', ...pr
   return (
     <div>
       {label && (
-        <label className="form-label block text-[11.5px] font-medium text-[#10234F] dark:text-slate-300 mb-1">
+        <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300 mb-1">
           {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
         </label>
       )}
       <select
         className={`w-full px-3 h-9 text-[12px] bg-white dark:bg-[#071629] border ${
           error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
-        } rounded-xl text-[#10234F] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all disabled:opacity-60 shadow-none ${className}`}
+        } rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none ${className}`}
         {...props}
       >
         {children}
@@ -459,14 +459,14 @@ export function Textarea({ label, required, error, className = '', ...props }) {
   return (
     <div>
       {label && (
-        <label className="form-label block text-[11.5px] font-medium text-[#10234F] dark:text-slate-300 mb-1">
+        <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300 mb-1">
           {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
         </label>
       )}
       <textarea
         className={`w-full px-3 py-2 text-[12px] bg-white dark:bg-[#071629] border ${
           error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
-        } rounded-xl text-[#10234F] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all resize-none shadow-none ${className}`}
+        } rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all resize-none shadow-none ${className}`}
         {...props}
       />
       {error && <p className="text-[11px] text-[#FF8178] mt-1 font-medium">{error}</p>}
@@ -489,8 +489,8 @@ export function Tabs({ tabs, active, activeTab, onChange }) {
             onClick={() => onChange(key)}
             className={`flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold h-8 min-h-[32px] px-3.5 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap select-none ${
               isActive
-                ? 'bg-gradient-to-r from-[#08C5CF] to-[#13C9DC] text-white shadow-sm'
-                : 'text-[#657A9D] hover:text-[#10234F] dark:hover:text-slate-200'
+                ? 'bg-[#087F8C] text-white shadow-sm'
+                : 'text-[#657A9D] hover:text-[#102746] dark:hover:text-slate-200'
             }`}
           >
             <span>{tab.label}</span>

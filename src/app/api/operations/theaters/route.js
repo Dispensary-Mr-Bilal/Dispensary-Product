@@ -25,6 +25,9 @@ export async function GET(request) {
     `);
     return apiSuccess(theaters);
   } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
+      return apiSuccess([]);
+    }
     console.error('Fetch operation theaters error:', err);
     return apiError('Failed to fetch operation theaters: ' + err.message, 500);
   }

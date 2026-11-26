@@ -39,6 +39,9 @@ export async function GET(request) {
     const beds = await query(sql, params);
     return apiSuccess(beds);
   } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
+      return apiSuccess([]);
+    }
     console.error('Fetch beds error:', err);
     return apiError('Failed to fetch beds: ' + err.message, 500);
   }

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   DollarSign, Plus, BookOpen, Layers, TrendingDown, 
@@ -8,8 +8,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function FinancePage() {
   const [accounts, setAccounts] = useState([]);
@@ -219,14 +219,14 @@ export default function FinancePage() {
                   ) : (
                     accounts.map((acc) => (
                       <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{acc.account_code}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{acc.account_code}</td>
                         <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{acc.account_name}</td>
                         <td className="py-2.5 px-4">
                           <Badge variant={
                             acc.account_type === 'Asset' ? 'primary' :
                             acc.account_type === 'Liability' ? 'danger' :
                             acc.account_type === 'Revenue' ? 'success' :
-                            acc.account_type === 'Expense' ? 'warning' : 'purple'
+                            acc.account_type === 'Expense' ? 'warning' : 'primary'
                           }>
                             {acc.account_type}
                           </Badge>
@@ -259,7 +259,7 @@ export default function FinancePage() {
                 <Card key={j.id} className="hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
                   <div className="flex justify-between items-start mb-2 border-b border-slate-100 dark:border-navy-800 pb-2">
                     <div>
-                      <span className="font-mono font-bold text-teal-700 dark:text-[#08C5CF] text-sm">{j.entry_number}</span>
+                      <span className="font-mono font-bold text-teal-700 dark:text-[#087F8C] text-sm">{j.entry_number}</span>
                       <span className="text-slate-500 dark:text-slate-400 text-xs ml-3 font-mono">{j.entry_date}</span>
                     </div>
                     <Badge variant="success">Balanced & Posted</Badge>

@@ -152,11 +152,11 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="w-10 h-10 rounded-xl flex items-center justify-center bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-[#1E3A63] text-[#10234F] dark:text-slate-200 hover:bg-[#EAF3FF] dark:hover:bg-navy-800 hover:border-[#08C5CF]/50 transition-all shrink-0 cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 shadow-none"
+          className="w-10 h-10 rounded-xl flex items-center justify-center bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-[#1E3A63] text-[#102746] dark:text-slate-200 hover:bg-[#EAF3FF] dark:hover:bg-navy-800 hover:border-[#087F8C]/50 transition-all shrink-0 cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 shadow-none"
           title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label="Toggle navigation menu"
         >
-          <Menu className="w-5 h-5 text-[#10234F] dark:text-slate-200" />
+          <Menu className="w-5 h-5 text-[#102746] dark:text-slate-200" />
         </button>
 
         {/* Search Bar — Professional height matching topbar controls */}
@@ -169,7 +169,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search patients, doctors, medicines, bills... (Ctrl + K)"
-              className="w-full pl-10 pr-8 h-10 bg-[#F8FAFC] dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-xs text-[#10234F] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all"
+              className="w-full pl-10 pr-8 h-10 bg-[#F8FAFC] dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-xs text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all"
             />
             {searchQuery && (
               <button
@@ -187,7 +187,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
       {/* Right Controls: Date, Dark/Light, Notifications, Branch, Language, Profile */}
       <div className="flex items-center gap-2 sm:gap-2.5 ml-3 shrink-0">
         {/* Date Selector Pill */}
-        <div className="hidden xl:flex items-center gap-2 h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-[12px] font-medium text-[#10234F] dark:text-slate-200 shadow-none cursor-default select-none">
+        <div className="hidden xl:flex items-center gap-2 h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-[12px] font-medium text-[#102746] dark:text-slate-200 shadow-none cursor-default select-none">
           <CalendarIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           <span>{formattedDate}</span>
           <ChevronDown className="w-3 h-3 text-slate-400 ml-0.5" />
@@ -198,7 +198,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <button
             type="button"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="w-9 h-9 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#08C5CF] hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-all cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30"
+            className="w-9 h-9 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#087F8C] hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-all cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {theme === 'dark' ? (
@@ -214,7 +214,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <button
             type="button"
             onClick={() => setNotificationsOpen(!notificationsOpen)}
-            className="w-9 h-9 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#08C5CF] hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-all cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 relative"
+            className="w-9 h-9 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#087F8C] hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-all cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 relative"
             title="System Notifications"
           >
             <Bell className="w-4 h-4" />
@@ -227,8 +227,8 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           {notificationsOpen && (
             <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 rounded-2xl shadow-xl z-50 p-3.5 text-xs space-y-2.5">
               <div className="flex justify-between items-center border-b border-slate-100 dark:border-navy-800 pb-2">
-                <span className="font-bold text-[#10234F] dark:text-white text-xs">Notifications</span>
-                <span className="text-[10px] bg-[#08C5CF]/15 text-[#08C5CF] font-bold px-2 py-0.5 rounded-full">
+                <span className="font-bold text-[#102746] dark:text-white text-xs">Notifications</span>
+                <span className="text-[10px] bg-[#087F8C]/15 text-[#087F8C] font-bold px-2 py-0.5 rounded-full">
                   {alerts.length} New
                 </span>
               </div>
@@ -246,7 +246,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
                     >
                       <AlertTriangle className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${al.urgent ? 'text-[#FF8178]' : 'text-amber-500'}`} />
                       <div>
-                        <p className="font-semibold text-[#10234F] dark:text-white leading-tight text-xs">{al.title}</p>
+                        <p className="font-semibold text-[#102746] dark:text-white leading-tight text-xs">{al.title}</p>
                         <p className="text-[10px] text-[#657A9D] dark:text-slate-400 mt-0.5">{al.desc}</p>
                       </div>
                     </div>
@@ -262,11 +262,11 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <button
             type="button"
             onClick={() => setBranchOpen(!branchOpen)}
-            className="w-[148px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-xs shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30"
+            className="w-[148px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-xs shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
           >
             <div className="text-left leading-tight truncate">
               <span className="block text-[9px] text-[#657A9D] font-medium leading-none">Branch</span>
-              <span className="block text-[12px] font-semibold text-[#10234F] dark:text-slate-200 truncate leading-tight mt-0.5">{selectedBranch}</span>
+              <span className="block text-[12px] font-semibold text-[#102746] dark:text-slate-200 truncate leading-tight mt-0.5">{selectedBranch}</span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
           </button>
@@ -279,7 +279,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
                   onClick={() => { setSelectedBranch(b); setBranchOpen(false); }}
                   className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors ${
                     selectedBranch === b
-                      ? 'bg-[#08C5CF]/15 text-[#08C5CF] font-bold'
+                      ? 'bg-[#087F8C]/15 text-[#087F8C] font-bold'
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-navy-800'
                   }`}
                 >
@@ -295,7 +295,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <button
             type="button"
             onClick={() => setLangOpen(!langOpen)}
-            className="w-[80px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-[12px] font-semibold text-[#10234F] dark:text-slate-200 shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30"
+            className="w-[80px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-[12px] font-semibold text-[#102746] dark:text-slate-200 shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
           >
             <span>{selectedLang}</span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
@@ -314,7 +314,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
                   onClick={() => { setSelectedLang(l.code); setLangOpen(false); }}
                   className={`w-full text-left px-2 py-1 rounded-lg transition-colors ${
                     selectedLang === l.code
-                      ? 'bg-[#08C5CF]/15 text-[#08C5CF] font-bold'
+                      ? 'bg-[#087F8C]/15 text-[#087F8C] font-bold'
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-navy-800'
                   }`}
                 >
@@ -330,18 +330,18 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <button
             type="button"
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-[#F3F7FF] dark:hover:bg-[#102746] transition-colors cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30"
+            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-[#F3F7FF] dark:hover:bg-[#102746] transition-colors cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
           >
             {/* Circular Gradient Avatar (40px standard) */}
-            <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] flex items-center justify-center text-[#10234F] font-black text-xs shadow-sm shrink-0 select-none">
+            <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#087F8C] flex items-center justify-center text-white font-black text-xs shadow-sm shrink-0 select-none">
               {(user?.fullName || user?.username || 'A')[0].toUpperCase()}
             </div>
             {/* Admin Name & Role */}
             <div className="text-left hidden lg:block leading-tight pr-1">
-              <span className="block text-[12px] font-bold text-[#10234F] dark:text-white leading-tight">
+              <span className="block text-[12px] font-bold text-[#102746] dark:text-white leading-tight">
                 {user?.fullName || user?.username || 'admin'}
               </span>
-              <span className="block text-[10.5px] text-[#08C5CF] font-medium leading-tight capitalize">
+              <span className="block text-[10.5px] text-[#16C79A] font-semibold leading-tight capitalize">
                 {user?.role || 'SuperAdmin'}
               </span>
             </div>
@@ -352,15 +352,15 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 rounded-2xl shadow-xl z-50 p-1.5 text-xs">
               <div className="px-3 py-2 border-b border-slate-100 dark:border-navy-800 mb-1">
-                <p className="font-bold text-[#10234F] dark:text-white text-xs">{user?.fullName || user?.username || 'admin'}</p>
-                <p className="text-[10px] text-[#08C5CF] font-semibold capitalize">{user?.role || 'SuperAdmin'}</p>
+                <p className="font-bold text-[#102746] dark:text-white text-xs">{user?.fullName || user?.username || 'admin'}</p>
+                <p className="text-[10px] text-[#16C79A] font-semibold capitalize">{user?.role || 'SuperAdmin'}</p>
               </div>
               <button
                 type="button"
                 onClick={() => { setProfileOpen(false); router.push('/settings'); }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-[#F3F7FF] dark:hover:bg-navy-800 transition-colors cursor-pointer text-[12px]"
               >
-                <Settings className="w-4 h-4 text-[#08C5CF]" />
+                <Settings className="w-4 h-4 text-[#087F8C]" />
                 <span>Personal Account Settings</span>
               </button>
               {(user?.role === 'SuperAdmin' || user?.role === 'Administrator' || user?.role === 'Admin') && (
@@ -369,7 +369,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
                   onClick={() => { setProfileOpen(false); router.push('/administration'); }}
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-[#F3F7FF] dark:hover:bg-navy-800 transition-colors cursor-pointer text-[12px]"
                 >
-                  <Shield className="w-4 h-4 text-[#A879FF]" />
+                  <Shield className="w-4 h-4 text-[#087F8C]" />
                   <span>System Administration</span>
                 </button>
               )}

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Button, Badge } from '@/components/ui/UiElements';
@@ -160,9 +160,9 @@ export default function AccountSettingsPage() {
             <div className="flex items-center gap-2 text-xs font-medium text-[#657A9D] mb-1">
               <span>ERP Dost</span>
               <span>/</span>
-              <span className="text-[#08C5CF] font-semibold">Account Settings</span>
+              <span className="text-[#087F8C] font-semibold">Account Settings</span>
             </div>
-            <h1 className="page-title text-[20px] font-bold text-[#10234F] dark:text-white tracking-tight">
+            <h1 className="page-title text-[20px] font-bold text-[#102746] dark:text-white tracking-tight">
               Personal Account Settings
             </h1>
             <p className="caption-text text-[11px] text-[#657A9D] dark:text-slate-400 mt-0.5">
@@ -175,10 +175,10 @@ export default function AccountSettingsPage() {
             variant="outline"
             onClick={fetchAccount}
             disabled={loading}
-            className="self-start sm:self-auto gap-2 h-9 px-3.5 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 text-[#10234F] dark:text-slate-100 hover:bg-[#F3F7FF] dark:hover:bg-navy-800 transition-all font-medium shadow-xs"
+            className="self-start sm:self-auto gap-2 h-9 px-3.5 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 text-[#102746] dark:text-slate-100 hover:bg-[#F3F7FF] dark:hover:bg-navy-800 transition-all font-medium shadow-xs"
             title="Reload personal account information from database"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#08C5CF] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#087F8C] ${loading ? 'animate-spin' : ''}`} />
             <span className="text-xs">Refresh Account</span>
           </Button>
         </div>
@@ -205,8 +205,8 @@ export default function AccountSettingsPage() {
             onClick={() => { setActiveTab('profile'); setMessage(null); setError(null); }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'profile'
-                ? 'bg-[#08C5CF] text-white shadow-xs'
-                : 'text-[#657A9D] hover:text-[#10234F] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
+                ? 'bg-[#087F8C] text-white shadow-xs'
+                : 'text-[#657A9D] hover:text-[#102746] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
             }`}
           >
             <User className="w-3.5 h-3.5" />
@@ -218,8 +218,8 @@ export default function AccountSettingsPage() {
             onClick={() => { setActiveTab('security'); setMessage(null); setError(null); }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'security'
-                ? 'bg-[#08C5CF] text-white shadow-xs'
-                : 'text-[#657A9D] hover:text-[#10234F] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
+                ? 'bg-[#087F8C] text-white shadow-xs'
+                : 'text-[#657A9D] hover:text-[#102746] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
             }`}
           >
             <Shield className="w-3.5 h-3.5" />
@@ -231,8 +231,8 @@ export default function AccountSettingsPage() {
             onClick={() => { setActiveTab('sessions'); setMessage(null); setError(null); }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'sessions'
-                ? 'bg-[#08C5CF] text-white shadow-xs'
-                : 'text-[#657A9D] hover:text-[#10234F] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
+                ? 'bg-[#087F8C] text-white shadow-xs'
+                : 'text-[#657A9D] hover:text-[#102746] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
             }`}
           >
             <Laptop className="w-3.5 h-3.5" />
@@ -244,8 +244,8 @@ export default function AccountSettingsPage() {
             onClick={() => { setActiveTab('preferences'); setMessage(null); setError(null); }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === 'preferences'
-                ? 'bg-[#08C5CF] text-white shadow-xs'
-                : 'text-[#657A9D] hover:text-[#10234F] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
+                ? 'bg-[#087F8C] text-white shadow-xs'
+                : 'text-[#657A9D] hover:text-[#102746] dark:hover:text-white hover:bg-white dark:hover:bg-navy-900'
             }`}
           >
             <Bell className="w-3.5 h-3.5" />
@@ -259,10 +259,10 @@ export default function AccountSettingsPage() {
             {/* Left Card: Summary Profile */}
             <Card className="p-6 flex flex-col items-center text-center">
               {/* Proportional 64px Avatar */}
-              <div className="w-16 h-16 min-w-[64px] min-h-[64px] rounded-2xl bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] text-white flex items-center justify-center font-bold text-xl shadow-md border-2 border-white dark:border-navy-800 mb-3">
+              <div className="w-16 h-16 min-w-[64px] min-h-[64px] rounded-2xl bg-[#087F8C] text-[#102746] flex items-center justify-center font-bold text-xl shadow-md border-2 border-white dark:border-navy-800 mb-3">
                 {initials}
               </div>
-              <h3 className="card-title text-[15px] font-bold text-[#10234F] dark:text-white">
+              <h3 className="card-title text-[15px] font-bold text-[#102746] dark:text-white">
                 {fullName || 'Dispensary User'}
               </h3>
               <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -278,17 +278,17 @@ export default function AccountSettingsPage() {
               <div className="w-full mt-6 pt-5 border-t border-[#E2EDF8] dark:border-navy-700/60 space-y-3 text-left">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#657A9D]">Account ID:</span>
-                  <span className="font-semibold text-[#10234F] dark:text-slate-200">#{user?.id}</span>
+                  <span className="font-semibold text-[#102746] dark:text-slate-200">#{user?.id}</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#657A9D]">Registered:</span>
-                  <span className="font-semibold text-[#10234F] dark:text-slate-200">
+                  <span className="font-semibold text-[#102746] dark:text-slate-200">
                     {user?.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#657A9D]">Last Login:</span>
-                  <span className="font-semibold text-[#10234F] dark:text-slate-200">
+                  <span className="font-semibold text-[#102746] dark:text-slate-200">
                     {user?.last_login ? new Date(user.last_login).toLocaleString() : 'Recent'}
                   </span>
                 </div>
@@ -298,7 +298,7 @@ export default function AccountSettingsPage() {
             {/* Right Card: Profile Edit Form */}
             <Card className="lg:col-span-2 p-6">
               <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-                <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white">
+                <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white">
                   Personal Details
                 </h3>
                 <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -309,7 +309,7 @@ export default function AccountSettingsPage() {
               <form onSubmit={handleUpdateProfile} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Full Name *
                     </label>
                     <div className="relative">
@@ -320,13 +320,13 @@ export default function AccountSettingsPage() {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Dr. Sarah Connor"
-                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Username (System ID)
                     </label>
                     <input
@@ -338,7 +338,7 @@ export default function AccountSettingsPage() {
                   </div>
 
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Email Address *
                     </label>
                     <div className="relative">
@@ -349,13 +349,13 @@ export default function AccountSettingsPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="doctor@dispensary.com"
-                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Phone Number
                     </label>
                     <div className="relative">
@@ -365,19 +365,19 @@ export default function AccountSettingsPage() {
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+1 (555) 019-2834"
-                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                     </div>
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Assigned Role &amp; Access Tier
                     </label>
                     <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8] dark:border-navy-800 flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Shield className="w-4 h-4 text-[#08C5CF]" />
-                        <span className="text-xs font-bold text-[#10234F] dark:text-white">
+                        <Shield className="w-4 h-4 text-[#087F8C]" />
+                        <span className="text-xs font-bold text-[#102746] dark:text-white">
                           {user?.role || 'Staff'}
                         </span>
                       </div>
@@ -411,8 +411,8 @@ export default function AccountSettingsPage() {
               {/* Change Password Form */}
               <Card className="p-6">
                 <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-                  <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
-                    <Key className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
+                    <Key className="w-4 h-4 text-[#087F8C]" />
                     <span>Change Account Password</span>
                   </h3>
                   <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -422,7 +422,7 @@ export default function AccountSettingsPage() {
 
                 <form onSubmit={handleChangePassword} className="space-y-4">
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Current Password *
                     </label>
                     <div className="relative flex items-center">
@@ -433,12 +433,12 @@ export default function AccountSettingsPage() {
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowCurrentPass(!showCurrentPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#10234F] dark:hover:text-white cursor-pointer p-0.5"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] dark:hover:text-white cursor-pointer p-0.5"
                         title={showCurrentPass ? 'Hide password' : 'Show password'}
                         aria-label={showCurrentPass ? 'Hide password' : 'Show password'}
                       >
@@ -448,7 +448,7 @@ export default function AccountSettingsPage() {
                   </div>
 
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       New Password * (Min 8 chars)
                     </label>
                     <div className="relative flex items-center">
@@ -459,12 +459,12 @@ export default function AccountSettingsPage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPass(!showNewPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#10234F] dark:hover:text-white cursor-pointer p-0.5"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] dark:hover:text-white cursor-pointer p-0.5"
                         title={showNewPass ? 'Hide password' : 'Show password'}
                         aria-label={showNewPass ? 'Hide password' : 'Show password'}
                       >
@@ -474,7 +474,7 @@ export default function AccountSettingsPage() {
                   </div>
 
                   <div>
-                    <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                    <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                       Confirm New Password *
                     </label>
                     <div className="relative flex items-center">
@@ -485,12 +485,12 @@ export default function AccountSettingsPage() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                        className="w-full pl-10 pr-10 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPass(!showConfirmPass)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#10234F] dark:hover:text-white cursor-pointer p-0.5"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] dark:hover:text-white cursor-pointer p-0.5"
                         title={showConfirmPass ? 'Hide password' : 'Show password'}
                         aria-label={showConfirmPass ? 'Hide password' : 'Show password'}
                       >
@@ -516,7 +516,7 @@ export default function AccountSettingsPage() {
               {/* Password Security Guidelines */}
               <Card className="p-6">
                 <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-                  <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
+                  <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
                     <Shield className="w-4 h-4 text-[#16C79A]" />
                     <span>Password Security Policy</span>
                   </h3>
@@ -529,7 +529,7 @@ export default function AccountSettingsPage() {
                   <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8] dark:border-navy-800 space-y-3">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#16C79A]" />
-                      <span className="text-xs font-bold text-[#10234F] dark:text-white">
+                      <span className="text-xs font-bold text-[#102746] dark:text-white">
                         Minimum 8 Characters
                       </span>
                     </div>
@@ -540,8 +540,8 @@ export default function AccountSettingsPage() {
 
                   <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-navy-900/40 border border-[#E2EDF8] dark:border-navy-800 space-y-3">
                     <div className="flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-[#08C5CF]" />
-                      <span className="text-xs font-bold text-[#10234F] dark:text-white">
+                      <Lock className="w-4 h-4 text-[#087F8C]" />
+                      <span className="text-xs font-bold text-[#102746] dark:text-white">
                         Cryptographic Hashing (Bcrypt)
                       </span>
                     </div>
@@ -551,8 +551,8 @@ export default function AccountSettingsPage() {
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 flex items-start gap-2.5">
-                    <Clock className="w-4 h-4 text-[#08C5CF] shrink-0 mt-0.5" />
-                    <p className="caption-text text-[11px] text-[#10234F] dark:text-slate-300 leading-relaxed">
+                    <Clock className="w-4 h-4 text-[#087F8C] shrink-0 mt-0.5" />
+                    <p className="caption-text text-[11px] text-[#102746] dark:text-slate-300 leading-relaxed">
                       Last password change: <strong className="font-semibold">{user?.last_password_change ? new Date(user.last_password_change).toLocaleString() : 'Initial registration'}</strong>
                     </p>
                   </div>
@@ -569,7 +569,7 @@ export default function AccountSettingsPage() {
               {/* Session Information */}
               <Card className="p-6">
                 <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-                  <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
+                  <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
                     <Laptop className="w-4 h-4 text-[#16C79A]" />
                     <span>Active Session &amp; Device</span>
                   </h3>
@@ -583,7 +583,7 @@ export default function AccountSettingsPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="text-xs font-bold text-[#10234F] dark:text-white">
+                        <span className="text-xs font-bold text-[#102746] dark:text-white">
                           Current Authenticated Session
                         </span>
                       </div>
@@ -593,7 +593,7 @@ export default function AccountSettingsPage() {
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1">
                       <div>
                         <span className="text-[#657A9D] block text-[11px]">IP Address</span>
-                        <span className="font-medium text-[#10234F] dark:text-slate-200">
+                        <span className="font-medium text-[#102746] dark:text-slate-200">
                           {session?.ip || '127.0.0.1'}
                         </span>
                       </div>
@@ -607,15 +607,15 @@ export default function AccountSettingsPage() {
 
                     <div className="text-xs pt-1">
                       <span className="text-[#657A9D] block text-[11px]">Last Authenticated</span>
-                      <span className="font-medium text-[#10234F] dark:text-slate-200">
+                      <span className="font-medium text-[#102746] dark:text-slate-200">
                         {user?.last_login ? new Date(user.last_login).toLocaleString() : 'Just now'}
                       </span>
                     </div>
                   </div>
 
                   <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 flex items-start gap-2.5">
-                    <Shield className="w-4 h-4 text-[#08C5CF] shrink-0 mt-0.5" />
-                    <p className="caption-text text-[11px] text-[#10234F] dark:text-slate-300 leading-relaxed">
+                    <Shield className="w-4 h-4 text-[#087F8C] shrink-0 mt-0.5" />
+                    <p className="caption-text text-[11px] text-[#102746] dark:text-slate-300 leading-relaxed">
                       Sessions automatically expire after 24 hours of inactivity. Logging in from another browser will establish an independent session.
                     </p>
                   </div>
@@ -625,8 +625,8 @@ export default function AccountSettingsPage() {
               {/* Account Security Metadata */}
               <Card className="p-6">
                 <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-                  <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#087F8C]" />
                     <span>Access Protection &amp; Guardrails</span>
                   </h3>
                   <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -647,7 +647,7 @@ export default function AccountSettingsPage() {
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-[#E2EDF8] dark:border-navy-800">
                     <span className="text-[#657A9D]">Session Storage:</span>
-                    <span className="font-semibold text-[#10234F] dark:text-slate-200">MySQL Table (user_sessions)</span>
+                    <span className="font-semibold text-[#102746] dark:text-slate-200">MySQL Table (user_sessions)</span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-[#657A9D]">Audit Logging:</span>
@@ -660,8 +660,8 @@ export default function AccountSettingsPage() {
             {/* Role Permissions Matrix Summary */}
             <Card className="p-6">
               <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-4">
-                <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#08C5CF]" />
+                <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#087F8C]" />
                   <span>Granted Role Privileges ({user?.role})</span>
                 </h3>
                 <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -684,7 +684,7 @@ export default function AccountSettingsPage() {
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-navy-800 text-xs">
                     {permissions.map((p, idx) => (
                       <tr key={idx} className="hover:bg-[#F8FAFC] dark:hover:bg-navy-900/40">
-                        <td className="py-2 px-3 font-semibold text-[#10234F] dark:text-white capitalize">
+                        <td className="py-2 px-3 font-semibold text-[#102746] dark:text-white capitalize">
                           {p.module}
                         </td>
                         <td className="py-2 px-3 text-center">
@@ -717,7 +717,7 @@ export default function AccountSettingsPage() {
                         </td>
                         <td className="py-2 px-3 text-center">
                           {p.can_approve ? (
-                            <span className="inline-block w-4 h-4 rounded-full bg-purple-100 text-purple-600 text-[10px] font-bold leading-4">✓</span>
+                            <span className="inline-block w-4 h-4 rounded-full bg-[#16C79A]/15 text-[#16C79A] text-[10px] font-bold leading-4">✓</span>
                           ) : (
                             <span className="inline-block w-4 h-4 rounded-full bg-slate-100 text-slate-400 text-[10px] leading-4">—</span>
                           )}
@@ -735,8 +735,8 @@ export default function AccountSettingsPage() {
         {activeTab === 'preferences' && (
           <Card className="p-6 max-w-3xl">
             <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5">
-              <h3 className="section-title text-[16px] font-semibold text-[#10234F] dark:text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#08C5CF]" />
+              <h3 className="section-title text-[16px] font-semibold text-[#102746] dark:text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#087F8C]" />
                 <span>Account Preferences &amp; Notification Controls</span>
               </h3>
               <p className="caption-text text-[12px] text-[#657A9D] mt-0.5">
@@ -747,7 +747,7 @@ export default function AccountSettingsPage() {
             <form onSubmit={handleSavePreferences} className="space-y-6">
               {/* Language Selection */}
               <div>
-                <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                   System Language
                 </label>
                 <div className="relative max-w-sm">
@@ -755,7 +755,7 @@ export default function AccountSettingsPage() {
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                   >
                     <option value="en">English (United States)</option>
                     <option value="es">Español (Spanish)</option>
@@ -767,7 +767,7 @@ export default function AccountSettingsPage() {
 
               {/* Theme Preference */}
               <div>
-                <label className="form-label block text-xs font-semibold text-[#10234F] dark:text-slate-200 mb-1.5">
+                <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-200 mb-1.5">
                   Visual Theme
                 </label>
                 <div className="grid grid-cols-3 gap-3 max-w-md">
@@ -782,7 +782,7 @@ export default function AccountSettingsPage() {
                       onClick={() => setThemePref(t.id)}
                       className={`p-3 rounded-xl border text-center transition-all cursor-pointer ${
                         themePref === t.id
-                          ? 'border-[#08C5CF] bg-[#08C5CF]/10 text-[#08C5CF] font-bold'
+                          ? 'border-[#087F8C] bg-[#087F8C]/10 text-[#087F8C] font-bold'
                           : 'border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-navy-900 text-[#657A9D]'
                       }`}
                     >
@@ -794,13 +794,13 @@ export default function AccountSettingsPage() {
 
               {/* Notification Toggles */}
               <div className="space-y-3 pt-2">
-                <h4 className="text-xs font-bold text-[#10234F] dark:text-white">
+                <h4 className="text-xs font-bold text-[#102746] dark:text-white">
                   Automated Clinical &amp; Inventory Alerts
                 </h4>
 
                 <label className="flex items-center justify-between p-3.5 rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-[#F8FAFC] dark:bg-navy-900/40 cursor-pointer">
                   <div>
-                    <span className="text-xs font-semibold text-[#10234F] dark:text-white block">
+                    <span className="text-xs font-semibold text-[#102746] dark:text-white block">
                       Email Notifications
                     </span>
                     <span className="caption-text text-[11px] text-[#657A9D]">
@@ -811,13 +811,13 @@ export default function AccountSettingsPage() {
                     type="checkbox"
                     checked={emailAlerts}
                     onChange={(e) => setEmailAlerts(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#08C5CF]"
+                    className="w-4 h-4 rounded accent-[#087F8C]"
                   />
                 </label>
 
                 <label className="flex items-center justify-between p-3.5 rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-[#F8FAFC] dark:bg-navy-900/40 cursor-pointer">
                   <div>
-                    <span className="text-xs font-semibold text-[#10234F] dark:text-white block">
+                    <span className="text-xs font-semibold text-[#102746] dark:text-white block">
                       Critical Expiry &amp; Low Stock Alerts
                     </span>
                     <span className="caption-text text-[11px] text-[#657A9D]">
@@ -828,13 +828,13 @@ export default function AccountSettingsPage() {
                     type="checkbox"
                     checked={systemAlerts}
                     onChange={(e) => setSystemAlerts(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#08C5CF]"
+                    className="w-4 h-4 rounded accent-[#087F8C]"
                   />
                 </label>
 
                 <label className="flex items-center justify-between p-3.5 rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-[#F8FAFC] dark:bg-navy-900/40 cursor-pointer">
                   <div>
-                    <span className="text-xs font-semibold text-[#10234F] dark:text-white block">
+                    <span className="text-xs font-semibold text-[#102746] dark:text-white block">
                       SMS Notifications
                     </span>
                     <span className="caption-text text-[11px] text-[#657A9D]">
@@ -845,7 +845,7 @@ export default function AccountSettingsPage() {
                     type="checkbox"
                     checked={smsAlerts}
                     onChange={(e) => setSmsAlerts(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#08C5CF]"
+                    className="w-4 h-4 rounded accent-[#087F8C]"
                   />
                 </label>
               </div>

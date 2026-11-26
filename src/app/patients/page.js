@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge
@@ -7,8 +7,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState([]);
@@ -182,7 +182,7 @@ export default function PatientsPage() {
                   </td></tr>
                 ) : patients.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-teal-700 dark:text-[#08C5CF] text-xs">{p.mrn}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] text-xs">{p.mrn}</td>
                     <td className="px-4 py-3">
                       <span className="font-semibold text-slate-900 dark:text-slate-100 block">{p.first_name} {p.last_name}</span>
                       {p.cnic && <span className="text-[10px] text-slate-400 dark:text-slate-500">CNIC: {p.cnic}</span>}
@@ -196,7 +196,7 @@ export default function PatientsPage() {
                         <Phone className="w-3 h-3 text-slate-400" /><span>{p.phone}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3"><Badge variant="purple">{p.blood_group || 'Unspecified'}</Badge></td>
+                    <td className="px-4 py-3"><Badge variant="primary">{p.blood_group || 'Unspecified'}</Badge></td>
                     <td className="px-4 py-3">
                       {p.allergies ? (
                         <span className="text-rose-600 dark:text-rose-400 font-medium text-xs flex items-center gap-1">
@@ -313,13 +313,13 @@ export default function PatientsPage() {
               <div className="p-4 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">MRN</span><span className="font-bold text-slate-900 dark:text-slate-100">{patientDetails.patient?.mrn}</span></div>
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Phone</span><span className="font-semibold text-slate-800 dark:text-slate-200">{patientDetails.patient?.phone}</span></div>
-                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Blood Group</span><Badge variant="purple">{patientDetails.patient?.blood_group || 'N/A'}</Badge></div>
+                <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Blood Group</span><Badge variant="primary">{patientDetails.patient?.blood_group || 'N/A'}</Badge></div>
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Allergies</span><span className="font-bold text-rose-600 dark:text-rose-400">{patientDetails.patient?.allergies || 'None'}</span></div>
               </div>
               {/* Visits */}
               <div>
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#08C5CF]" /> Consultation Visits ({patientDetails.visits?.length || 0})
+                  <FileText className="w-3.5 h-3.5 text-[#087F8C]" /> Consultation Visits ({patientDetails.visits?.length || 0})
                 </h4>
                 {patientDetails.visits?.length > 0 ? (
                   <div className="space-y-2">
@@ -330,7 +330,7 @@ export default function PatientsPage() {
                           <span className="text-slate-500 font-mono text-xs">{v.visit_date}</span>
                         </div>
                         <p className="text-slate-700 dark:text-slate-300 text-xs"><strong>Complaint:</strong> {v.chief_complaint}</p>
-                        {v.diagnosis && <p className="text-teal-700 dark:text-[#08C5CF] font-medium text-xs"><strong>Diagnosis:</strong> {v.diagnosis}</p>}
+                        {v.diagnosis && <p className="text-teal-700 dark:text-[#087F8C] font-medium text-xs"><strong>Diagnosis:</strong> {v.diagnosis}</p>}
                       </div>
                     ))}
                   </div>
@@ -388,10 +388,10 @@ export default function PatientsPage() {
             <div className="p-6 bg-gradient-to-tr from-slate-900 to-slate-800 text-white rounded-xl shadow-lg border border-slate-700 print-card">
               <div className="flex justify-between items-start border-b border-slate-700 pb-3 mb-3">
                 <div>
-                  <h3 className="font-bold text-sm tracking-wide text-[#08C5CF]">DISPENSARY ERP</h3>
+                  <h3 className="font-bold text-sm tracking-wide text-[#087F8C]">DISPENSARY ERP</h3>
                   <p className="text-[10px] text-slate-400">Official Patient Clinical Card</p>
                 </div>
-                <span className="text-xs font-mono font-bold bg-[#08C5CF]/20 text-teal-300 px-2 py-0.5 rounded border border-[#08C5CF]/30">{printCardPatient.mrn}</span>
+                <span className="text-xs font-mono font-bold bg-[#087F8C]/20 text-teal-300 px-2 py-0.5 rounded border border-[#087F8C]/30">{printCardPatient.mrn}</span>
               </div>
               <div className="space-y-1.5 text-xs">
                 <div><span className="text-slate-400 text-[10px] block">Full Name</span><span className="text-base font-bold text-white">{printCardPatient.first_name} {printCardPatient.last_name}</span></div>
@@ -464,7 +464,7 @@ export default function PatientsPage() {
                 value={mergeData.reason}
                 onChange={(e) => setMergeData({ ...mergeData, reason: e.target.value })}
                 placeholder="e.g., Duplicate record created during walk-in visit with misspelled last name."
-                className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm"
+                className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm"
               />
             </div>
 

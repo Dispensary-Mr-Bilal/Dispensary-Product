@@ -9,6 +9,9 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request) {
+  const { authorized, user } = await authorize('administration', 'view');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
   try {
     const settings = await query(`SELECT setting_key, setting_value, description FROM system_settings`);
     const settingsMap = {};

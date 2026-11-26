@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   ShieldCheck, UserPlus, Settings, FileText, Lock, 
@@ -10,8 +10,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-xs';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-xs';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 const MODULES_LIST = [
   'administration', 'appointments', 'assets', 'billing',
@@ -472,10 +472,10 @@ export default function AdministrationPage() {
                 <GitFork className="w-4 h-4 mr-1.5 text-[#16C79A]" /> Add Branch
               </Button>
               <Button variant="outline" size="md" onClick={() => setIsAddDeptOpen(true)}>
-                <Building2 className="w-4 h-4 mr-1.5 text-[#08C5CF]" /> Add Department
+                <Building2 className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Add Department
               </Button>
               <Button variant="outline" size="md" onClick={() => setIsAddDesigOpen(true)}>
-                <Briefcase className="w-4 h-4 mr-1.5 text-[#A879FF]" /> Add Designation
+                <Briefcase className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Add Designation
               </Button>
               <Button variant="primary" size="md" onClick={() => setIsAddUserOpen(true)}>
                 <UserPlus className="w-4 h-4 mr-1.5" /> Provision New User
@@ -518,7 +518,7 @@ export default function AdministrationPage() {
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search by name, username, email, ID..."
-                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#08C5CF]"
+                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#087F8C]"
                   />
                 </div>
 
@@ -526,7 +526,7 @@ export default function AdministrationPage() {
                   <select
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                   >
                     <option value="ALL">All Roles ({users.length})</option>
                     {rolesList.map((r) => (
@@ -537,7 +537,7 @@ export default function AdministrationPage() {
                   <select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#10234F] dark:text-white focus:outline-none focus:border-[#08C5CF]"
+                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="active">Active Only</option>
@@ -584,7 +584,7 @@ export default function AdministrationPage() {
                           <tr key={u.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors">
                             <td className="py-2.5 px-4">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-[#08C5CF]/15 text-[#08C5CF] font-bold text-xs flex items-center justify-center shrink-0">
+                                <div className="w-8 h-8 rounded-lg bg-[#087F8C]/15 text-[#087F8C] font-bold text-xs flex items-center justify-center shrink-0">
                                   {u.full_name ? u.full_name.charAt(0).toUpperCase() : 'U'}
                                 </div>
                                 <div>
@@ -609,7 +609,7 @@ export default function AdministrationPage() {
                                 u.role === 'SuperAdmin' ? 'danger' :
                                 u.role === 'Doctor' ? 'primary' :
                                 u.role === 'Accountant' ? 'success' :
-                                u.role === 'Pharmacist' ? 'cyan' : 'purple'
+                                u.role === 'Pharmacist' ? 'cyan' : 'primary'
                               }>
                                 {u.role}
                               </Badge>
@@ -641,7 +641,7 @@ export default function AdministrationPage() {
                                   className="h-8 px-2 text-xs"
                                   title="Edit staff details"
                                 >
-                                  <Edit2 className="w-3.5 h-3.5 text-[#08C5CF]" />
+                                  <Edit2 className="w-3.5 h-3.5 text-[#087F8C]" />
                                 </Button>
                                 <Button
                                   variant="outline"
@@ -696,8 +696,8 @@ export default function AdministrationPage() {
             <Card className="p-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-sm font-bold text-[#10234F] dark:text-white flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="text-sm font-bold text-[#102746] dark:text-white flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#087F8C]" />
                     <span>Server-Authoritative RBAC Permission Matrix</span>
                   </h3>
                   <p className="text-[11px] text-[#657A9D] mt-0.5">
@@ -710,7 +710,7 @@ export default function AdministrationPage() {
                   <select
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-bold rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#08C5CF] focus:outline-none"
+                    className="px-3 py-1.5 text-xs font-bold rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#087F8C] focus:outline-none"
                   >
                     {rolesList.map((r) => (
                       <option key={r} value={r}>{r}</option>
@@ -751,7 +751,7 @@ export default function AdministrationPage() {
                                   disabled={isSuper}
                                   checked={val === 1}
                                   onChange={() => handleTogglePermission(mod, action, val)}
-                                  className="w-4 h-4 rounded border-navy-700 text-[#08C5CF] focus:ring-[#08C5CF] cursor-pointer disabled:opacity-50"
+                                  className="w-4 h-4 rounded border-navy-700 text-[#087F8C] focus:ring-[#087F8C] cursor-pointer disabled:opacity-50"
                                 />
                               </td>
                             );
@@ -771,7 +771,7 @@ export default function AdministrationPage() {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <div>
-                <h3 className="text-sm font-bold text-[#10234F] dark:text-white">Hospital &amp; Clinic Departments</h3>
+                <h3 className="text-sm font-bold text-[#102746] dark:text-white">Hospital &amp; Clinic Departments</h3>
                 <p className="text-[11px] text-[#657A9D]">Organizational units for clinical, diagnostic, and administrative staff</p>
               </div>
               <Button variant="primary" size="sm" onClick={() => setIsAddDeptOpen(true)}>
@@ -794,7 +794,7 @@ export default function AdministrationPage() {
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
                     {departments.map((d) => (
                       <tr key={d.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 px-4 font-mono font-bold text-[#08C5CF]">{d.code}</td>
+                        <td className="py-2.5 px-4 font-mono font-bold text-[#087F8C]">{d.code}</td>
                         <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{d.name}</td>
                         <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{d.description || '—'}</td>
                         <td className="py-2.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">{d.staff_count || 0}</td>
@@ -815,7 +815,7 @@ export default function AdministrationPage() {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <div>
-                <h3 className="text-sm font-bold text-[#10234F] dark:text-white">Staff Designations &amp; Job Titles</h3>
+                <h3 className="text-sm font-bold text-[#102746] dark:text-white">Staff Designations &amp; Job Titles</h3>
                 <p className="text-[11px] text-[#657A9D]">Professional job titles independent from primary system roles</p>
               </div>
               <Button variant="primary" size="sm" onClick={() => setIsAddDesigOpen(true)}>
@@ -907,7 +907,7 @@ export default function AdministrationPage() {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <div>
-                <h3 className="text-sm font-bold text-[#10234F] dark:text-white">Operating Branches &amp; Dispensary Sites</h3>
+                <h3 className="text-sm font-bold text-[#102746] dark:text-white">Operating Branches &amp; Dispensary Sites</h3>
                 <p className="text-[11px] text-[#657A9D]">Physical healthcare facilities, clinics, and regional dispensary branches</p>
               </div>
               <Button variant="primary" size="sm" onClick={() => setIsAddBranchOpen(true)}>
@@ -936,7 +936,7 @@ export default function AdministrationPage() {
                     ) : (
                       branches.map((b) => (
                         <tr key={b.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
-                          <td className="py-2.5 px-4 font-mono font-bold text-[#08C5CF]">{b.code}</td>
+                          <td className="py-2.5 px-4 font-mono font-bold text-[#087F8C]">{b.code}</td>
                           <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{b.name}</td>
                           <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{b.address || '—'}</td>
                           <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">{b.phone || '—'}</td>
@@ -960,8 +960,8 @@ export default function AdministrationPage() {
             <Card className="p-6 max-w-4xl">
               <div className="border-b border-[#E2EDF8] dark:border-navy-700/60 pb-4 mb-5 flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-bold text-[#10234F] dark:text-white flex items-center gap-2">
-                    <Settings className="w-4 h-4 text-[#08C5CF]" />
+                  <h3 className="text-sm font-bold text-[#102746] dark:text-white flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-[#087F8C]" />
                     <span>Clinic Identity &amp; System Configuration</span>
                   </h3>
                   <p className="text-[11px] text-[#657A9D] mt-0.5">

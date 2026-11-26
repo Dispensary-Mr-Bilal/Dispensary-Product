@@ -1,12 +1,12 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Plus, Clock, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
@@ -132,7 +132,7 @@ export default function AppointmentsPage() {
                 ) : appointments.map((apt) => (
                   <tr key={apt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-slate-100">
-                      <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#08C5CF] dark:text-[#08C5CF]" />{apt.slot_time}</div>
+                      <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#087F8C] dark:text-[#087F8C]" />{apt.slot_time}</div>
                     </td>
                     <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 font-semibold text-xs">{apt.appointment_number}</td>
                     <td className="px-4 py-3">
@@ -141,7 +141,7 @@ export default function AppointmentsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-semibold text-slate-800 dark:text-slate-200 block">{apt.doctor_name}</span>
-                      <span className="text-xs text-teal-700 dark:text-[#08C5CF]">{apt.specialty} ({apt.room_number})</span>
+                      <span className="text-xs text-teal-700 dark:text-[#087F8C]">{apt.specialty} ({apt.room_number})</span>
                     </td>
                     <td className="px-4 py-3"><span className="capitalize px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs">{apt.booking_type?.replace('_', ' ')}</span></td>
                     <td className="px-4 py-3"><Badge variant={statusVariant[apt.status] || 'default'}>{apt.status}</Badge></td>

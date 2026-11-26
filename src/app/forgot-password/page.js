@@ -47,40 +47,40 @@ export default function ForgotPasswordPage() {
       <FloralPetals className="absolute -bottom-16 -right-16 w-72 h-72 opacity-50 pointer-events-none rotate-45" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10 text-center">
-        <div className="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] items-center justify-center text-white shadow-[0_0_25px_rgba(8,197,207,0.45)] mb-3 border border-white/25">
+        <div className="inline-flex w-14 h-14 rounded-2xl bg-[#087F8C] items-center justify-center text-[#102746] shadow-[0_0_25px_rgba(8,197,207,0.45)] mb-3 border border-white/25">
           <KeyRound className="w-7 h-7 stroke-[2.5]" />
         </div>
         <h2 className="text-[22px] font-bold tracking-tight text-white">
           Reset Your Password
         </h2>
-        <p className="mt-0.5 text-[11px] text-[#55DDE5] font-semibold uppercase tracking-wider">
+        <p className="mt-0.5 text-[11px] text-[#087F8C] font-semibold uppercase tracking-wider">
           ERP DOST Clinical Security
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md relative z-10 px-4 sm:px-0">
-        <div className="bg-[#102746]/95 backdrop-blur-md py-7 px-6 shadow-2xl rounded-2xl border border-[#1E3A63] sm:px-8">
+        <div className="bg-white py-7 px-6 shadow-[0_20px_50px_rgba(16,39,70,0.18)] rounded-2xl border border-slate-100 sm:px-8">
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-[#FF8178]/15 border border-[#FF8178]/30 flex items-start gap-2.5 text-[#FF8178] text-xs font-semibold">
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-700 text-xs font-semibold">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {message && (
-            <div className="mb-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold space-y-2">
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold space-y-2">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{message}</span>
               </div>
               {resetToken && (
-                <div className="p-2.5 rounded-lg bg-[#071629] border border-navy-700 text-slate-200 font-mono text-[11px]">
-                  <p className="text-[10px] text-[#55DDE5] font-sans font-bold mb-1">Local Security Token Generated:</p>
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[#102746] font-mono text-[11px]">
+                  <p className="text-[10px] text-[#087F8C] font-sans font-bold mb-1">Local Security Token Generated:</p>
                   <p className="break-all">{resetToken}</p>
-                  <div className="mt-2 pt-2 border-t border-navy-800">
+                  <div className="mt-2 pt-2 border-t border-slate-200">
                     <Link
                       href={`/reset-password?token=${resetToken}`}
-                      className="inline-flex items-center gap-1 text-[#08C5CF] font-sans font-bold hover:underline"
+                      className="inline-flex items-center gap-1 text-[#087F8C] font-sans font-bold hover:underline"
                     >
                       Click here to reset your password now →
                     </Link>
@@ -92,11 +92,11 @@ export default function ForgotPasswordPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div>
-              <label htmlFor="identifier" className="block font-semibold text-slate-300 mb-1.5">
+              <label htmlFor="identifier" className="block font-semibold text-[#102746] mb-1.5">
                 Registered Username or Email Address
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#087F8C]">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -106,7 +106,7 @@ export default function ForgotPasswordPage() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="e.g. staff.username or doctor@hospital.org"
-                  className="w-full pl-10 pr-4 h-10 bg-[#071629] border border-navy-700 rounded-xl text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/40 focus:border-[#08C5CF] transition-all"
+                  className="w-full pl-10 pr-4 h-10 bg-slate-50 border border-slate-200 rounded-xl text-[#102746] placeholder-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#087F8C]/25 focus:border-[#087F8C] focus:bg-white transition-all"
                 />
               </div>
             </div>
@@ -117,16 +117,16 @@ export default function ForgotPasswordPage() {
                 loading={loading}
                 variant="primary"
                 size="md"
-                className="w-full justify-center text-xs h-10 shadow-md font-semibold"
+                className="w-full justify-center text-xs h-10 shadow-lg shadow-[#16C79A]/25 font-bold bg-[#16C79A] hover:bg-[#13B088] text-white"
               >
                 Request Password Reset <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </div>
 
-            <div className="pt-3 text-center border-t border-white/10">
+            <div className="pt-3 text-center border-t border-slate-100">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 text-xs text-[#55DDE5] hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs text-[#087F8C] hover:text-[#076F7B] font-semibold transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back to Login
               </Link>

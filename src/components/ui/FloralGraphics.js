@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Translucent glowing cyan/blue flower petals matching the reference screenshot
 export function FloralPetals({ className = '', style = {} }) {
@@ -7,12 +7,12 @@ export function FloralPetals({ className = '', style = {} }) {
       <svg viewBox="0 0 200 200" className="w-full h-full drop-shadow-[0_0_15px_rgba(19,201,220,0.35)]">
         <defs>
           <linearGradient id="petalGrad1" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#55DDE5" stopOpacity="0.85" />
-            <stop offset="50%" stopColor="#13C9DC" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#102D50" stopOpacity="0.1" />
+            <stop offset="0%" stopColor="#087F8C" stopOpacity="0.85" />
+            <stop offset="50%" stopColor="#087F8C" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#102746" stopOpacity="0.1" />
           </linearGradient>
           <linearGradient id="petalGrad2" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#08C5CF" stopOpacity="0.8" />
+            <stop offset="0%" stopColor="#087F8C" stopOpacity="0.8" />
             <stop offset="100%" stopColor="#EAF3FF" stopOpacity="0.15" />
           </linearGradient>
         </defs>
@@ -56,7 +56,7 @@ export function FloralPetals({ className = '', style = {} }) {
             transform="rotate(225)"
           />
           {/* Center glowing core */}
-          <circle cx="0" cy="0" r="10" fill="#55DDE5" opacity="0.6" />
+          <circle cx="0" cy="0" r="10" fill="#087F8C" opacity="0.6" />
         </g>
       </svg>
     </div>
@@ -68,7 +68,7 @@ export function Medical3DIllustration({ className = '' }) {
   return (
     <div className={`relative flex items-center justify-center ${className}`} aria-hidden="true">
       {/* Soft Cyan & Blue Aura Glow */}
-      <div className="absolute w-44 h-44 bg-gradient-to-tr from-[#13C9DC]/30 to-[#55DDE5]/20 rounded-full blur-2xl pointer-events-none" />
+      <div className="absolute w-44 h-44 bg-gradient-to-tr from-[#087F8C]/20 to-[#102746]/20 rounded-full blur-2xl pointer-events-none" />
 
       <svg viewBox="0 0 280 180" className="w-full h-full drop-shadow-[0_12px_25px_rgba(16,45,80,0.12)]">
         <defs>
@@ -89,14 +89,14 @@ export function Medical3DIllustration({ className = '' }) {
             <stop offset="100%" stopColor="#94A3B8" />
           </linearGradient>
           <linearGradient id="cyanAccent" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#08C5CF" />
-            <stop offset="100%" stopColor="#55DDE5" />
+            <stop offset="0%" stopColor="#087F8C" />
+            <stop offset="100%" stopColor="#087F8C" />
           </linearGradient>
           {/* Flowing Silk Ribbon */}
           <linearGradient id="ribbonGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#55DDE5" stopOpacity="0.7" />
-            <stop offset="50%" stopColor="#13C9DC" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#08C5CF" stopOpacity="0.6" />
+            <stop offset="0%" stopColor="#087F8C" stopOpacity="0.7" />
+            <stop offset="50%" stopColor="#087F8C" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#087F8C" stopOpacity="0.6" />
           </linearGradient>
         </defs>
 
@@ -147,36 +147,36 @@ export function Medical3DIllustration({ className = '' }) {
           <path
             d="M97,35 C70,75 75,125 125,120 C155,117 170,95 160,80"
             fill="none"
-            stroke="#10234F"
+            stroke="#102746"
             strokeWidth="6"
             strokeLinecap="round"
           />
 
           {/* Chestpiece (Diaphragm & Bell) resting */}
           <ellipse cx="160" cy="80" rx="16" ry="14" fill="url(#chestPiece)" stroke="#94A3B8" strokeWidth="2" />
-          <ellipse cx="160" cy="80" rx="9" ry="8" fill="#13C9DC" opacity="0.9" />
+          <ellipse cx="160" cy="80" rx="9" ry="8" fill="#087F8C" opacity="0.9" />
           <ellipse cx="160" cy="80" rx="4" ry="3.5" fill="#FFFFFF" />
         </g>
 
         {/* Floating Glowing Cyan Plus Badges (+) */}
         {/* Top-Left Floating Badge */}
         <g transform="translate(68, 42)">
-          <circle cx="0" cy="0" r="13" fill="#13C9DC" />
+          <circle cx="0" cy="0" r="13" fill="#087F8C" />
           <circle cx="0" cy="0" r="13" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity="0.6" />
           <path d="M-5,0 L5,0 M0,-5 L0,5" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
         </g>
 
         {/* Bottom-Right Floating Badge */}
         <g transform="translate(235, 110)">
-          <circle cx="0" cy="0" r="11" fill="#13C9DC" />
+          <circle cx="0" cy="0" r="11" fill="#087F8C" />
           <circle cx="0" cy="0" r="11" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity="0.6" />
           <path d="M-4,0 L4,0 M0,-4 L0,4" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
         </g>
 
         {/* Micro sparkle spheres */}
-        <circle cx="60" cy="85" r="2.5" fill="#55DDE5" opacity="0.7" />
-        <circle cx="130" cy="30" r="2" fill="#55DDE5" opacity="0.6" />
-        <circle cx="210" cy="35" r="3" fill="#13C9DC" opacity="0.5" />
+        <circle cx="60" cy="85" r="2.5" fill="#087F8C" opacity="0.7" />
+        <circle cx="130" cy="30" r="2" fill="#087F8C" opacity="0.6" />
+        <circle cx="210" cy="35" r="3" fill="#087F8C" opacity="0.5" />
       </svg>
     </div>
   );

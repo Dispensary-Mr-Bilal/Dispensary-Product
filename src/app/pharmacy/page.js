@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search
@@ -7,8 +7,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function PharmacyPage() {
   const [medicines, setMedicines] = useState([]);
@@ -264,7 +264,7 @@ export default function PharmacyPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by brand, generic, or item code..."
-              className="w-full pl-9 pr-4 py-2 text-xs bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#08C5CF] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-colors"
+              className="w-full pl-9 pr-4 py-2 text-xs bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#087F8C] text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-colors"
             />
           </div>
         </div>
@@ -293,7 +293,7 @@ export default function PharmacyPage() {
               <Card key={med.id} className="hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-navy-800 pb-3 mb-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#08C5CF] font-bold shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] font-bold shrink-0">
                       <Pill className="w-5 h-5" />
                     </div>
                     <div>
@@ -302,7 +302,7 @@ export default function PharmacyPage() {
                         <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">({med.strength})</span>
                         <Badge variant="default">{med.category}</Badge>
                       </div>
-                      <p className="text-xs text-teal-700 dark:text-[#08C5CF] font-medium mt-0.5">Generic: {med.generic_name}</p>
+                      <p className="text-xs text-teal-700 dark:text-[#087F8C] font-medium mt-0.5">Generic: {med.generic_name}</p>
                       <p className="text-[10px] text-slate-400 dark:text-slate-500">Mfg: {med.manufacturer || 'Standard'} • Item Code: {med.item_code}</p>
                     </div>
                   </div>
@@ -341,7 +341,7 @@ export default function PharmacyPage() {
                         <div key={b.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1B33]/50 border border-slate-200/80 dark:border-navy-700/80 text-xs">
                           <div className="flex justify-between items-center mb-1">
                             <span className="font-mono font-bold text-slate-800 dark:text-slate-200">Batch: {b.batch_number}</span>
-                            <span className="font-mono font-bold text-teal-700 dark:text-[#08C5CF]">{b.current_qty} units</span>
+                            <span className="font-mono font-bold text-teal-700 dark:text-[#087F8C]">{b.current_qty} units</span>
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between">
                             <span>Expires: <strong className="text-slate-700 dark:text-slate-300">{b.expiry_date}</strong></span>

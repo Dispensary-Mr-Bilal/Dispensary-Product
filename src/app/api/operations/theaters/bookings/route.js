@@ -43,6 +43,9 @@ export async function GET(request) {
     const bookings = await query(sql, params);
     return apiSuccess(bookings);
   } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
+      return apiSuccess([]);
+    }
     console.error('Fetch theater bookings error:', err);
     return apiError('Failed to fetch theater bookings: ' + err.message, 500);
   }

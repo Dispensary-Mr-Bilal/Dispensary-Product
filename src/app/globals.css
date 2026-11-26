@@ -1,29 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --bg-primary: 243 247 255;       /* #F3F7FF Soft blue healthcare background */
-    --bg-surface: 255 255 255;
-    --text-primary: 16 35 79;        /* #10234F Navy primary */
-    --text-secondary: 101 122 157;   /* #657A9D Slate secondary */
+    --bg-primary: 255 255 255;       /* Pure clean white background */
+    --bg-surface: 255 255 255;       /* White cards & surfaces */
+    --bg-muted: 248 250 252;         /* #F8FAFC clean subtle surface */
+    --text-primary: 16 39 70;        /* #102746 Deep Navy primary */
+    --text-secondary: 100 116 139;   /* Slate secondary */
     --text-muted: 148 163 184;
-    --border-primary: 226 237 248;   /* #E2EDF8 Subtle border */
-    --brand-500: 8 197 207;          /* #08C5CF Primary Teal */
-    --brand-600: 19 201 220;         /* #13C9DC Cyan */
-    --font-primary: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --border-primary: 226 232 240;   /* #E2E8F0 Clean border */
+    --brand-navy: 16 39 70;          /* #102746 Deep Navy */
+    --brand-500: 8 127 140;          /* #087F8C Primary Teal */
+    --brand-600: 7 111 123;          /* #076F7B Teal Accent */
+    --green-500: 22 199 154;         /* #16C79A Fresh Green */
+    --green-600: 19 176 136;         /* #13B088 Fresh Green Accent */
+    --font-primary: 'Inter', var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-heading: 'Montserrat', var(--font-montserrat), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
   .dark {
-    --bg-primary: 7 22 41;           /* #071629 Dark Navy canvas */
-    --bg-surface: 16 39 70;          /* #102746 Dark surface */
-    --text-primary: 255 255 255;
-    --text-secondary: 167 183 203;
+    --bg-primary: 10 25 47;          /* #0A192F Deep Navy canvas */
+    --bg-surface: 16 39 70;          /* #102746 Deep Navy surface */
+    --bg-muted: 15 30 54;
+    --text-primary: 255 255 255;     /* White */
+    --text-secondary: 148 163 184;
     --text-muted: 100 116 139;
     --border-primary: 30 58 99;
-    --brand-500: 8 197 207;
-    --brand-600: 19 201 220;
+    --brand-navy: 16 39 70;
+    --brand-500: 8 127 140;
+    --brand-600: 7 111 123;
+    --green-500: 22 199 154;
+    --green-600: 19 176 136;
   }
 
   * {
@@ -34,6 +45,7 @@
     color: rgb(var(--text-primary));
     background-color: rgb(var(--bg-primary));
     font-family: var(--font-primary);
+    font-weight: 400;
     font-size: 13px;
     line-height: 1.4;
     -webkit-font-smoothing: antialiased;
@@ -42,71 +54,129 @@
     padding: 0;
     overflow: hidden;
   }
+
+  /* Global Headings: Montserrat (SemiBold 600 / Bold 700) */
+  h1, h2, h3, h4, h5, h6,
+  .font-heading,
+  .page-title,
+  .section-title,
+  .card-title,
+  .kpi-value,
+  .modal-title {
+    font-family: var(--font-heading);
+    color: #102746;
+  }
+
+  h1, .page-title, .kpi-value {
+    font-weight: 700;
+  }
+
+  h2, h3, h4, h5, h6,
+  .section-title,
+  .card-title,
+  .modal-title {
+    font-weight: 600;
+  }
+
+  .dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6,
+  .dark .font-heading,
+  .dark .page-title,
+  .dark .section-title,
+  .dark .card-title,
+  .dark .kpi-value,
+  .dark .modal-title {
+    color: #FFFFFF;
+  }
+
+  /* Nested elements inside headings MUST inherit the heading font */
+  h1 *, h2 *, h3 *, h4 *, h5 *, h6 *,
+  .font-heading *,
+  .page-title *,
+  .section-title *,
+  .card-title *,
+  .kpi-value *,
+  .modal-title * {
+    font-family: inherit;
+  }
+
+  /* Form controls inherit body font */
+  input, textarea, select, button {
+    font-family: var(--font-primary);
+  }
 }
 
 /* ============================================================
-   CONSISTENT HEALTHCARE COMPACT TYPOGRAPHY SYSTEM
+   CONSISTENT HEALTHCARE TYPOGRAPHY SYSTEM
+   Headings: Montserrat (Bold 700 / Semibold 600)
+   Body: Inter (Regular 400 / Medium 500)
    ============================================================ */
 
-/* Main page title — 20px bold */
+/* Main page title — 20px bold (Montserrat 700) */
 .page-title {
+  font-family: var(--font-heading);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.015em;
-  color: #10234F;
+  color: #102746;
 }
 .dark .page-title {
   color: #FFFFFF;
 }
 
-/* Section headings — 14.5px semibold */
+/* Section headings — 14.5px semibold (Montserrat 600) */
 .section-title {
+  font-family: var(--font-heading);
   font-size: 14.5px;
   font-weight: 600;
   line-height: 1.3;
-  color: #10234F;
+  color: #102746;
 }
 .dark .section-title {
   color: #FFFFFF;
 }
 
-/* Card headings — 13px semibold */
+/* Card headings — 13px semibold (Montserrat 600) */
 .card-title {
+  font-family: var(--font-heading);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
-  color: #10234F;
+  color: #102746;
 }
 .dark .card-title {
   color: #FFFFFF;
 }
 
-/* KPI values — 19px bold */
+/* KPI values — 19px bold (Montserrat 700) */
 .kpi-value {
+  font-family: var(--font-heading);
   font-size: 19px;
   font-weight: 700;
   line-height: 1.15;
-  color: #10234F;
+  color: #102746;
 }
 .dark .kpi-value {
   color: #FFFFFF;
 }
 
-/* Sidebar labels — 12.5px medium */
+/* Sidebar labels — 12.5px medium (Inter 500) */
 .sidebar-label {
+  font-family: var(--font-primary);
   font-size: 12.5px;
   font-weight: 500;
 }
 
-/* Topbar text — 11.5px medium */
+/* Topbar text — 11.5px medium (Inter 500) */
 .topbar-text {
+  font-family: var(--font-primary);
   font-size: 11.5px;
   font-weight: 500;
 }
 
-/* Table content — 11.5px */
+/* Table content — 11.5px regular (Inter 400) */
 .table-text {
+  font-family: var(--font-primary);
   font-size: 11.5px;
   font-weight: 400;
   color: #374151;
@@ -115,8 +185,9 @@
   color: #E2E8F0;
 }
 
-/* Form labels — 11.5px medium */
+/* Form labels — 11.5px medium (Inter 500) */
 .form-label {
+  font-family: var(--font-primary);
   font-size: 11.5px;
   font-weight: 500;
   color: #374151;
@@ -127,8 +198,9 @@
   color: #CBD5E1;
 }
 
-/* Body text — 12px */
+/* Body text — 12px regular (Inter 400) */
 .body-text {
+  font-family: var(--font-primary);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.45;
@@ -138,20 +210,23 @@
   color: #94A3B8;
 }
 
-/* Secondary / captions — 10.5px */
+/* Secondary / captions — 10.5px regular (Inter 400) */
 .secondary-text {
+  font-family: var(--font-primary);
   font-size: 10.5px;
   font-weight: 400;
   color: #657A9D;
 }
 .caption-text {
+  font-family: var(--font-primary);
   font-size: 10.5px;
   font-weight: 400;
   color: #657A9D;
 }
 
-/* Button text — 11.5px semibold */
+/* Button text — 11.5px semibold (Inter 600) */
 .btn-text {
+  font-family: var(--font-primary);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -161,13 +236,13 @@
    ============================================================ */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(8, 197, 207, 0.25); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: #08C5CF; }
+::-webkit-scrollbar-thumb { background: rgba(8, 127, 140, 0.25); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #087F8C; }
 
 /* Sidebar right-edge flush scrollbar */
 .sidebar-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(8, 197, 207, 0.35) transparent;
+  scrollbar-color: rgba(8, 127, 140, 0.35) transparent;
 }
 .sidebar-scroll::-webkit-scrollbar {
   width: 4px;
@@ -176,11 +251,11 @@
   background: transparent;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(8, 197, 207, 0.35);
+  background: rgba(8, 127, 140, 0.35);
   border-radius: 4px;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: #08C5CF;
+  background: #087F8C;
 }
 
 /* Print styles */

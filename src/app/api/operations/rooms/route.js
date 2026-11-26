@@ -41,6 +41,9 @@ export async function GET(request) {
     const rooms = await query(sql, params);
     return apiSuccess(rooms);
   } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
+      return apiSuccess([]);
+    }
     console.error('Fetch rooms error:', err);
     return apiError('Failed to fetch rooms: ' + err.message, 500);
   }

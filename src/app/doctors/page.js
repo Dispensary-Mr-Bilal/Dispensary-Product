@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect } from 'react';
 import { Stethoscope, UserPlus, Clock, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -10,8 +10,8 @@ const DEPARTMENTS = [
   'Orthopedics','Dermatology','Gynecology & Obstetrics','ENT','Ophthalmology'
 ];
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function DoctorsPage() {
   const [doctors, setDoctors] = useState([]);
@@ -95,12 +95,12 @@ export default function DoctorsPage() {
                 <div>
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#08C5CF]">
+                      <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C]">
                         <Stethoscope className="w-5 h-5" />
                       </div>
                       <div>
                         <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">{doc.full_name}</h3>
-                        <p className="text-xs text-teal-700 dark:text-[#08C5CF] font-medium">{doc.specialty}</p>
+                        <p className="text-xs text-teal-700 dark:text-[#087F8C] font-medium">{doc.specialty}</p>
                       </div>
                     </div>
                     <span className="font-mono text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded font-bold">{doc.doctor_code}</span>
@@ -114,7 +114,7 @@ export default function DoctorsPage() {
                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-navy-800">
                     <div className="flex justify-between items-center mb-1.5">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Weekly Roster</span>
-                      <span className="text-[10px] text-[#08C5CF] dark:text-[#08C5CF] font-semibold">{doc.rosters?.length || 0} active days</span>
+                      <span className="text-[10px] text-[#087F8C] dark:text-[#087F8C] font-semibold">{doc.rosters?.length || 0} active days</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {doc.rosters?.map((r) => (

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Package, Plus, Wrench, ShieldCheck, DollarSign, 
@@ -8,8 +8,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
-const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#10234F] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#08C5CF]/30 focus:border-[#08C5CF] transition-all shadow-sm';
-const labelCls = 'block text-xs font-semibold text-[#10234F] dark:text-slate-300 mb-1.5';
+const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
+const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function AssetsPage() {
   const [assets, setAssets] = useState([]);
@@ -197,7 +197,7 @@ export default function AssetsPage() {
                     </div>
 
                     <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{ast.asset_name}</h3>
-                    <p className="text-[11px] text-teal-700 dark:text-[#08C5CF] font-semibold uppercase">{ast.category.replace('_', ' ')}</p>
+                    <p className="text-[11px] text-teal-700 dark:text-[#087F8C] font-semibold uppercase">{ast.category.replace('_', ' ')}</p>
 
                     <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
                       <div className="flex justify-between">

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard, Pill, FlaskConical, Receipt, DollarSign,
@@ -76,7 +77,7 @@ function NavItem({ item, collapsed, onNavigate }) {
         onClick={onNavigate}
         className={`flex items-center justify-center w-10 h-10 mx-auto my-1 rounded-xl transition-all ${
           isActive
-            ? 'bg-gradient-to-r from-[#08C5CF] to-[#13C9DC] text-white shadow-[0_0_12px_rgba(8,197,207,0.45)]'
+            ? 'bg-[#087F8C] text-white shadow-[0_0_12px_rgba(8,127,140,0.35)]'
             : 'text-slate-300 hover:bg-white/10 hover:text-white'
         }`}
       >
@@ -93,13 +94,13 @@ function NavItem({ item, collapsed, onNavigate }) {
           onClick={onNavigate}
           className={`flex-1 flex items-center gap-2.5 px-3 py-2 rounded-xl sidebar-label text-[12.5px] font-medium transition-all group ${
             isActive
-              ? 'bg-gradient-to-r from-[#08C5CF] to-[#13C9DC] text-white shadow-[0_4px_14px_rgba(8,197,207,0.35)] font-semibold'
+              ? 'bg-[#087F8C] text-white shadow-[0_4px_14px_rgba(8,127,140,0.35)] font-semibold'
               : 'text-slate-300 hover:bg-white/10 hover:text-white'
           }`}
         >
           <Icon
             className={`w-[17px] h-[17px] shrink-0 transition-transform group-hover:scale-105 ${
-              isActive ? 'text-white' : 'text-[#55DDE5] group-hover:text-white'
+              isActive ? 'text-white' : 'text-[#087F8C] group-hover:text-white'
             }`}
           />
           <span className="truncate">{item.name}</span>
@@ -121,7 +122,7 @@ function NavItem({ item, collapsed, onNavigate }) {
 
       {/* Children Sub-Menu */}
       {hasChildren && expanded && (
-        <div className="mt-1 ml-5 pl-2.5 border-l border-[#13C9DC]/30 space-y-0.5">
+        <div className="mt-1 ml-5 pl-2.5 border-l border-[#087F8C]/30 space-y-0.5">
           {item.children.map((sub) => {
             const isSubActive = pathname === sub.href;
             return (
@@ -131,7 +132,7 @@ function NavItem({ item, collapsed, onNavigate }) {
                 onClick={onNavigate}
                 className={`block py-1 px-2 rounded-lg text-[11.5px] font-medium transition-colors ${
                   isSubActive
-                    ? 'text-[#55DDE5] font-semibold bg-white/5'
+                    ? 'text-[#087F8C] font-semibold bg-white/5'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -159,33 +160,31 @@ function SidebarInner({ user, collapsed, onNavigate }) {
 
   return (
     <div className="flex flex-col h-full w-full relative overflow-hidden select-none">
-      {/* Subtle floral decorative element near the upper/top area of the sidebar */}
-      <div className="absolute -top-7 -right-7 w-36 h-36 opacity-15 pointer-events-none select-none z-0" aria-hidden="true">
-        <FloralPetals className="w-full h-full rotate-90" />
-      </div>
-      {/* Coordinated subtle floral accent in the sidebar lower background */}
-      <div className="absolute -bottom-10 -left-10 w-44 h-44 opacity-20 pointer-events-none select-none z-0">
-        <FloralPetals />
-      </div>
-      {/* Brand Header - exactly 66px height to match topbar */}
+      {/* Brand Header — Enlarged, Clearly Visible Logo */}
       <div
-        className={`h-[66px] flex items-center shrink-0 border-b border-white/10 relative z-10 ${
-          collapsed ? 'justify-center px-2' : 'px-4 gap-3'
+        className={`h-[76px] flex items-center shrink-0 border-b border-white/10 relative z-10 ${
+          collapsed ? 'justify-center px-2' : 'px-3.5'
         }`}
       >
-        <Link href="/dashboard" className="flex items-center gap-3 min-w-0" onClick={onNavigate}>
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] flex items-center justify-center text-white shadow-[0_0_15px_rgba(8,197,207,0.45)] border border-white/20 shrink-0">
-            <Plus className="w-5 h-5 stroke-[3] text-white" />
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <h1 className="text-[15px] font-bold text-white tracking-wide truncate">
-                ERP Dost
-              </h1>
-              <p className="text-[10px] text-[#55DDE5] font-semibold tracking-wider uppercase">
-                Dispensary Healthcare
-              </p>
-            </div>
+        <Link href="/dashboard" className="flex items-center justify-center w-full min-w-0" onClick={onNavigate}>
+          {collapsed ? (
+            <Image
+              src="/img/logo.png"
+              alt="Logo"
+              width={48}
+              height={48}
+              className="h-10 w-10 object-contain"
+              priority
+            />
+          ) : (
+            <Image
+              src="/img/logo.png"
+              alt="Logo"
+              width={240}
+              height={64}
+              className="h-14 w-auto max-w-[228px] max-h-[62px] object-contain"
+              priority
+            />
           )}
         </Link>
       </div>
@@ -228,14 +227,14 @@ function SidebarInner({ user, collapsed, onNavigate }) {
               className="flex items-center gap-2.5 min-w-0 flex-1 group"
               title="Account Settings"
             >
-              <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] text-[#10234F] flex items-center justify-center text-xs font-black shadow-sm shrink-0">
+              <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#087F8C] text-white flex items-center justify-center text-xs font-black shadow-sm shrink-0">
                 {(user?.fullName || user?.username || 'A')[0].toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-bold text-white truncate leading-tight group-hover:text-[#08C5CF] transition-colors">
+                <p className="text-[12px] font-bold text-white truncate leading-tight group-hover:text-[#16C79A] transition-colors">
                   {user?.fullName || user?.username || 'admin'}
                 </p>
-                <p className="text-[10.5px] text-[#55DDE5] font-medium leading-tight capitalize mt-0.5 truncate">
+                <p className="text-[10.5px] text-[#16C79A] font-semibold leading-tight capitalize mt-0.5 truncate">
                   {user?.role || 'SuperAdmin'}
                 </p>
               </div>
@@ -252,7 +251,7 @@ function SidebarInner({ user, collapsed, onNavigate }) {
         ) : (
           <div className="flex flex-col items-center gap-2 py-1">
             <Link href="/settings" onClick={onNavigate} title="Account Settings">
-              <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-gradient-to-tr from-[#08C5CF] to-[#55DDE5] text-[#10234F] flex items-center justify-center text-xs font-black shadow-sm shrink-0 hover:ring-2 hover:ring-[#08C5CF] transition-all">
+              <div className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[#087F8C] text-[#102746] flex items-center justify-center text-xs font-black shadow-sm shrink-0 hover:ring-2 hover:ring-[#087F8C] transition-all">
                 {(user?.fullName || user?.username || 'A')[0].toUpperCase()}
               </div>
             </Link>
