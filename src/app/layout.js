@@ -17,7 +17,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata = {
-  title: 'Dispensary & Healthcare ERP System',
+  title: 'DMS — Dispensary Management System',
   description: 'Complete Dispensary, Clinic, and Healthcare Management ERP Platform',
   icons: {
     icon: [

@@ -68,7 +68,7 @@ function ResetPasswordForm() {
           Create New Password
         </h2>
         <p className="mt-0.5 text-[11px] text-[#087F8C] font-semibold uppercase tracking-wider">
-          ERP DOST Clinical Security
+          DMS Clinical Security
         </p>
       </div>
 

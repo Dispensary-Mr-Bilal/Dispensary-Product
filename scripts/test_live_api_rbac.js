@@ -274,10 +274,16 @@ async function runLiveTests() {
     assertLive('LIVE-18', 'Pharmacist cannot create or overwrite consultations (403 Forbidden)', r18.status === 403, `Status: ${r18.status}`);
 
   } finally {
-    // Clean up test accounts
+    // Clean up test accounts, test lab orders, and test patient
+    if (testLabOrderId) {
+      await conn.execute('DELETE FROM lab_orders WHERE id = ?', [testLabOrderId]).catch(() => {});
+    }
+    if (testPatientId) {
+      await conn.execute('DELETE FROM patients WHERE id = ?', [testPatientId]).catch(() => {});
+    }
     const testIds = TEST_ROLES.map(r => r.id);
-    await conn.execute(`DELETE FROM users WHERE id IN (${testIds.join(',')})`);
-    console.log('Cleaned up isolated test accounts from users table.');
+    await conn.execute(`DELETE FROM users WHERE id IN (${testIds.join(',')})`).catch(() => {});
+    console.log('Cleaned up isolated test accounts, test patient, and test lab order.');
   }
 
   console.log('='.repeat(80));

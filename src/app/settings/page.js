@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState, useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Button, Badge } from '@/components/ui/UiElements';
@@ -158,7 +158,7 @@ export default function AccountSettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-[#657A9D] mb-1">
-              <span>ERP Dost</span>
+              <span>DMS</span>
               <span>/</span>
               <span className="text-[#087F8C] font-semibold">Account Settings</span>
             </div>

@@ -113,11 +113,11 @@ export default function LoginPage() {
           {/* Logo inside card */}
           <div className="flex justify-center mb-7 relative z-10">
             <Image
-              src="/img/login.png"
+              src="/img/logo.png"
               alt="DMS Dispensary Management System"
-              width={260}
-              height={76}
-              className="h-16 sm:h-20 w-auto max-w-[260px] object-contain"
+              width={280}
+              height={95}
+              className="h-16 sm:h-18 w-auto max-w-[250px] sm:max-w-[280px] object-contain"
               priority
             />
           </div>

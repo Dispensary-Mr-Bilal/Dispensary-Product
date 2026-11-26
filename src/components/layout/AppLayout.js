@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
 
@@ -72,15 +71,17 @@ export function AppLayout({ children }) {
 
   if (loading || !user) {
     return (
-      <div className="h-screen w-screen bg-[#102746] flex flex-col items-center justify-center text-white">
+      <div className="h-screen w-screen bg-[#102746] flex flex-col items-center justify-center text-white px-4">
         <div className="w-14 h-14 rounded-2xl bg-[#087F8C]/15 border border-[#087F8C]/30 flex items-center justify-center mb-4 shadow-[0_0_20px_rgba(8,197,207,0.3)]">
           <svg className="animate-spin h-7 w-7 text-[#087F8C]" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
         </div>
-        <Image src="/img/logo.png" alt="Logo" width={160} height={40} className="h-10 w-auto object-contain mb-2" priority />
-        <p className="text-xs text-slate-300 font-medium">Loading session...</p>
+        <h1 className="text-base sm:text-lg font-bold tracking-tight text-white mb-2 text-center font-['Montserrat',sans-serif]">
+          Dispensary Management System
+        </h1>
+        <p className="text-xs text-slate-300 font-medium text-center">Loading session...</p>
       </div>
     );
   }

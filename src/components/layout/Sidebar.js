@@ -180,13 +180,13 @@ function SidebarInner({ user, collapsed, onNavigate }) {
       {/* Brand Header — Enlarged, Clearly Visible Logo */}
       <div
         className={`h-[76px] flex items-center shrink-0 border-b border-white/10 relative z-10 ${
-          collapsed ? 'justify-center px-2' : 'px-3.5'
+          collapsed ? 'justify-center px-2' : 'justify-center px-3.5'
         }`}
       >
         <Link href="/dashboard" className="flex items-center justify-center w-full min-w-0" onClick={onNavigate}>
           {collapsed ? (
             <Image
-              src="/img/logo.png"
+              src="/img/sidebar-logo.png"
               alt="Logo"
               width={48}
               height={48}
@@ -195,11 +195,11 @@ function SidebarInner({ user, collapsed, onNavigate }) {
             />
           ) : (
             <Image
-              src="/img/logo.png"
+              src="/img/sidebar-logo.png"
               alt="Logo"
-              width={240}
-              height={64}
-              className="h-14 w-auto max-w-[228px] max-h-[62px] object-contain"
+              width={200}
+              height={140}
+              className="h-14 sm:h-[58px] w-auto max-w-[170px] max-h-[62px] object-contain transition-transform hover:scale-105"
               priority
             />
           )}

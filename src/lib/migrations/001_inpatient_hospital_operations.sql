@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Migration: 001_inpatient_hospital_operations.sql
--- Description: Extends ERP Dost Operations module to support Inpatient (IPD),
+-- Description: Extends DMS Operations module to support Inpatient (IPD),
 --              Rooms, Beds, Patient Admissions, and Operation Theaters.
 -- Safety: Preserves all existing tables and relationships.
 -- ============================================================================

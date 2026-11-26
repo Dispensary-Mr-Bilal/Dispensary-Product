@@ -2,6 +2,7 @@
 import { query } from '@/lib/db';
 import { apiSuccess, apiError } from '@/lib/security';
 import { getSessionUser } from '@/lib/auth';
+import { normalizeRole } from '@/lib/permissions-config';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -245,22 +246,28 @@ export async function GET(request) {
       yearly: calcPeriod(financialStats?.yearly_collected, expenseStats?.yearly_expenses),
     };
 
+    // Role-based data redaction (Section 9: unauthorized financial info not returned to restricted roles)
+    const normRole = normalizeRole(user.role);
+    const canViewFinance = ['SuperAdmin', 'Admin', 'Accountant', 'Auditor', 'MedicalDirector'].includes(normRole);
+
+    const filteredActivity = canViewFinance ? recentActivity : recentActivity.filter(a => a.type !== 'sale');
+
     return apiSuccess({
       kpis: {
         totalPatients: parseInt(patientStats?.total_patients || 0, 10),
         todayPatients: parseInt(patientStats?.today_patients || 0, 10),
         waitingPatients: parseInt(queueStats?.waiting_patients || 0, 10),
         avgWaitTime: Math.round(queueStats?.avg_wait_time || 0),
-        todayCollected: parseFloat(financialStats?.today_collected || 0),
-        totalCollected: totalCollected,
-        totalExpenses: totalExpenses,
-        netIncome: netIncome,
-        profitMargin: profitMargin,
+        todayCollected: canViewFinance ? parseFloat(financialStats?.today_collected || 0) : null,
+        totalCollected: canViewFinance ? totalCollected : null,
+        totalExpenses: canViewFinance ? totalExpenses : null,
+        netIncome: canViewFinance ? netIncome : null,
+        profitMargin: canViewFinance ? profitMargin : null,
       },
-      profitBreakdown,
-      salesPurchasesTrend,
-      yearlyOverview,
-      recentActivity: recentActivity.slice(0, 6),
+      profitBreakdown: canViewFinance ? profitBreakdown : null,
+      salesPurchasesTrend: canViewFinance ? salesPurchasesTrend : [],
+      yearlyOverview: canViewFinance ? yearlyOverview : [],
+      recentActivity: filteredActivity.slice(0, 6),
       upcomingAppointments,
       todayQueues,
       lowStockAlerts,

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   ShieldCheck, UserPlus, Settings, FileText, Lock, 
@@ -464,8 +464,8 @@ export default function AdministrationPage() {
       <div className="space-y-6">
         <PageHeader
           title="Security, Administration & System Audit"
-          subtitle="Real MySQL-backed user authentication, 6 primary roles, departments, designations and RBAC permissions"
-          breadcrumb="ERP DOST / Administration"
+          subtitle="Real MySQL-backed user authentication, canonical roles, departments, designations and RBAC permissions"
+          breadcrumb="DMS / Administration"
           actions={
             <div className="flex items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAddBranchOpen(true)}>

@@ -225,7 +225,7 @@ export default function DashboardPage() {
                   Live Clinical System
                 </span>
                 <span className="text-[11px] text-[#657A9D] dark:text-slate-400 font-medium">
-                  ERP Dost / Executive Dashboard
+                  DMS / Executive Dashboard
                 </span>
               </div>
               <h1 className="text-[20px] sm:text-[22px] font-bold text-[#102746] dark:text-white tracking-tight leading-snug">

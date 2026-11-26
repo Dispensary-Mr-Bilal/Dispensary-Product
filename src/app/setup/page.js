@@ -105,7 +105,7 @@ export default function SetupPage() {
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
           </svg>
         </div>
-        <p className="text-xs font-semibold text-slate-300">Checking ERP DOST Setup Status...</p>
+        <p className="text-xs font-semibold text-slate-300">Checking Setup Status...</p>
       </div>
     );
   }
@@ -143,11 +143,11 @@ export default function SetupPage() {
           {/* Logo inside card */}
           <div className="flex justify-center mb-6 relative z-10">
             <Image
-              src="/img/login.png"
+              src="/img/logo.png"
               alt="DMS Dispensary Management System"
-              width={260}
-              height={76}
-              className="h-16 sm:h-18 w-auto max-w-[260px] object-contain"
+              width={280}
+              height={95}
+              className="h-16 sm:h-18 w-auto max-w-[250px] sm:max-w-[280px] object-contain"
               priority
             />
           </div>
