@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
+import { SearchableSelect, Combobox } from './SearchableSelect';
+export { SearchableSelect, Combobox };
 
 // ─── Card ──────────────────────────────────────────────────────────────────────
 export function Card({ children, title, subtitle, action, className = '', variant = 'default', noPadding = false }) {
@@ -433,7 +435,22 @@ export function PasswordInput({
 }
 
 // ─── Select (form primitive: 36px height, 12px text) ───────────────────────────
-export function Select({ label, required, error, children, className = '', ...props }) {
+export function Select({ label, required, error, children, className = '', searchable = false, options, ...props }) {
+  if (searchable) {
+    return (
+      <SearchableSelect
+        label={label}
+        required={required}
+        error={error}
+        className={className}
+        options={options}
+        {...props}
+      >
+        {children}
+      </SearchableSelect>
+    );
+  }
+
   return (
     <div>
       {label && (

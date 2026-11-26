@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
   Calendar, FileText, Printer, AlertCircle, Fingerprint 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -423,10 +423,12 @@ export default function HRPage() {
               </div>
               <div>
                 <label className={labelCls}>Department *</label>
-                <select
+                <SearchableSelect
                   value={empForm.department}
                   onChange={(e) => setEmpForm({ ...empForm, department: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Department"
+                  searchPlaceholder="Search departments..."
+                  required
                 >
                   <option value="Nursing">Nursing</option>
                   <option value="Pharmacy">Pharmacy</option>
@@ -434,7 +436,7 @@ export default function HRPage() {
                   <option value="Reception & Front Desk">Reception & Front Desk</option>
                   <option value="Administration">Administration</option>
                   <option value="Housekeeping & Facility">Housekeeping & Facility</option>
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -484,17 +486,18 @@ export default function HRPage() {
           <form onSubmit={handleLogAttendance} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Employee *</label>
-              <select
+              <SearchableSelect
                 required
                 value={attForm.employee_id}
                 onChange={(e) => setAttForm({ ...attForm, employee_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Employee --"
+                searchPlaceholder="Search employees by name or designation..."
               >
                 <option value="">-- Choose Employee --</option>
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>{e.first_name} {e.last_name} ({e.designation})</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

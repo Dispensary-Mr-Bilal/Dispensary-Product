@@ -14,10 +14,9 @@ export async function GET(request) {
 
   try {
     const rolesRows = await query(`SELECT * FROM roles ORDER BY id ASC`);
-    const rolesList = rolesRows.map(r => r.name);
 
-    // Ensure all 6 primary roles are represented
-    const allRoles = Array.from(new Set([...PRIMARY_ROLES, ...rolesList]));
+    // Authoritative canonical primary roles (exactly 15 canonical roles)
+    const allRoles = PRIMARY_ROLES;
 
     const permissions = await query(
       `SELECT id, role, module, can_view, can_create, can_edit, can_delete, can_approve

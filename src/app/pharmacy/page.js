@@ -1,10 +1,10 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -492,17 +492,18 @@ export default function PharmacyPage() {
           <form onSubmit={handleAddBatch} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Medicine *</label>
-              <select
+              <SearchableSelect
                 required
                 value={batchForm.medicine_id}
                 onChange={(e) => setBatchForm({ ...batchForm, medicine_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Medicine --"
+                searchPlaceholder="Search medicines by brand or generic name..."
               >
                 <option value="">-- Choose Medicine --</option>
                 {medicines.map((m) => (
                   <option key={m.id} value={m.id}>{m.brand_name} ({m.generic_name} - {m.strength})</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -594,17 +595,18 @@ export default function PharmacyPage() {
           <form onSubmit={handleExecuteDispense} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Patient *</label>
-              <select
+              <SearchableSelect
                 required
                 value={dispenseForm.patient_id}
                 onChange={(e) => setDispenseForm({ ...dispenseForm, patient_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Patient for Dispense --"
+                searchPlaceholder="Search patients by name or MRN..."
               >
                 <option value="">-- Choose Patient for Dispense --</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             {/* Dispense Item Selector */}
@@ -612,7 +614,7 @@ export default function PharmacyPage() {
               <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block">Select Medicine & Active Batch</span>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className="sm:col-span-2">
-                  <select
+                  <SearchableSelect
                     value={dispenseItem.medicine_id}
                     onChange={(e) => {
                       const medId = parseInt(e.target.value, 10);
@@ -627,17 +629,18 @@ export default function PharmacyPage() {
                         available_qty: firstBatch?.current_qty || 0,
                       });
                     }}
-                    className={inputCls}
+                    placeholder="-- Choose Medicine --"
+                    searchPlaceholder="Search medicines..."
                   >
                     <option value="">-- Choose Medicine --</option>
                     {medicines.map((m) => (
                       <option key={m.id} value={m.id}>{m.brand_name} (Stock: {m.total_stock})</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div>
-                  <select
+                  <SearchableSelect
                     value={dispenseItem.batch_id}
                     onChange={(e) => {
                       const bId = parseInt(e.target.value, 10);
@@ -650,13 +653,15 @@ export default function PharmacyPage() {
                         available_qty: b?.current_qty || 0,
                       });
                     }}
-                    className={`${inputCls} font-mono`}
+                    className="font-mono"
+                    placeholder="-- Choose Batch --"
+                    searchPlaceholder="Search batches..."
                   >
                     <option value="">-- Choose Batch --</option>
                     {medicines.find(m => m.id === dispenseItem.medicine_id)?.batches?.map(b => (
                       <option key={b.id} value={b.id}>{b.batch_number} (Avail: {b.current_qty} | Exp: {b.expiry_date})</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div className="flex gap-2">

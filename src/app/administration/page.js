@@ -7,7 +7,7 @@ import {
   Building2, Briefcase, GitFork, AlertTriangle, Eye, EyeOff
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-xs';
@@ -523,16 +523,19 @@ export default function AdministrationPage() {
                 </div>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <select
+                  <SearchableSelect
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
+                    className="min-w-[150px]"
+                    placeholder="All Roles"
+                    searchPlaceholder="Filter roles..."
+                    allowClear={false}
                   >
                     <option value="ALL">All Roles ({users.length})</option>
                     {rolesList.map((r) => (
                       <option key={r} value={r}>{r}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
 
                   <select
                     value={statusFilter}
@@ -705,17 +708,20 @@ export default function AdministrationPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Selected Role:</span>
-                  <select
+                <div className="flex items-center gap-2 min-w-[200px]">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">Selected Role:</span>
+                  <SearchableSelect
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-bold rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#087F8C] focus:outline-none"
+                    className="font-bold text-[#087F8C] min-w-[160px]"
+                    placeholder="Select Role"
+                    searchPlaceholder="Search roles..."
+                    allowClear={false}
                   >
                     {rolesList.map((r) => (
                       <option key={r} value={r}>{r}</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
             </Card>
@@ -1151,43 +1157,48 @@ export default function AdministrationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className={labelCls}>Primary System Role *</label>
-                <select
+                <SearchableSelect
                   value={userForm.role}
                   onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
-                  className={`${inputCls} font-bold`}
+                  placeholder="Select System Role"
+                  searchPlaceholder="Search roles..."
+                  allowClear={false}
+                  className="font-bold"
                 >
                   {rolesList.map((r) => (
                     <option key={r} value={r}>{r}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className={labelCls}>Designation</label>
-                <select
+                <SearchableSelect
                   value={userForm.designation_id}
                   onChange={(e) => setUserForm({ ...userForm, designation_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Designation"
+                  searchPlaceholder="Search designations..."
                 >
                   <option value="">Select Designation</option>
                   {designations.map((d) => (
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className={labelCls}>Department</label>
-                <select
+                <SearchableSelect
                   value={userForm.department_id}
                   onChange={(e) => setUserForm({ ...userForm, department_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Department"
+                  searchPlaceholder="Search departments..."
                 >
                   <option value="">Select Department</option>
                   {departments.map((dept) => (
                     <option key={dept.id} value={dept.id}>{dept.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1204,16 +1215,17 @@ export default function AdministrationPage() {
               </div>
               <div>
                 <label className={labelCls}>Branch Assignment</label>
-                <select
+                <SearchableSelect
                   value={userForm.branch_id}
                   onChange={(e) => setUserForm({ ...userForm, branch_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Branch"
+                  searchPlaceholder="Search branches..."
                 >
                   <option value="">Select Branch</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1338,43 +1350,48 @@ export default function AdministrationPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className={labelCls}>Primary System Role *</label>
-                <select
+                <SearchableSelect
                   value={editForm.role}
                   onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-                  className={`${inputCls} font-bold`}
+                  placeholder="Select System Role"
+                  searchPlaceholder="Search roles..."
+                  allowClear={false}
+                  className="font-bold"
                 >
                   {rolesList.map((r) => (
                     <option key={r} value={r}>{r}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className={labelCls}>Designation</label>
-                <select
+                <SearchableSelect
                   value={editForm.designation_id}
                   onChange={(e) => setEditForm({ ...editForm, designation_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Designation"
+                  searchPlaceholder="Search designations..."
                 >
                   <option value="">Select Designation</option>
                   {designations.map((d) => (
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className={labelCls}>Department</label>
-                <select
+                <SearchableSelect
                   value={editForm.department_id}
                   onChange={(e) => setEditForm({ ...editForm, department_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Department"
+                  searchPlaceholder="Search departments..."
                 >
                   <option value="">Select Department</option>
                   {departments.map((dept) => (
                     <option key={dept.id} value={dept.id}>{dept.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1395,16 +1412,17 @@ export default function AdministrationPage() {
 
               <div>
                 <label className={labelCls}>Branch Assignment</label>
-                <select
+                <SearchableSelect
                   value={editForm.branch_id}
                   onChange={(e) => setEditForm({ ...editForm, branch_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="Select Branch"
+                  searchPlaceholder="Search branches..."
                 >
                   <option value="">Select Branch</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1531,16 +1549,17 @@ export default function AdministrationPage() {
             </div>
             <div>
               <label className={labelCls}>Associate with Department</label>
-              <select
+              <SearchableSelect
                 value={desigForm.department_id}
                 onChange={(e) => setDesigForm({ ...desigForm, department_id: e.target.value })}
-                className={inputCls}
+                placeholder="Select Department"
+                searchPlaceholder="Search departments..."
               >
                 <option value="">General Hospital</option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label className={labelCls}>Job Description</label>

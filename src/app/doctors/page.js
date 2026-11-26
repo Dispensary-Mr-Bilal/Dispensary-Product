@@ -1,8 +1,8 @@
-﻿'use client';
+'use client';
 import { useState, useEffect } from 'react';
 import { Stethoscope, UserPlus, Clock, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const DEPARTMENTS = [
@@ -154,7 +154,18 @@ export default function DoctorsPage() {
               <div><label className={labelCls}>Qualification <span className="text-rose-500">*</span></label><input type="text" required value={formData.qualification} onChange={(e) => setF('qualification', e.target.value)} placeholder="MBBS, FCPS" className={inputCls} /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label className={labelCls}>Department</label><select value={formData.department} onChange={(e) => setF('department', e.target.value)} className={inputCls}>{DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}</select></div>
+              <div>
+                <label className={labelCls}>Department</label>
+                <SearchableSelect
+                  value={formData.department}
+                  onChange={(e) => setF('department', e.target.value)}
+                  placeholder="Select Department"
+                  searchPlaceholder="Search departments..."
+                  allowClear={false}
+                >
+                  {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                </SearchableSelect>
+              </div>
               <div><label className={labelCls}>Specialty <span className="text-rose-500">*</span></label><input type="text" required value={formData.specialty} onChange={(e) => setF('specialty', e.target.value)} placeholder="Consultant Cardiologist" className={inputCls} /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,10 +1,10 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import {
   Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -426,26 +426,28 @@ export default function PatientsPage() {
           <form onSubmit={handleMergeSubmit} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Target Primary Patient (Record to Keep) *</label>
-              <select
+              <SearchableSelect
                 required
                 value={mergeData.primary_patient_id}
                 onChange={(e) => setMergeData({ ...mergeData, primary_patient_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Primary Patient --"
+                searchPlaceholder="Search patients by name, MRN, phone..."
               >
                 <option value="">-- Choose Primary Patient --</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className={labelCls}>Duplicate Patient (Record to Merge & Deactivate) *</label>
-              <select
+              <SearchableSelect
                 required
                 value={mergeData.merged_patient_id}
                 onChange={(e) => setMergeData({ ...mergeData, merged_patient_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Duplicate Patient --"
+                searchPlaceholder="Search duplicate patient by name, MRN, phone..."
               >
                 <option value="">-- Choose Duplicate Patient --</option>
                 {patients
@@ -453,7 +455,7 @@ export default function PatientsPage() {
                   .map((p) => (
                     <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>
                   ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>

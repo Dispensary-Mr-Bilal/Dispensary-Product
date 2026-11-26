@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   FileText, Plus, Stethoscope, Pill, FlaskConical, AlertCircle, 
   Trash2, Printer, HeartPulse
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintPrescription } from '@/components/print/PrintTemplates';
 
@@ -321,32 +321,34 @@ export default function ConsultationsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 bg-slate-50 dark:bg-[#0E1B33]/40 rounded-xl border border-slate-200 dark:border-navy-700">
               <div>
                 <label className={labelCls}>Select Patient *</label>
-                <select
+                <SearchableSelect
                   required
                   value={formData.patient_id}
                   onChange={(e) => setFormData({ ...formData, patient_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="-- Choose Patient --"
+                  searchPlaceholder="Search patients by name, MRN, phone..."
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className={labelCls}>Attending Doctor *</label>
-                <select
+                <SearchableSelect
                   required
                   value={formData.doctor_id}
                   onChange={(e) => setFormData({ ...formData, doctor_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="-- Choose Doctor --"
+                  searchPlaceholder="Search doctors by name or specialty..."
                 >
                   <option value="">-- Choose Doctor --</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>{d.full_name} ({d.specialty} - Fee: ${parseFloat(d.consultation_fee).toFixed(2)})</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

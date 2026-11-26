@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   HeartHandshake, MessageSquare, Star, 
   CheckCircle2, Clock, Calendar, ShieldAlert, AlertCircle 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -306,17 +306,18 @@ export default function CRMPage() {
           <form onSubmit={handleCreateComplaint} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Patient *</label>
-              <select
+              <SearchableSelect
                 required
                 value={complaintForm.patient_id}
                 onChange={(e) => setComplaintForm({ ...complaintForm, patient_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Patient --"
+                searchPlaceholder="Search patients by name or MRN..."
               >
                 <option value="">-- Choose Patient --</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>

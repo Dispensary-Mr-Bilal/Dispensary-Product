@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Activity, Plus, Syringe, CheckCircle2, 
   AlertCircle, DollarSign, Clock, Bed, DoorOpen, Calendar, UserCheck, ShieldAlert
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -869,11 +869,12 @@ export default function OperationsPage() {
           <form onSubmit={handleCreateRequest} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Patient *</label>
-              <select
-                className={inputCls}
+              <SearchableSelect
                 value={reqForm.patient_id}
                 onChange={(e) => setReqForm({ ...reqForm, patient_id: e.target.value })}
                 required
+                placeholder="-- Choose Patient --"
+                searchPlaceholder="Search patients by name or MRN..."
               >
                 <option value="">-- Choose Patient --</option>
                 {patients.map((p) => (
@@ -881,16 +882,17 @@ export default function OperationsPage() {
                     {p.first_name} {p.last_name} ({p.mrn})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className={labelCls}>Procedure / Service *</label>
-              <select
-                className={inputCls}
+              <SearchableSelect
                 value={reqForm.service_id}
                 onChange={(e) => setReqForm({ ...reqForm, service_id: e.target.value })}
                 required
+                placeholder="-- Choose Clinical Service --"
+                searchPlaceholder="Search services..."
               >
                 <option value="">-- Choose Clinical Service --</option>
                 {services.map((s) => (
@@ -898,7 +900,7 @@ export default function OperationsPage() {
                     {s.service_name} (${parseFloat(s.charge).toFixed(2)})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -1061,11 +1063,12 @@ export default function OperationsPage() {
           <form onSubmit={handleCreateBed} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Target Room *</label>
-              <select
-                className={inputCls}
+              <SearchableSelect
                 value={bedForm.room_id}
                 onChange={(e) => setBedForm({ ...bedForm, room_id: e.target.value })}
                 required
+                placeholder="-- Choose Room --"
+                searchPlaceholder="Search rooms..."
               >
                 <option value="">-- Choose Room --</option>
                 {rooms.map((rm) => (
@@ -1073,7 +1076,7 @@ export default function OperationsPage() {
                     Room {rm.room_number} - {rm.room_name} ({rm.capacity} beds max)
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1145,11 +1148,12 @@ export default function OperationsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Select Patient *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={admitForm.patient_id}
                   onChange={(e) => setAdmitForm({ ...admitForm, patient_id: e.target.value })}
                   required
+                  placeholder="-- Choose Registered Patient --"
+                  searchPlaceholder="Search patients by name or MRN..."
                 >
                   <option value="">-- Choose Registered Patient --</option>
                   {patients.map((p) => (
@@ -1157,14 +1161,15 @@ export default function OperationsPage() {
                       {p.first_name} {p.last_name} ({p.mrn})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className={labelCls}>Attending Physician</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={admitForm.doctor_id}
                   onChange={(e) => setAdmitForm({ ...admitForm, doctor_id: e.target.value })}
+                  placeholder="-- Choose Doctor --"
+                  searchPlaceholder="Search doctors by name..."
                 >
                   <option value="">-- Choose Doctor --</option>
                   {doctors.map((d) => (
@@ -1172,18 +1177,19 @@ export default function OperationsPage() {
                       {d.full_name} ({d.specialization})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Select Room *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={admitForm.room_id}
                   onChange={(e) => setAdmitForm({ ...admitForm, room_id: e.target.value, bed_id: '' })}
                   required
+                  placeholder="-- Choose Room --"
+                  searchPlaceholder="Search rooms..."
                 >
                   <option value="">-- Choose Room --</option>
                   {rooms.map((rm) => (
@@ -1191,15 +1197,16 @@ export default function OperationsPage() {
                       Room {rm.room_number} - {rm.room_name} ({rm.available_beds || 0} free beds)
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className={labelCls}>Assign Available Bed *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={admitForm.bed_id}
                   onChange={(e) => setAdmitForm({ ...admitForm, bed_id: e.target.value })}
                   required
+                  placeholder="-- Choose Available Bed --"
+                  searchPlaceholder="Search available beds..."
                 >
                   <option value="">-- Choose Available Bed --</option>
                   {availableBedsForRoom.map((b) => (
@@ -1207,7 +1214,7 @@ export default function OperationsPage() {
                       Bed {b.bed_number} (${parseFloat(b.daily_charge).toFixed(2)}/day)
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1329,11 +1336,12 @@ export default function OperationsPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Select Operation Theater *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={bookingForm.theater_id}
                   onChange={(e) => setBookingForm({ ...bookingForm, theater_id: e.target.value })}
                   required
+                  placeholder="-- Choose Theater --"
+                  searchPlaceholder="Search theaters..."
                 >
                   <option value="">-- Choose Theater --</option>
                   {theaters.map((th) => (
@@ -1341,15 +1349,16 @@ export default function OperationsPage() {
                       {th.theater_name} ({th.theater_code}) - {th.department}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className={labelCls}>Select Patient *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={bookingForm.patient_id}
                   onChange={(e) => setBookingForm({ ...bookingForm, patient_id: e.target.value })}
                   required
+                  placeholder="-- Choose Patient --"
+                  searchPlaceholder="Search patients by name or MRN..."
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map((p) => (
@@ -1357,18 +1366,19 @@ export default function OperationsPage() {
                       {p.first_name} {p.last_name} ({p.mrn})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Lead Surgeon *</label>
-                <select
-                  className={inputCls}
+                <SearchableSelect
                   value={bookingForm.doctor_id}
                   onChange={(e) => setBookingForm({ ...bookingForm, doctor_id: e.target.value })}
                   required
+                  placeholder="-- Choose Surgeon --"
+                  searchPlaceholder="Search surgeons..."
                 >
                   <option value="">-- Choose Surgeon --</option>
                   {doctors.map((d) => (
@@ -1376,7 +1386,7 @@ export default function OperationsPage() {
                       {d.full_name} ({d.specialization})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className={labelCls}>Surgical Procedure Name *</label>

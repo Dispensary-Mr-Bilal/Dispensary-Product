@@ -1,8 +1,8 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Plus, Clock, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -96,10 +96,15 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label className={labelCls}>Doctor</label>
-            <select value={selectedDoctorId} onChange={(e) => setSelectedDoctorId(e.target.value)} className={inputCls}>
+            <SearchableSelect
+              value={selectedDoctorId}
+              onChange={(e) => setSelectedDoctorId(e.target.value)}
+              placeholder="All Specialists"
+              searchPlaceholder="Search specialists..."
+            >
               <option value="">All Specialists</option>
               {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name} ({d.specialty})</option>)}
-            </select>
+            </SearchableSelect>
           </div>
           <div>
             <label className={labelCls}>Status</label>
@@ -169,17 +174,29 @@ export default function AppointmentsPage() {
           <form onSubmit={handleBook} className="space-y-4">
             <div>
               <label className={labelCls}>Select Patient <span className="text-rose-500">*</span></label>
-              <select required value={formData.patient_id} onChange={(e) => setFormData(p => ({...p, patient_id: e.target.value}))} className={inputCls}>
+              <SearchableSelect
+                required
+                value={formData.patient_id}
+                onChange={(e) => setFormData(p => ({...p, patient_id: e.target.value}))}
+                placeholder="— Choose Registered Patient —"
+                searchPlaceholder="Search patients by name, MRN, phone..."
+              >
                 <option value="">— Choose Registered Patient —</option>
                 {patients.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn} - {p.phone})</option>)}
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label className={labelCls}>Attending Doctor <span className="text-rose-500">*</span></label>
-              <select required value={formData.doctor_id} onChange={(e) => setFormData(p => ({...p, doctor_id: e.target.value}))} className={inputCls}>
+              <SearchableSelect
+                required
+                value={formData.doctor_id}
+                onChange={(e) => setFormData(p => ({...p, doctor_id: e.target.value}))}
+                placeholder="— Choose Doctor —"
+                searchPlaceholder="Search doctors by name or specialty..."
+              >
                 <option value="">— Choose Doctor —</option>
                 {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name} ({d.specialty} — ${parseFloat(d.consultation_fee || 0).toFixed(2)})</option>)}
-              </select>
+              </SearchableSelect>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className={labelCls}>Date <span className="text-rose-500">*</span></label><input type="date" required value={formData.appointment_date} onChange={(e) => setFormData(p => ({...p, appointment_date: e.target.value}))} className={inputCls} /></div>

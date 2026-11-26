@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
   AlertCircle 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -490,17 +490,18 @@ export default function ProcurementPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={labelCls}>Select Supplier *</label>
-                <select
+                <SearchableSelect
                   required
                   value={grnForm.supplier_id}
                   onChange={(e) => setGrnForm({ ...grnForm, supplier_id: e.target.value })}
-                  className={inputCls}
+                  placeholder="-- Choose Supplier --"
+                  searchPlaceholder="Search suppliers by name..."
                 >
                   <option value="">-- Choose Supplier --</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>{s.supplier_name}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className={labelCls}>Vendor Invoice / Delivery Note Ref</label>
@@ -519,20 +520,21 @@ export default function ProcurementPage() {
               <span className="font-semibold text-slate-700 dark:text-slate-300 block text-[11px]">Add Received Medicine Batch</span>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                 <div className="sm:col-span-2">
-                  <select
+                  <SearchableSelect
                     value={grnItem.item_id}
                     onChange={(e) => {
                       const mId = parseInt(e.target.value, 10);
                       const m = medicines.find(item => item.id === mId);
                       setGrnItem({ ...grnItem, item_id: mId, item_name: m?.brand_name || '' });
                     }}
-                    className={inputCls}
+                    placeholder="-- Choose Medicine --"
+                    searchPlaceholder="Search medicines by brand or generic name..."
                   >
                     <option value="">-- Choose Medicine --</option>
                     {medicines.map((m) => (
                       <option key={m.id} value={m.id}>{m.brand_name} ({m.generic_name})</option>
                     ))}
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <div>
                   <input
@@ -627,17 +629,18 @@ export default function ProcurementPage() {
           <form onSubmit={handleCreatePO} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Supplier *</label>
-              <select
+              <SearchableSelect
                 required
                 value={poForm.supplier_id}
                 onChange={(e) => setPoForm({ ...poForm, supplier_id: e.target.value })}
-                className={inputCls}
+                placeholder="-- Choose Supplier --"
+                searchPlaceholder="Search suppliers by name..."
               >
                 <option value="">-- Choose Supplier --</option>
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>{s.supplier_name}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/40 border border-slate-200 dark:border-navy-700 rounded-lg space-y-2">

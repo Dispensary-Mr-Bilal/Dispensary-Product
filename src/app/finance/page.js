@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   DollarSign, Plus, BookOpen, Layers, TrendingDown, 
   CheckCircle2, AlertCircle, Scale 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -412,17 +412,19 @@ export default function FinancePage() {
 
             <div>
               <label className={labelCls}>Debit Chart of Accounts Code *</label>
-              <select
+              <SearchableSelect
                 required
                 value={expenseForm.account_id}
                 onChange={(e) => setExpenseForm({ ...expenseForm, account_id: e.target.value })}
-                className={`${inputCls} font-mono`}
+                className="font-mono"
+                placeholder="-- Choose Account --"
+                searchPlaceholder="Search accounts by code or name..."
               >
                 <option value="">-- Choose Account --</option>
                 {accounts.filter(a => a.account_type === 'Expense').map((a) => (
-                  <option key={a.id} value={a.id}>{a.account_code} - {a.account_name}</option>
+                  <option key={a.id} value={a.id} data-code={a.account_code}>{a.account_code} - {a.account_name}</option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
@@ -467,19 +469,22 @@ export default function FinancePage() {
               {journalForm.lines.map((line, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 bg-slate-50 dark:bg-[#0E1B33]/40 p-2.5 rounded-lg border border-slate-200 dark:border-navy-700 items-center">
                   <div className="col-span-5">
-                    <select
+                    <SearchableSelect
                       value={line.accountCode}
                       onChange={(e) => {
                         const updated = [...journalForm.lines];
                         updated[idx].accountCode = e.target.value;
                         setJournalForm({ ...journalForm, lines: updated });
                       }}
-                      className={`${inputCls} font-mono`}
+                      className="font-mono"
+                      placeholder="Select Account"
+                      searchPlaceholder="Search accounts..."
+                      allowClear={false}
                     >
                       {accounts.map((a) => (
-                        <option key={a.id} value={a.account_code}>{a.account_code} - {a.account_name}</option>
+                        <option key={a.id} value={a.account_code} data-code={a.account_code}>{a.account_code} - {a.account_name}</option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                   </div>
                   <div className="col-span-3">
                     <input
