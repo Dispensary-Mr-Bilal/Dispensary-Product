@@ -128,13 +128,22 @@ export function SearchableSelect({
     const rect = triggerRef.current.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
-    const estimatedMenuHeight = 260;
-    const openUpwards = spaceBelow < estimatedMenuHeight && spaceAbove > spaceBelow;
+
+    // Default opening direction is ALWAYS downward directly below the field.
+    // Only open upwards if opening downward is physically impossible (spaceBelow < 120 and spaceAbove > spaceBelow).
+    const openUpwards = spaceBelow < 120 && spaceAbove > spaceBelow;
+
+    // Viewport-safe max height ensuring options list never disappears outside the screen
+    const availableHeight = openUpwards
+      ? Math.max(120, spaceAbove - 16)
+      : Math.max(120, spaceBelow - 16);
+    const maxHeight = Math.min(280, availableHeight);
 
     setCoords({
-      top: openUpwards ? Math.max(8, rect.top - 4) : rect.bottom + 4,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
+      top: openUpwards ? Math.max(4, rect.top - 2) : rect.bottom + 2,
+      left: Math.max(4, Math.min(rect.left, window.innerWidth - rect.width - 4)),
       width: Math.max(rect.width, 160),
+      maxHeight,
       openUpwards,
     });
   }, []);
@@ -176,14 +185,13 @@ export function SearchableSelect({
     return () => document.removeEventListener('mousedown', handleClickOutside, true);
   }, [isOpen]);
 
-  // Focus search input when dropdown opens
+  // Instant focus search input when dropdown opens (no delay)
   useEffect(() => {
     if (isOpen) {
       setHighlightedIndex(0);
-      const timer = setTimeout(() => {
-        searchInputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
+      if (searchInputRef.current) {
+        searchInputRef.current.focus();
+      }
     } else {
       setSearchTerm('');
     }
@@ -331,11 +339,11 @@ export function SearchableSelect({
         onKeyDown={handleTriggerKeyDown}
         className={`w-full min-h-[36px] h-9 px-3 text-[12px] bg-white dark:bg-[#071629] border ${
           error
-            ? 'border-[#FF8178] focus:ring-[#FF8178]/30'
+            ? 'border-[#FF8178] ring-1 ring-[#FF8178]/30'
             : isOpen
             ? 'border-[#087F8C] ring-2 ring-[#087F8C]/20'
             : 'border-[#E2EDF8] dark:border-navy-700 hover:border-[#087F8C]/60'
-        } rounded-xl text-left flex items-center justify-between gap-2 transition-all outline-none disabled:opacity-60 disabled:cursor-not-allowed shadow-none ${className}`}
+        } rounded-xl text-left flex items-center justify-between gap-2 outline-none disabled:opacity-60 disabled:cursor-not-allowed shadow-none ${className}`}
         {...props}
       >
         <span
@@ -355,14 +363,14 @@ export function SearchableSelect({
               role="button"
               tabIndex={-1}
               onClick={handleClear}
-              className="p-0.5 rounded hover:bg-slate-100 dark:hover:bg-navy-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+              className="p-0.5 rounded hover:bg-slate-100 dark:hover:bg-navy-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               title="Clear selection"
             >
               <X className="w-3.5 h-3.5" />
             </span>
           )}
           <ChevronDown
-            className={`w-4 h-4 transition-transform duration-150 ${
+            className={`w-4 h-4 text-[#657A9D] shrink-0 ${
               isOpen ? 'rotate-180 text-[#087F8C]' : ''
             }`}
           />
@@ -385,9 +393,10 @@ export function SearchableSelect({
             bottom: coords.openUpwards ? `${window.innerHeight - coords.top}px` : 'auto',
             left: `${coords.left}px`,
             width: `${coords.width}px`,
+            maxHeight: `${coords.maxHeight || 280}px`,
             zIndex: 100005,
           }}
-          className="bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-[#1E3A63] rounded-xl shadow-[0_12px_36px_rgba(16,39,70,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col max-h-[280px] animate-in fade-in zoom-in-95 duration-100"
+          className="bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-[#1E3A63] rounded-xl shadow-[0_12px_36px_rgba(16,39,70,0.18)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Dedicated Search Input Inside Dropdown */}
@@ -405,7 +414,7 @@ export function SearchableSelect({
                 onKeyDown={handleSearchKeyDown}
                 placeholder={searchPlaceholder}
                 aria-label="Filter options"
-                className="w-full pl-8 pr-7 py-1 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-lg text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-1 focus:ring-[#087F8C] focus:border-[#087F8C] transition-all"
+                className="w-full pl-8 pr-7 py-1 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-lg text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-1 focus:ring-[#087F8C] focus:border-[#087F8C]"
               />
               {searchTerm && (
                 <button

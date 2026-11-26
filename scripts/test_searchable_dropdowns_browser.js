@@ -147,7 +147,8 @@ async function runBrowserTests(port = 3000) {
     // ── 2. ADMINISTRATION: Selected Role Combobox ──────────────────────────
     console.log('\n[TEST 2] Testing Selected Role SearchableSelect on /administration...');
     await send('Page.navigate', { url: `http://localhost:${port}/administration` });
-    await delay(5000);
+    await waitForSelector('button', 15000);
+    await delay(1500);
 
     const pageButtons = await evaluate(`
       (function() {
@@ -173,7 +174,8 @@ async function runBrowserTests(port = 3000) {
       })()
     `);
     console.log('   Tab click result:', tabClickRes);
-    await delay(3000);
+    await waitForSelector('button[role="combobox"]', 10000);
+    await delay(1000);
 
     // Find and click the 'Selected Role' combobox trigger
     const roleComboboxOpen = await evaluate(`
@@ -189,7 +191,8 @@ async function runBrowserTests(port = 3000) {
       })()
     `);
     console.log('   Role Combobox Trigger Opened:', roleComboboxOpen);
-    await delay(600);
+    await waitForSelector('[role="listbox"]', 5000);
+    await delay(500);
 
     // Check portal menu visibility, dedicated search input, and option count
     const roleMenuState = await evaluate(`
@@ -379,7 +382,8 @@ async function runBrowserTests(port = 3000) {
     // ── 4. FINANCE: Chart of Accounts Search by Code & Name ─────────────────
     console.log('\n[TEST 4] Testing Chart of Accounts Code & Name Searching on /finance...');
     await send('Page.navigate', { url: `http://localhost:${port}/finance` });
-    await delay(3500);
+    await waitForSelector('button', 15000);
+    await delay(1500);
 
     // Open Manual Journal Entry Modal
     await evaluate(`
@@ -389,7 +393,8 @@ async function runBrowserTests(port = 3000) {
         if (journalBtn) journalBtn.click();
       })()
     `);
-    await delay(1200);
+    await waitForSelector('[role="dialog"]', 8000);
+    await delay(800);
 
     // Click Chart of Accounts selector in Journal line
     await evaluate(`
@@ -400,7 +405,8 @@ async function runBrowserTests(port = 3000) {
         if (coaTrigger) coaTrigger.click();
       })()
     `);
-    await delay(400);
+    await waitForSelector('[role="listbox"]', 5000);
+    await delay(500);
 
     // Test searching by code '1010'
     const codeSearchResult = await evaluate(`

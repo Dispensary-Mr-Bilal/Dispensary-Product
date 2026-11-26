@@ -13,10 +13,12 @@ export async function GET() {
     const rows = await query(`SELECT COUNT(*) as adminCount FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin'`);
     const totalUsers = await query(`SELECT COUNT(*) as userCount FROM users`);
     const hasSuperAdmin = (rows[0]?.adminCount || 0) > 0 || (totalUsers[0]?.userCount || 0) > 0;
+    const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
 
     return apiSuccess({
       needsSetup: !hasSuperAdmin,
       hasSuperAdmin,
+      tokenRequired: Boolean(requiredSetupSecret.length > 0),
     });
   } catch (err) {
     console.error('Setup status check error:', err);
@@ -26,6 +28,9 @@ export async function GET() {
 
 export async function POST(request) {
   let connection = null;
+  let lockAcquired = false;
+  let lockName = 'dms_setup_lock';
+
   try {
     const body = await request.json();
     const fullName = (body.fullName || body.full_name || '').trim();
@@ -35,6 +40,15 @@ export async function POST(request) {
     const confirmPassword = body.confirmPassword || body.confirm_password || '';
     const phone = (body.phone || '').trim();
     const clinicName = (body.clinicName || body.clinic_name || '').trim();
+    const setupToken = (body.setupToken || body.setup_token || request.headers.get('x-setup-token') || '').trim();
+
+    // 0. Authorization check: If SETUP_SECRET or INITIAL_SETUP_TOKEN is configured in environment, verify it!
+    const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
+    if (requiredSetupSecret.length > 0) {
+      if (!setupToken || setupToken !== requiredSetupSecret) {
+        return apiError('Unauthorized setup request: Invalid or missing setup authorization token. First-time provisioning requires an authorized initialization token.', 401);
+      }
+    }
 
     // 1. Validation
     if (!fullName || !username || !email || !password) {
@@ -79,8 +93,22 @@ export async function POST(request) {
     // 3. Hash password
     const passwordHash = await hashPassword(password);
 
-    // 4. Database Transaction
+    // 4. Database Transaction with Scoped Mutex Lock
     connection = await pool.getConnection();
+
+    // Dynamically scope lock name to active database name to prevent conflict across separate databases on the same MySQL server
+    const [dbResult] = await connection.query(`SELECT DATABASE() as currentDb`);
+    const dbName = dbResult[0]?.currentDb || 'dispensary_erp';
+    lockName = `dms_setup_lock_${dbName}`;
+
+    // Acquire named lock with 10 second timeout on dedicated connection
+    const [lockRows] = await connection.query(`SELECT GET_LOCK(?, 10) as lockAcquired`, [lockName]);
+    const acquired = lockRows && lockRows[0] && lockRows[0].lockAcquired === 1;
+    if (!acquired) {
+      return apiError('Setup operation is currently locked by another process or timed out. Please retry.', 429);
+    }
+    lockAcquired = true;
+
     await connection.beginTransaction();
 
     // Double check inside transaction with row lock
@@ -142,6 +170,11 @@ export async function POST(request) {
     console.error('SuperAdmin setup error:', err);
     return apiError('Initial setup failed: ' + err.message, 500);
   } finally {
-    if (connection) connection.release();
+    if (connection) {
+      if (lockAcquired) {
+        try { await connection.query(`SELECT RELEASE_LOCK(?)`, [lockName]); } catch {}
+      }
+      connection.release();
+    }
   }
 }

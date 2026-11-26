@@ -27,6 +27,7 @@ export default function SetupPage() {
     password: '',
     confirmPassword: '',
     clinicName: '',
+    setupToken: '',
   });
 
   useEffect(() => {
@@ -304,6 +305,26 @@ export default function SetupPage() {
                   />
                 </div>
               </div>
+
+              {/* Optional Setup Token for Restricted Provisioning Environments */}
+              {status?.tokenRequired && (
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                    Setup Authorization Token * <span className="text-[9px] text-[#087F8C] font-normal">(Required by Server Environment)</span>
+                  </label>
+                  <div className="relative flex items-center">
+                    <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <input
+                      type="password"
+                      required
+                      value={formData.setupToken}
+                      onChange={(e) => setFormData({ ...formData, setupToken: e.target.value })}
+                      placeholder="Enter server provisioning secret token"
+                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Row 4: Password & Confirm Password */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
