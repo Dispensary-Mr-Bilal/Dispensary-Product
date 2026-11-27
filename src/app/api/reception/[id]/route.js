@@ -12,7 +12,8 @@ export async function PATCH(request, { params }) {
   const { authorized, user } = await authorize('reception', 'edit');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const queueId = parseInt(params.id, 10);
+  const { id } = await params;
+  const queueId = parseInt(id, 10);
   if (!queueId) return apiError('Invalid queue ID', 400);
 
   try {

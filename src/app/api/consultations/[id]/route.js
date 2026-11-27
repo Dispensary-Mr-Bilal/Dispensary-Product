@@ -11,7 +11,8 @@ export async function GET(request, { params }) {
   const { authorized, user } = await authorize('consultations', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const consultationId = parseInt(params.id, 10);
+  const { id } = await params;
+  const consultationId = parseInt(id, 10);
   if (!consultationId) return apiError('Invalid consultation ID', 400);
 
   try {

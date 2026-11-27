@@ -14,7 +14,8 @@ export async function GET(request, { params }) {
   const { authorized, user } = await authorize('patients', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const patientId = parseInt(params.id, 10);
+  const { id } = await params;
+  const patientId = parseInt(id, 10);
   if (!patientId) return apiError('Invalid patient ID', 400);
 
   try {
@@ -124,7 +125,8 @@ export async function PUT(request, { params }) {
   const { authorized, user } = await authorize('patients', 'edit');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const patientId = parseInt(params.id, 10);
+  const { id } = await params;
+  const patientId = parseInt(id, 10);
   if (!patientId) return apiError('Invalid patient ID', 400);
 
   try {
@@ -204,7 +206,8 @@ export async function DELETE(request, { params }) {
     return apiError('Access forbidden: Only System Administrators can deactivate patient master records', 403);
   }
 
-  const patientId = parseInt(params.id, 10);
+  const { id } = await params;
+  const patientId = parseInt(id, 10);
   if (!patientId) return apiError('Invalid patient ID', 400);
 
   try {

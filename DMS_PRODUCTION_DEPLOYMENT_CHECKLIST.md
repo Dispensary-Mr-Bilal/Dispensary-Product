@@ -9,12 +9,13 @@
 
 # DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-004-RC4
+**Document ID:** DMS-OPS-DEP-2026-005-RC5
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.3` (with PKR Localization; Proposed `dms-v1.0.0-rc.4`)
-**Application Commit:** `f724f5f7199c31cf80f4735453524cb941e3b716`
+**Applicable Baseline:** `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`) / Verified `HEAD` (`f29838469abaa5d759255a599ca9bb6557b4a403`)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
+- `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
 - `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
@@ -56,9 +57,10 @@ Before initiating any staging or deployment action, verify that the repository c
 # 1. Verify working directory status
 git status --short
 
-# 2. Verify exact commit hash matches baseline
+# 2. Verify exact commit hash matches reproducible HEAD baseline
 git rev-parse HEAD
-# Target Baseline: f724f5f7199c31cf80f4735453524cb941e3b716
+# Target Verified HEAD: f29838469abaa5d759255a599ca9bb6557b4a403
+# Preserved RC5 Tag Commit: 3f32c37341d1bc22e4c1ea097f485d5459e5aa68
 
 # 3. Verify clean client PKR initialization artifact checksum
 sha256sum backups/dms_clean_client_initialization_pkr_1795762141688.sql
@@ -102,30 +104,32 @@ SELECT 'users', COUNT(*) FROM users;
 
 ## 4. Environment Configuration (`.env.production`)
 
-Create `/opt/dms/current/.env.production` with strict file permissions (`chmod 600`):
+Create `/opt/dms/current/.env.production` with strict file permissions (`chmod 600`) using the **actual supported environment variables** read by DMS:
 
 ```bash
 # Core Application Environment
 NODE_ENV=production
 PORT=3000
+NEXT_PUBLIC_APP_URL=https://your-dms-domain.com
 
-# Database Connectivity
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=dms_production
-DB_USER=dms_app_runtime
-DB_PASSWORD=STRONG_RANDOM_GENERATED_PASSWORD_HERE
-DB_CONNECTION_LIMIT=15
+# Database Connectivity (src/lib/db.js)
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
+MYSQL_DATABASE=dms_production
+MYSQL_USER=dms_app_runtime
+MYSQL_PASSWORD=STRONG_RANDOM_GENERATED_PASSWORD_HERE
+MYSQL_SSL=false
 
 # Security Secrets (Must be generated via 'openssl rand -hex 32')
 JWT_SECRET=GENERATED_64_CHAR_HEX_STRING_HERE
 SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
-
-# Currency Localization
-BASE_CURRENCY=PKR
-CURRENCY_SYMBOL=Rs.
-CURRENCY_LOCALE=en-PK
+# Optional alias also supported: INITIAL_SETUP_TOKEN
+# Optional isolated build dir (next.config.js): DMS_DIST_DIR=.next
 ```
+
+> [!NOTE]
+> Currency (`PKR` / `Rs.`) is configured in the MySQL `system_settings` table (seeded by the clean PKR SQL artifact), not via environment variables.  
+> For multi-process PM2 cluster deployments, `/api/setup` IP throttling is in-memory per worker and must be fronted by Nginx `limit_req`, WAF, or Redis-backed rate limiting.
 
 ---
 

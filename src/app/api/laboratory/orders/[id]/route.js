@@ -12,7 +12,8 @@ export async function GET(request, { params }) {
   const { authorized, user } = await authorize('laboratory', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const orderId = parseInt(params.id, 10);
+  const { id } = await params;
+  const orderId = parseInt(id, 10);
   if (!orderId) return apiError('Invalid order ID', 400);
 
   try {
@@ -45,7 +46,8 @@ export async function GET(request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
-  const orderId = parseInt(params.id, 10);
+  const { id } = await params;
+  const orderId = parseInt(id, 10);
   if (!orderId) return apiError('Invalid order ID', 400);
 
   try {

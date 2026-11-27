@@ -14,7 +14,8 @@ export async function GET(request, { params }) {
   const { authorized, user } = await authorize('doctors', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const doctorId = parseInt(params.id, 10);
+  const { id } = await params;
+  const doctorId = parseInt(id, 10);
   if (!doctorId) return apiError('Invalid doctor ID', 400);
 
   try {
@@ -37,7 +38,8 @@ export async function PUT(request, { params }) {
   const { authorized, user } = await authorize('doctors', 'edit');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const doctorId = parseInt(params.id, 10);
+  const { id } = await params;
+  const doctorId = parseInt(id, 10);
   if (!doctorId) return apiError('Invalid doctor ID', 400);
 
   try {
@@ -102,7 +104,8 @@ export async function DELETE(request, { params }) {
   const { authorized, user } = await authorize('doctors', 'delete');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const doctorId = parseInt(params.id, 10);
+  const { id } = await params;
+  const doctorId = parseInt(id, 10);
   if (!doctorId) return apiError('Invalid doctor ID', 400);
 
   try {

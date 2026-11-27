@@ -118,7 +118,7 @@ export async function recordLoginAttempt(ipAddress, username, success) {
 export async function setSessionCookie(payload, reqDetails = {}) {
   const token = await createSessionToken(payload);
   const tokenHash = hashToken(token);
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const isHttps = (process.env.NEXT_PUBLIC_APP_URL || '').startsWith('https');
 
   // Persist session record in database
@@ -154,7 +154,7 @@ export async function setSessionCookie(payload, reqDetails = {}) {
  * Remove Session Cookie and invalidate database session
  */
 export async function clearSessionCookie() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
 
   if (token) {
@@ -181,7 +181,7 @@ export async function clearSessionCookie() {
  */
 export async function getSessionUser() {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
 

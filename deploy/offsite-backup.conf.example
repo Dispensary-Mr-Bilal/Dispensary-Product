@@ -1,0 +1,21 @@
+# DMS Off-Site Encrypted Backup Replication Template
+# DO NOT COMMIT REAL CREDENTIALS OR BUCKET KEYS
+# Replication requires separately authorized external storage provisioning.
+
+# Target Storage Provider (e.g., s3, b2, sftp)
+OFFSITE_PROVIDER=s3
+OFFSITE_BUCKET=dms-encrypted-backups-prod
+OFFSITE_REGION=ap-south-1
+OFFSITE_ENDPOINT=https://s3.ap-south-1.amazonaws.com
+
+# Transport & Encryption
+REQUIRE_TLS=true
+CLIENT_SIDE_ENCRYPTION=AES-256-GCM
+KEY_STORAGE_MODE=external_kms_or_hsm
+
+# Retention & Monitoring
+LOCAL_RETENTION_DAYS=14
+OFFSITE_RETENTION_DAYS=90
+ALERT_WEBHOOK_URL=https://monitoring.example.com/webhooks/dms-backup-alert
+RPO_TARGET_MINUTES=15
+RTO_TARGET_MINUTES=60

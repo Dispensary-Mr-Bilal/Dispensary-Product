@@ -12,7 +12,8 @@ export async function PATCH(request, { params }) {
   const { authorized, user } = await authorize('appointments', 'edit');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const appointmentId = parseInt(params.id, 10);
+  const { id } = await params;
+  const appointmentId = parseInt(id, 10);
   if (!appointmentId) return apiError('Invalid appointment ID', 400);
 
   try {

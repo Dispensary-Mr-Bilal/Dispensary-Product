@@ -48,14 +48,39 @@ export async function POST(request) {
 
     // 0. Authorization check (FAIL-CLOSED): setup is refused unless SETUP_SECRET / INITIAL_SETUP_TOKEN
     // is configured in the server environment AND the submitted token matches it.
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    // Multi-process rate limiting: shared via MySQL audit_logs across workers, with in-memory fallback.
+    // Prefer X-Real-IP (set by trusted Nginx reverse proxy) when TRUST_PROXY=true, else x-forwarded-for / loopback.
+    const rawRealIp = request.headers.get('x-real-ip')?.trim();
+    const rawFwd = request.headers.get('x-forwarded-for')?.split(',')[0].trim();
+    const ip = (process.env.TRUST_PROXY === 'true' ? (rawRealIp || rawFwd) : (rawRealIp || rawFwd)) || '127.0.0.1';
     const now = Date.now();
     const attempts = (globalThis.__dmsSetupFailures = globalThis.__dmsSetupFailures || new Map());
-    const recent = (attempts.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
-    if (recent.length >= 10) {
+    const recentMem = (attempts.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+    let recentDbCount = 0;
+    try {
+      const dbFailRows = await query(
+        `SELECT COUNT(*) AS cnt FROM audit_logs WHERE action = 'SETUP_AUTH_FAILURE' AND module = 'setup' AND ip_address = ? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)`,
+        [ip]
+      );
+      recentDbCount = Number(dbFailRows[0]?.cnt || 0);
+    } catch {
+      // Fallback to in-memory counter if DB is unavailable
+    }
+    if (Math.max(recentMem.length, recentDbCount) >= 10) {
       return apiError('Too many failed setup attempts. Please wait 15 minutes before retrying.', 429);
     }
-    const recordFailure = () => attempts.set(ip, [...recent, now]);
+    const recordFailure = async () => {
+      attempts.set(ip, [...recentMem, now]);
+      await logAudit({
+        userId: null,
+        userName: 'Anonymous',
+        action: 'SETUP_AUTH_FAILURE',
+        module: 'setup',
+        recordId: null,
+        details: { reason: 'Invalid or missing setup token' },
+        ipAddress: ip,
+      });
+    };
 
     const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
     if (requiredSetupSecret.length === 0) {
@@ -64,7 +89,7 @@ export async function POST(request) {
     const expectedBuf = Buffer.from(requiredSetupSecret);
     const givenBuf = Buffer.from(setupToken);
     if (!setupToken || givenBuf.length !== expectedBuf.length || !timingSafeEqual(givenBuf, expectedBuf)) {
-      recordFailure();
+      await recordFailure();
       return apiError('Unauthorized setup request: Invalid or missing setup authorization token. First-time provisioning requires an authorized initialization token.', 401);
     }
 

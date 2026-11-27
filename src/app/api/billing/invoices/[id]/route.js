@@ -11,7 +11,8 @@ export async function GET(request, { params }) {
   const { authorized, user } = await authorize('billing', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
-  const invoiceId = parseInt(params.id, 10);
+  const { id } = await params;
+  const invoiceId = parseInt(id, 10);
   if (!invoiceId) return apiError('Invalid invoice ID', 400);
 
   try {
