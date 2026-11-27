@@ -45,15 +45,19 @@ export async function generateTokenNumber(doctor_id, queueDate = null) {
  * Generate unique Invoice Number
  * Format: INV-YYYYMM-XXXX
  */
-export async function generateInvoiceNumber() {
+export async function generateInvoiceNumber(conn = null) {
   const d = new Date();
   const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const rows = await query(
-    `SELECT COUNT(*) as count FROM invoices WHERE invoice_number LIKE ?`,
-    [`INV-${ym}-%`]
-  );
-  const count = (rows[0]?.count || 0) + 1;
-  return `INV-${ym}-${String(count).padStart(4, '0')}`;
+  const sql = `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(invoice_number, '-', -1) AS UNSIGNED)), 0) as maxNum FROM invoices WHERE invoice_number LIKE ?`;
+  let maxNum = 0;
+  if (conn) {
+    const [rows] = await conn.query(sql, [`INV-${ym}-%`]);
+    maxNum = Number(rows[0]?.maxNum || 0);
+  } else {
+    const rows = await query(sql, [`INV-${ym}-%`]);
+    maxNum = Number(rows[0]?.maxNum || 0);
+  }
+  return `INV-${ym}-${String(maxNum + 1).padStart(4, '0')}`;
 }
 
 /**
@@ -173,19 +177,31 @@ export async function postJournalEntry(conn, {
 
   const d = new Date();
   const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const [jrnCountRows] = await conn.query(
-    `SELECT COUNT(*) as count FROM journal_entries WHERE entry_number LIKE ?`,
-    [`JRN-${ym}-%`]
-  );
-  const jrnCount = (jrnCountRows[0]?.count || 0) + 1;
-  const entryNumber = `JRN-${ym}-${String(jrnCount).padStart(4, '0')}`;
-
-  const [jrnResult] = await conn.query(
-    `INSERT INTO journal_entries (entry_number, entry_date, reference_type, reference_id, narration, total_debit, total_credit, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'posted', ?)`,
-    [entryNumber, entryDate, referenceType, referenceId, narration, totalDebit, totalCredit, createdBy]
-  );
-  const journalEntryId = jrnResult.insertId;
+  let entryNumber;
+  let journalEntryId;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [jrnMaxRows] = await conn.query(
+      `SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(entry_number, '-', -1) AS UNSIGNED)), 0) as maxNum FROM journal_entries WHERE entry_number LIKE ?`,
+      [`JRN-${ym}-%`]
+    );
+    const nextNum = Number(jrnMaxRows[0]?.maxNum || 0) + 1 + attempt;
+    entryNumber = `JRN-${ym}-${String(nextNum).padStart(4, '0')}`;
+    try {
+      const [jrnResult] = await conn.query(
+        `INSERT INTO journal_entries (entry_number, entry_date, reference_type, reference_id, narration, total_debit, total_credit, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'posted', ?)`,
+        [entryNumber, entryDate, referenceType, referenceId, narration, totalDebit, totalCredit, createdBy]
+      );
+      journalEntryId = jrnResult.insertId;
+      break;
+    } catch (e) {
+      if (e.code === 'ER_DUP_ENTRY' && attempt < 4) {
+        await new Promise((r) => setTimeout(r, 15 + Math.floor(Math.random() * 25)));
+        continue;
+      }
+      throw e;
+    }
+  }
 
   for (const line of lines) {
     const [accRows] = await conn.query(

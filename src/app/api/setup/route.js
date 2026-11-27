@@ -3,6 +3,7 @@ import { query, pool } from '@/lib/db';
 import { hashPassword, setSessionCookie } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { timingSafeEqual } from 'crypto';
 
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +16,13 @@ export async function GET() {
     const hasSuperAdmin = (rows[0]?.adminCount || 0) > 0 || (totalUsers[0]?.userCount || 0) > 0;
     const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
 
+    // A setup token is ALWAYS required (fail-closed). `setupConfigured` only tells the UI
+    // whether the server owner has provisioned a secret; the secret itself is never exposed.
     return apiSuccess({
       needsSetup: !hasSuperAdmin,
       hasSuperAdmin,
-      tokenRequired: Boolean(requiredSetupSecret.length > 0),
+      tokenRequired: true,
+      setupConfigured: requiredSetupSecret.length > 0,
     });
   } catch (err) {
     console.error('Setup status check error:', err);
@@ -42,12 +46,26 @@ export async function POST(request) {
     const clinicName = (body.clinicName || body.clinic_name || '').trim();
     const setupToken = (body.setupToken || body.setup_token || request.headers.get('x-setup-token') || '').trim();
 
-    // 0. Authorization check: If SETUP_SECRET or INITIAL_SETUP_TOKEN is configured in environment, verify it!
+    // 0. Authorization check (FAIL-CLOSED): setup is refused unless SETUP_SECRET / INITIAL_SETUP_TOKEN
+    // is configured in the server environment AND the submitted token matches it.
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const now = Date.now();
+    const attempts = (globalThis.__dmsSetupFailures = globalThis.__dmsSetupFailures || new Map());
+    const recent = (attempts.get(ip) || []).filter((t) => now - t < 15 * 60 * 1000);
+    if (recent.length >= 10) {
+      return apiError('Too many failed setup attempts. Please wait 15 minutes before retrying.', 429);
+    }
+    const recordFailure = () => attempts.set(ip, [...recent, now]);
+
     const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
-    if (requiredSetupSecret.length > 0) {
-      if (!setupToken || setupToken !== requiredSetupSecret) {
-        return apiError('Unauthorized setup request: Invalid or missing setup authorization token. First-time provisioning requires an authorized initialization token.', 401);
-      }
+    if (requiredSetupSecret.length === 0) {
+      return apiError('Setup is not enabled on this server: SETUP_SECRET (or INITIAL_SETUP_TOKEN) is not configured. The server administrator must configure it before the first SuperAdmin can be created.', 401);
+    }
+    const expectedBuf = Buffer.from(requiredSetupSecret);
+    const givenBuf = Buffer.from(setupToken);
+    if (!setupToken || givenBuf.length !== expectedBuf.length || !timingSafeEqual(givenBuf, expectedBuf)) {
+      recordFailure();
+      return apiError('Unauthorized setup request: Invalid or missing setup authorization token. First-time provisioning requires an authorized initialization token.', 401);
     }
 
     // 1. Validation
@@ -133,7 +151,6 @@ export async function POST(request) {
 
     await connection.commit();
 
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
     const userAgent = request.headers.get('user-agent') || 'Browser Session';
 
     const sessionPayload = {

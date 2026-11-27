@@ -57,6 +57,10 @@ export default function SetupPage() {
   const passwordsMatch = formData.password && formData.confirmPassword && formData.password === formData.confirmPassword;
   const passwordsMismatch = formData.confirmPassword && formData.password !== formData.confirmPassword;
 
+  const labelCls = 'block text-[14px] font-medium leading-tight text-[#102746] mb-[6px]';
+  const inputCls = 'w-full h-[40px] md:h-[36px] py-0 pl-9 pr-3 bg-white/95 border border-[#D5E4EC] rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-[14px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all';
+  const passwordInputBaseCls = 'w-full h-[40px] md:h-[36px] py-0 pl-9 pr-9 bg-white/95 border rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-[14px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 transition-all';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -113,7 +117,7 @@ export default function SetupPage() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-center items-center px-3 sm:px-6 relative overflow-hidden select-none bg-cover bg-center bg-no-repeat"
+      className="min-h-screen w-full flex flex-col justify-center items-center px-3 py-4 sm:px-6 sm:py-6 relative overflow-x-hidden select-none bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/img/back.jpeg')" }}
     >
       <div className="w-full max-w-xl sm:max-w-2xl mx-auto relative z-10 flex flex-col items-center my-auto">
@@ -215,75 +219,75 @@ export default function SetupPage() {
               </div>
             </div>
           ) : status?.needsSetup ? (
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs relative z-10" autoComplete="off">
+            <form onSubmit={handleSubmit} className="space-y-[16px] relative z-10" autoComplete="off">
               {/* Row 1: Full Name & Username */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                  <label className={labelCls}>
                     SuperAdmin Full Name *
                   </label>
                   <div className="relative flex items-center">
-                    <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <User className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type="text"
                       required
                       value={formData.fullName}
                       onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                       placeholder="e.g. Dr. Alex Johnson"
-                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={inputCls}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                  <label className={labelCls}>
                     Username * (Login Identifier)
                   </label>
                   <div className="relative flex items-center">
-                    <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <KeyRound className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type="text"
                       required
                       value={formData.username}
                       onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                       placeholder="e.g. superadmin"
-                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={inputCls}
                     />
                   </div>
                 </div>
               </div>
 
               {/* Row 2: Email & Phone */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                  <label className={labelCls}>
                     Email Address *
                   </label>
                   <div className="relative flex items-center">
-                    <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <Mail className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type="email"
                       required
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="owner@dispensary.com"
-                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={inputCls}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                  <label className={labelCls}>
                     Contact Phone (Optional)
                   </label>
                   <div className="relative flex items-center">
-                    <Phone className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <Phone className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type="tel"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+1 (555) 000-0000"
-                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={inputCls}
                     />
                   </div>
                 </div>
@@ -291,94 +295,99 @@ export default function SetupPage() {
 
               {/* Row 3: Clinic / Hospital Name */}
               <div>
-                <label className="block text-[11px] font-semibold text-[#102746] mb-1">
+                <label className={labelCls}>
                   Primary Clinic / Hospital Name
                 </label>
                 <div className="relative flex items-center">
-                  <Building2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                  <Building2 className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                   <input
                     type="text"
                     value={formData.clinicName}
                     onChange={(e) => setFormData({ ...formData, clinicName: e.target.value })}
                     placeholder="Enter Clinic or Hospital Name"
-                    className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                    className={inputCls}
                   />
                 </div>
               </div>
 
               {/* Optional Setup Token for Restricted Provisioning Environments */}
-              {status?.tokenRequired && (
+              {(status?.tokenRequired ?? true) && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
-                    Setup Authorization Token * <span className="text-[9px] text-[#087F8C] font-normal">(Required by Server Environment)</span>
+                  <label className={labelCls}>
+                    Setup Authorization Token *{' '}
+                    {status?.setupConfigured === false ? (
+                      <span className="text-[11px] text-amber-600 font-normal">(Not configured on server — set SETUP_SECRET)</span>
+                    ) : (
+                      <span className="text-[11px] text-[#087F8C] font-normal">(Required by Server Environment)</span>
+                    )}
                   </label>
                   <div className="relative flex items-center">
-                    <KeyRound className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <KeyRound className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type="password"
                       required
                       value={formData.setupToken}
                       onChange={(e) => setFormData({ ...formData, setupToken: e.target.value })}
                       placeholder="Enter server provisioning secret token"
-                      className="w-full pl-9 pr-3 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={inputCls}
                     />
                   </div>
                 </div>
               )}
 
               {/* Row 4: Password & Confirm Password */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#102746] mb-1">
-                    SuperAdmin Password * <span className="text-[9px] text-slate-500 font-normal">(Min 8 chars)</span>
+                  <label className={labelCls}>
+                    SuperAdmin Password * <span className="text-[11px] text-slate-500 font-normal">(Min 8 chars)</span>
                   </label>
                   <div className="relative flex items-center">
-                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <Lock className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       placeholder="••••••••••••"
-                      className="w-full pl-9 pr-9 h-9.5 bg-white/95 border border-[#D5E4EC] rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                      className={`${passwordInputBaseCls} border-[#D5E4EC] focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] cursor-pointer p-0.5"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-400 hover:text-[#102746] cursor-pointer p-1"
                       title={showPassword ? 'Hide password' : 'Show password'}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                      {showPassword ? <Eye className="w-[18px] h-[18px]" /> : <EyeOff className="w-[18px] h-[18px]" />}
                     </button>
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-[11px] font-semibold text-[#102746]">
+                  <div className="flex items-center justify-between mb-[6px]">
+                    <label className="block text-[14px] font-medium leading-tight text-[#102746]">
                       Confirm Password *
                     </label>
                     {passwordsMatch && (
-                      <span className="text-[10px] text-[#16C79A] font-semibold flex items-center gap-0.5">
+                      <span className="text-[11px] text-[#16C79A] font-semibold flex items-center gap-0.5">
                         <CheckCircle2 className="w-3 h-3" /> Match
                       </span>
                     )}
                     {passwordsMismatch && (
-                      <span className="text-[10px] text-amber-600 font-semibold">
+                      <span className="text-[11px] text-amber-600 font-semibold">
                         Mismatch
                       </span>
                     )}
                   </div>
                   <div className="relative flex items-center">
-                    <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
+                    <Lock className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[#087F8C] pointer-events-none" />
                     <input
                       type={showConfirmPassword ? 'text' : 'password'}
                       required
                       value={formData.confirmPassword}
                       onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                       placeholder="••••••••••••"
-                      className={`w-full pl-9 pr-9 h-9.5 bg-white/95 border rounded-xl text-[#102746] placeholder-[#94A3B8] text-xs shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 transition-all ${
+                      className={`${passwordInputBaseCls} ${
                         passwordsMismatch
                           ? 'border-amber-400 focus:ring-amber-400/30 focus:border-amber-500'
                           : passwordsMatch
@@ -389,22 +398,22 @@ export default function SetupPage() {
                     <button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#102746] cursor-pointer p-0.5"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-400 hover:text-[#102746] cursor-pointer p-1"
                       title={showConfirmPassword ? 'Hide password' : 'Show password'}
                       aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showConfirmPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                      {showConfirmPassword ? <Eye className="w-[18px] h-[18px]" /> : <EyeOff className="w-[18px] h-[18px]" />}
                     </button>
                   </div>
                 </div>
               </div>
 
               {/* Submit Button - Vibrant Fresh Green Gradient matching Reference */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full h-11.5 sm:h-12 rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-xs sm:text-sm shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full h-[44px] rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-xs sm:text-sm shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                 >
                   {submitting ? (
                     <span>Initializing System...</span>

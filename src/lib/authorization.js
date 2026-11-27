@@ -212,7 +212,12 @@ export async function getRolePermissions(role) {
   }
 
   const rows = await query(
-    `SELECT module, can_view, can_create, can_edit, can_delete, can_approve
+    `SELECT module,
+            MAX(can_view) as can_view,
+            MAX(can_create) as can_create,
+            MAX(can_edit) as can_edit,
+            MAX(can_delete) as can_delete,
+            MAX(can_approve) as can_approve
      FROM role_permissions
      WHERE role = ? OR role = ?
      GROUP BY module

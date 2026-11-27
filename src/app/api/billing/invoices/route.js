@@ -67,39 +67,51 @@ export async function POST(request) {
       return apiError('Patient ID and at least one billable item are required', 400);
     }
 
-    const result = await withTransaction(async (conn) => {
-      let subtotal = 0;
-      for (const item of items) {
-        subtotal += parseFloat(item.unit_price) * parseInt(item.quantity, 10);
+    let result;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      try {
+        result = await withTransaction(async (conn) => {
+          let subtotal = 0;
+          for (const item of items) {
+            subtotal += parseFloat(item.unit_price) * parseInt(item.quantity, 10);
+          }
+
+          const discount = parseFloat(discount_amount || 0);
+          const tax = parseFloat(tax_amount || 0);
+          const grandTotal = Math.max(0, subtotal - discount + tax);
+
+          const invoiceNumber = await generateInvoiceNumber(conn);
+
+          const [invRes] = await conn.query(
+            `INSERT INTO invoices (
+              invoice_number, patient_id, invoice_type, reference_id,
+              subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
+              payment_status, cashier_id, notes
+            ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, 0.00, ?, 'unpaid', ?, ?)`,
+            [invoiceNumber, patient_id, invoice_type || 'procedure', subtotal, discount, tax, grandTotal, grandTotal, user.id, notes || null]
+          );
+          const invoiceId = invRes.insertId;
+
+          for (const item of items) {
+            const itemTotal = parseFloat(item.unit_price) * parseInt(item.quantity, 10);
+            await conn.query(
+              `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [invoiceId, item.item_type || 'procedure', item.item_id || null, item.item_name, item.quantity, item.unit_price, itemTotal]
+            );
+          }
+
+          return { invoiceId, invoiceNumber, grandTotal };
+        });
+        break;
+      } catch (e) {
+        if (e.code === 'ER_DUP_ENTRY' && attempt < 7) {
+          await new Promise((r) => setTimeout(r, 15 + Math.floor(Math.random() * 35)));
+          continue;
+        }
+        throw e;
       }
-
-      const discount = parseFloat(discount_amount || 0);
-      const tax = parseFloat(tax_amount || 0);
-      const grandTotal = Math.max(0, subtotal - discount + tax);
-
-      const invoiceNumber = await generateInvoiceNumber();
-
-      const [invRes] = await conn.query(
-        `INSERT INTO invoices (
-          invoice_number, patient_id, invoice_type, reference_id,
-          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
-          payment_status, cashier_id, notes
-        ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, 0.00, ?, 'unpaid', ?, ?)`,
-        [invoiceNumber, patient_id, invoice_type || 'procedure', subtotal, discount, tax, grandTotal, grandTotal, user.id, notes || null]
-      );
-      const invoiceId = invRes.insertId;
-
-      for (const item of items) {
-        const itemTotal = parseFloat(item.unit_price) * parseInt(item.quantity, 10);
-        await conn.query(
-          `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [invoiceId, item.item_type || 'procedure', item.item_id || null, item.item_name, item.quantity, item.unit_price, itemTotal]
-        );
-      }
-
-      return { invoiceId, invoiceNumber, grandTotal };
-    });
+    }
 
     await logAudit({
       userId: user.id,

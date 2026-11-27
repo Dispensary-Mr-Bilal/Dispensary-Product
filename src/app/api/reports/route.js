@@ -28,7 +28,7 @@ export async function GET(request) {
   }
 
   // Section 5 & 13: Clinical & Inventory staff restricted from general accounting ledgers
-  if (type === 'financial' && ['Doctor', 'Nurse', 'LabTechnician', 'Receptionist', 'InventoryManager'].includes(normRole)) {
+  if (type === 'financial' && ['Doctor', 'Nurse', 'LabTechnician', 'Pharmacist', 'Receptionist', 'InventoryManager'].includes(normRole)) {
     return apiError('Access forbidden: Clinical and operational staff cannot retrieve general accounting financial ledgers', 403);
   }
 
