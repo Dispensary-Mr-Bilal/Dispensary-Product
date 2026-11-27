@@ -467,7 +467,7 @@ export default function OperationsPage() {
                     <th className="py-3 px-4">Patient Information</th>
                     <th className="py-3 px-4">Procedure Service</th>
                     <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4 text-right">Fee ($)</th>
+                    <th className="py-3 px-4 text-right">Fee (Rs.)</th>
                     <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -505,7 +505,7 @@ export default function OperationsPage() {
                         </td>
                         <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{r.service_name}</td>
                         <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{r.department}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">${parseFloat(r.charge).toFixed(2)}</td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(r.charge).toFixed(2)}</td>
                         <td className="py-2.5 px-4 text-center">
                           <Badge variant={
                             r.status === 'completed' ? 'success' :
@@ -591,7 +591,7 @@ export default function OperationsPage() {
                         </div>
                         <div className="flex justify-between">
                           <span>Daily Room Charge:</span>
-                          <span className="font-bold text-emerald-600 font-mono">${parseFloat(rm.charge_per_day).toFixed(2)}</span>
+                          <span className="font-bold text-emerald-600 font-mono">Rs. {parseFloat(rm.charge_per_day).toFixed(2)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span>Capacity / Available:</span>
@@ -837,7 +837,7 @@ export default function OperationsPage() {
                     <span className="font-mono text-[10px] bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
                       {s.service_code}
                     </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">${parseFloat(s.charge).toFixed(2)}</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">Rs. {parseFloat(s.charge).toFixed(2)}</span>
                   </div>
                   <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{s.service_name}</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{s.description || 'Clinical nursing procedure'}</p>
@@ -1012,7 +1012,7 @@ export default function OperationsPage() {
                 </select>
               </div>
               <div>
-                <label className={labelCls}>Daily Charge ($)</label>
+                <label className={labelCls}>Daily Charge (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -1108,7 +1108,7 @@ export default function OperationsPage() {
             </div>
 
             <div>
-              <label className={labelCls}>Daily Bed Facility Charge ($)</label>
+              <label className={labelCls}>Daily Bed Facility Charge (Rs.)</label>
               <input
                 type="number"
                 step="0.01"
@@ -1571,7 +1571,7 @@ export default function OperationsPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Standard Fee ($) *</label>
+                <label className={labelCls}>Standard Fee (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"

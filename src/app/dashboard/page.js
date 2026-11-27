@@ -504,8 +504,7 @@ export default function DashboardPage() {
                         <Download className="w-3.5 h-3.5 rotate-180" />
                       </span>
                     </div>
-                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">
-                      ${Number(currentProfit.collected ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">Rs. {Number(currentProfit.collected ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                     <p className="text-[10.5px] font-semibold text-[#16C79A] mt-0.5">
                       {profitMarginVal > 0 ? `Margin: +${profitMarginVal}%` : 'Cash collected'}
@@ -520,8 +519,7 @@ export default function DashboardPage() {
                         <TrendingUp className="w-3.5 h-3.5" />
                       </span>
                     </div>
-                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">
-                      ${Number(currentProfit.expenses ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <p className="text-[14.5px] font-bold text-[#102746] dark:text-white mt-0.5">Rs. {Number(currentProfit.expenses ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </p>
                     <p className="caption-text text-[10.5px] text-[#657A9D] mt-0.5">Dispensary overheads</p>
                   </div>

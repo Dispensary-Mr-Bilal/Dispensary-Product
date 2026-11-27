@@ -109,7 +109,7 @@ export default function DoctorsPage() {
                     <div className="flex justify-between"><span className="text-slate-400 dark:text-slate-500">Department:</span><span className="font-medium text-slate-800 dark:text-slate-200">{doc.department}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400 dark:text-slate-500">Qualification:</span><span className="text-slate-700 dark:text-slate-300">{doc.qualification}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400 dark:text-slate-500">Chamber Room:</span><span className="font-semibold text-slate-800 dark:text-slate-200">{doc.room_number || 'TBA'}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400 dark:text-slate-500">Fee:</span><span className="font-bold text-emerald-700 dark:text-emerald-400">${parseFloat(doc.consultation_fee || 0).toFixed(2)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-400 dark:text-slate-500">Fee:</span><span className="font-bold text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(doc.consultation_fee || 0).toFixed(2)}</span></div>
                   </div>
                   <div className="mt-3 pt-3 border-t border-slate-100 dark:border-navy-800">
                     <div className="flex justify-between items-center mb-1.5">
@@ -169,7 +169,7 @@ export default function DoctorsPage() {
               <div><label className={labelCls}>Specialty <span className="text-rose-500">*</span></label><input type="text" required value={formData.specialty} onChange={(e) => setF('specialty', e.target.value)} placeholder="Consultant Cardiologist" className={inputCls} /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label className={labelCls}>Consultation Fee ($)</label><input type="number" step="0.01" min="0" value={formData.consultation_fee} onChange={(e) => setF('consultation_fee', parseFloat(e.target.value) || 0)} className={inputCls} /></div>
+              <div><label className={labelCls}>Consultation Fee (Rs.)</label><input type="number" step="0.01" min="0" value={formData.consultation_fee} onChange={(e) => setF('consultation_fee', parseFloat(e.target.value) || 0)} className={inputCls} /></div>
               <div><label className={labelCls}>Assigned Room</label><input type="text" value={formData.room_number} onChange={(e) => setF('room_number', e.target.value)} placeholder="Room 204" className={inputCls} /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -189,7 +189,7 @@ export default function DoctorsPage() {
                   <span className="text-slate-500 dark:text-slate-400 block text-xs">{selectedDoctor.department}</span>
                 </div>
                 <div className="text-right">
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400">${parseFloat(selectedDoctor.consultation_fee || 0).toFixed(2)}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(selectedDoctor.consultation_fee || 0).toFixed(2)}</span>
                   <span className="text-slate-400 dark:text-slate-500 block text-xs">per consultation</span>
                 </div>
               </div>

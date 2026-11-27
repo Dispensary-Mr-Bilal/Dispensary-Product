@@ -18,6 +18,8 @@ export async function GET(request) {
     for (const s of settings) {
       settingsMap[s.setting_key] = s.setting_value;
     }
+    if (!settingsMap.currency_symbol) settingsMap.currency_symbol = 'Rs.';
+    if (!settingsMap.base_currency) settingsMap.base_currency = 'PKR';
     return apiSuccess({ settings: settingsMap, raw: settings });
   } catch (err) {
     return apiError(err.message, 500);
@@ -29,7 +31,7 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { settings } = await request.json(); // { clinic_name: '...', currency_symbol: '$', ... }
+    const { settings } = await request.json(); // { clinic_name: '...', currency_symbol: 'Rs.', ... }
 
     if (!settings || typeof settings !== 'object') {
       return apiError('Settings object is required', 400);

@@ -244,7 +244,7 @@ export default function HRPage() {
                   <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
                     <p>Phone: <strong className="text-slate-800 dark:text-slate-200">{emp.phone}</strong></p>
                     <p>Hire Date: <strong className="text-slate-800 dark:text-slate-200">{emp.hire_date}</strong></p>
-                    <p>Basic Salary: <strong className="text-emerald-700 dark:text-emerald-400">${parseFloat(emp.basic_salary).toFixed(2)}</strong></p>
+                    <p>Basic Salary: <strong className="text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(emp.basic_salary).toFixed(2)}</strong></p>
                   </div>
                 </Card>
               ))
@@ -347,10 +347,10 @@ export default function HRPage() {
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{pr.first_name} {pr.last_name}</span>
                             <span className="text-[10px] text-slate-400">{pr.designation}</span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono">${parseFloat(pr.basic_salary).toFixed(2)}</td>
+                          <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(pr.basic_salary).toFixed(2)}</td>
                           <td className="py-2.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400">+${parseFloat(pr.allowances || 0).toFixed(2)}</td>
                           <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">-${parseFloat(pr.deductions || 0).toFixed(2)}</td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">${parseFloat(pr.net_salary).toFixed(2)}</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(pr.net_salary).toFixed(2)}</td>
                           <td className="py-2.5 px-4 text-center">
                             <Badge variant={pr.status === 'paid' ? 'success' : 'warning'}>{pr.status}</Badge>
                           </td>
@@ -442,7 +442,7 @@ export default function HRPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Basic Monthly Salary ($) *</label>
+                <label className={labelCls}>Basic Monthly Salary (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -571,7 +571,7 @@ export default function HRPage() {
                 <div className="border-y border-slate-200 dark:border-navy-700 py-2 space-y-1">
                   <div className="flex justify-between">
                     <span>Basic Salary:</span>
-                    <span className="font-mono font-bold">${parseFloat(selectedPayslip.basic_salary).toFixed(2)}</span>
+                    <span className="font-mono font-bold">Rs. {parseFloat(selectedPayslip.basic_salary).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                     <span>Allowances:</span>
@@ -583,7 +583,7 @@ export default function HRPage() {
                   </div>
                   <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-slate-100 border-t border-slate-200 dark:border-navy-700 pt-1">
                     <span>Net Take-home Payout:</span>
-                    <span className="font-mono">${parseFloat(selectedPayslip.net_salary).toFixed(2)}</span>
+                    <span className="font-mono">Rs. {parseFloat(selectedPayslip.net_salary).toFixed(2)}</span>
                   </div>
                 </div>
                 <div className="pt-4 text-center text-[10px] text-slate-400">

@@ -43,14 +43,14 @@ export default function ReportsPage() {
     let csvContent = 'data:text/csv;charset=utf-8,';
 
     if (reportType === 'financial' && data.totals) {
-      csvContent += 'Metric,Amount ($)\n';
+      csvContent += 'Metric,Amount (Rs.)\n';
       csvContent += `Total Billed,${data.totals.totalBilled}\n`;
       csvContent += `Total Collected,${data.totals.totalCollected}\n`;
       csvContent += `Outstanding Receivables,${data.totals.totalReceivable}\n`;
       csvContent += `Total Expenses,${data.totals.totalExpenses}\n`;
       csvContent += `Net Financial Income,${data.totals.netIncome}\n`;
     } else if (reportType === 'pharmacy' && data.stockValuation) {
-      csvContent += 'Brand Name,Generic Name,Category,Current Stock,Min Reorder,Cost Value ($),Retail Value ($)\n';
+      csvContent += 'Brand Name,Generic Name,Category,Current Stock,Min Reorder,Cost Value (Rs.),Retail Value (Rs.)\n';
       data.stockValuation.forEach((s) => {
         csvContent += `"${s.brand_name}","${s.generic_name}","${s.category}",${s.current_stock},${s.min_reorder_level},${s.cost_value},${s.retail_value}\n`;
       });
@@ -141,37 +141,32 @@ export default function ReportsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                   <Card className="text-center">
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Total Billed</span>
-                    <span className="text-[17px] font-bold font-mono text-slate-900 dark:text-slate-100 mt-1 block">
-                      ${data.totals.totalBilled.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <span className="text-[17px] font-bold font-mono text-slate-900 dark:text-slate-100 mt-1 block">Rs. {data.totals.totalBilled.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400">{data.totals.invoiceCount} invoices</span>
                   </Card>
 
                   <Card className="text-center">
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Total Collected</span>
-                    <span className="text-[17px] font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
-                      ${data.totals.totalCollected.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <span className="text-[17px] font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">Rs. {data.totals.totalCollected.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
                   </Card>
 
                   <Card className="text-center">
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Receivables Due</span>
-                    <span className="text-[17px] font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 block">
-                      ${data.totals.totalReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <span className="text-[17px] font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 block">Rs. {data.totals.totalReceivable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
                   </Card>
 
                   <Card className="text-center">
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 font-bold uppercase block">Operating Expenses</span>
-                    <span className="text-[17px] font-bold font-mono text-slate-700 dark:text-slate-300 mt-1 block">
-                      ${data.totals.totalExpenses.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <span className="text-[17px] font-bold font-mono text-slate-700 dark:text-slate-300 mt-1 block">Rs. {data.totals.totalExpenses.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
                   </Card>
 
                   <Card className="text-center bg-teal-50/50 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800">
                     <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-bold uppercase block">Net Income</span>
-                    <span className="text-[17px] font-bold font-mono text-teal-900 dark:text-teal-200 mt-1 block">
-                      ${data.totals.netIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <span className="text-[17px] font-bold font-mono text-teal-900 dark:text-teal-200 mt-1 block">Rs. {data.totals.netIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
                   </Card>
                 </div>
@@ -193,8 +188,8 @@ export default function ReportsPage() {
                         {data.revenueByType?.map((r, idx) => (
                           <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                             <td className="py-2 px-4 uppercase font-bold text-slate-800 dark:text-slate-200">{r.invoice_type}</td>
-                            <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">${parseFloat(r.billed).toFixed(2)}</td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">${parseFloat(r.collected).toFixed(2)}</td>
+                            <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(r.billed).toFixed(2)}</td>
+                            <td className="py-2 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">Rs. {parseFloat(r.collected).toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -209,14 +204,14 @@ export default function ReportsPage() {
                       <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
                         <tr>
                           <th className="py-2.5 px-4">Expense Category</th>
-                          <th className="py-2.5 px-4 text-right">Total Amount ($)</th>
+                          <th className="py-2.5 px-4 text-right">Total Amount (Rs.)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {data.expensesByCategory?.map((e, idx) => (
                           <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                             <td className="py-2 px-4 font-semibold text-slate-800 dark:text-slate-200">{e.expense_category}</td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-rose-600 dark:text-rose-400">${parseFloat(e.total).toFixed(2)}</td>
+                            <td className="py-2 px-4 text-right font-mono font-bold text-rose-600 dark:text-rose-400">Rs. {parseFloat(e.total).toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -291,8 +286,8 @@ export default function ReportsPage() {
                         <th className="py-2.5 px-4">Generic Name</th>
                         <th className="py-2.5 px-4">Form</th>
                         <th className="py-2.5 px-4 text-center">Current Stock</th>
-                        <th className="py-2.5 px-4 text-right">Cost Value ($)</th>
-                        <th className="py-2.5 px-4 text-right">Retail Value ($)</th>
+                        <th className="py-2.5 px-4 text-right">Cost Value (Rs.)</th>
+                        <th className="py-2.5 px-4 text-right">Retail Value (Rs.)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -302,8 +297,8 @@ export default function ReportsPage() {
                           <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{s.generic_name}</td>
                           <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{s.category}</td>
                           <td className="py-2 px-4 text-center font-mono font-bold text-slate-800 dark:text-slate-200">{s.current_stock}</td>
-                          <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">${parseFloat(s.cost_value).toFixed(2)}</td>
-                          <td className="py-2 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">${parseFloat(s.retail_value).toFixed(2)}</td>
+                          <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(s.cost_value).toFixed(2)}</td>
+                          <td className="py-2 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">Rs. {parseFloat(s.retail_value).toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>

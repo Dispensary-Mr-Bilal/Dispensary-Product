@@ -1,13 +1,7 @@
 // Dispensary ERP Utilities & ID Generators
 import { query } from './db';
-
-/**
- * Format currency with 2 decimals
- */
-export function formatCurrency(amount, currency = '$') {
-  const num = parseFloat(amount || 0);
-  return `${currency}${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { formatCurrency, formatPKR, DEFAULT_CURRENCY } from './currency';
+export { formatCurrency, formatPKR, DEFAULT_CURRENCY };
 
 /**
  * Format standard date

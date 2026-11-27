@@ -210,11 +210,11 @@ export default function AssetsPage() {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Purchase Cost:</span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">${parseFloat(ast.purchase_cost).toFixed(2)}</span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">Rs. {parseFloat(ast.purchase_cost).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-slate-400">Current Book Value:</span>
-                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">${parseFloat(ast.current_book_value).toFixed(2)}</span>
+                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(ast.current_book_value).toFixed(2)}</span>
                       </div>
                     </div>
 
@@ -334,7 +334,7 @@ export default function AssetsPage() {
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className={labelCls}>Purchase Cost ($) *</label>
+                <label className={labelCls}>Purchase Cost (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -356,7 +356,7 @@ export default function AssetsPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Salvage Value ($)</label>
+                <label className={labelCls}>Salvage Value (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -413,7 +413,7 @@ export default function AssetsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Service Cost ($)</label>
+                <label className={labelCls}>Service Cost (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"

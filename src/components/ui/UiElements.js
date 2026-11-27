@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
 import { SearchableSelect, Combobox } from './SearchableSelect';
-export { SearchableSelect, Combobox };
+import { formatCurrency, formatPKR, DEFAULT_CURRENCY } from '@/lib/currency';
+export { SearchableSelect, Combobox, formatCurrency, formatPKR, DEFAULT_CURRENCY };
 
 // ─── Card ──────────────────────────────────────────────────────────────────────
 export function Card({ children, title, subtitle, action, className = '', variant = 'default', noPadding = false }) {

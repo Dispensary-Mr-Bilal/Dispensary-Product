@@ -345,7 +345,7 @@ export default function PharmacyPage() {
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between">
                             <span>Expires: <strong className="text-slate-700 dark:text-slate-300">{b.expiry_date}</strong></span>
-                            <span>Sell: <strong className="text-emerald-700 dark:text-emerald-400">${parseFloat(b.selling_price).toFixed(2)}</strong></span>
+                            <span>Sell: <strong className="text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(b.selling_price).toFixed(2)}</strong></span>
                           </div>
                         </div>
                       ))}
@@ -543,7 +543,7 @@ export default function PharmacyPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Purchase Rate ($)</label>
+                <label className={labelCls}>Purchase Rate (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -555,7 +555,7 @@ export default function PharmacyPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Selling Price ($)</label>
+                <label className={labelCls}>Selling Price (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"
@@ -699,9 +699,8 @@ export default function PharmacyPage() {
                       <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{it.brand_name}</td>
                       <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400">{it.batch_id}</td>
                       <td className="py-2 px-3 text-center font-bold text-slate-800 dark:text-slate-200">{it.quantity}</td>
-                      <td className="py-2 px-3 text-right text-slate-600 dark:text-slate-400">${parseFloat(it.unit_price).toFixed(2)}</td>
-                      <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
-                        ${(it.quantity * it.unit_price).toFixed(2)}
+                      <td className="py-2 px-3 text-right text-slate-600 dark:text-slate-400">Rs. {parseFloat(it.unit_price).toFixed(2)}</td>
+                      <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">Rs. {(it.quantity * it.unit_price).toFixed(2)}
                       </td>
                     </tr>
                   ))}

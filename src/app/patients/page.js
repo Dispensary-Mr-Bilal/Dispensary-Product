@@ -363,7 +363,7 @@ export default function PatientsPage() {
                       <div key={inv.id} className="p-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded flex justify-between items-center">
                         <div><span className="font-bold text-slate-800 dark:text-slate-200">{inv.invoice_number}</span> <span className="text-slate-500 dark:text-slate-400 uppercase text-xs">({inv.invoice_type})</span></div>
                         <div className="flex items-center gap-3">
-                          <span className="font-bold text-slate-900 dark:text-slate-100">${parseFloat(inv.grand_total || 0).toFixed(2)}</span>
+                          <span className="font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(inv.grand_total || 0).toFixed(2)}</span>
                           <Badge variant={inv.payment_status === 'paid' ? 'success' : 'danger'}>{inv.payment_status}</Badge>
                         </div>
                       </div>

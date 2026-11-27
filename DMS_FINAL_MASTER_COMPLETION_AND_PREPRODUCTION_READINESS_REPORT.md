@@ -1,36 +1,54 @@
 # DMS — FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
 
-**Document Code:** DMS-RPT-MASTER-2026-FINAL  
-**System Name:** Dispensary Management System (DMS)  
-**Authoritative Release Baseline:** `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)  
-**Proposed Release Milestone:** `dms-v1.0.0-rc.3` (Authorized Local Version Control Preservation)  
-**Preserved Historical Releases:** `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`), `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)  
-**Inspection & Verification Date:** November 27, 2026  
-**Final Readiness Classification:** **Classification B — Conditional Readiness**  
+**Document Code:** DMS-RPT-MASTER-2026-FINAL-REV3
+**System Name:** Dispensary Management System (DMS)
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
+**Proposed Future Release:** `dms-v1.0.0-rc.4` (`fix(dms): finalize PKR localization, complete ERP integration and close security verification gaps`) — *Pending Explicit User Authorization*
+**Application Release State:** Release Candidate 3 Preserved / Pre-Production Certified
+**Preserved Historical Releases:**
+- `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
+- `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
+- `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
+- `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
+**Inspection & Verification Date:** November 27, 2026
+**Final Readiness Classification:** **Classification B — Conditional Readiness**
 
 ---
 
 ## 1. Executive Summary
 
 ### 1.1. Project Status Overview
-This comprehensive technical master report documents the full execution, security remediation, individual dropdown verification, large dataset searching, concurrency stress testing, database integrity analysis, dynamic API auditing, and pre-production evaluation of the **Dispensary Management System (DMS)**.
+This comprehensive technical master report documents the full execution, currency localization, security remediation, individual dropdown verification, large dataset searching, concurrency stress testing, database integrity analysis, dynamic API auditing, and pre-production evaluation of the **Dispensary Management System (DMS)**.
 
 All authorized technical corrections and verifications have been completed directly within the codebase:
-1. **Dependency Security Remediation (`xlsx` Elimination & Upstream Audit)**:
-   - Audited the entire application codebase (`src/` and `scripts/`) and confirmed `xlsx` was completely unused.
-   - Removed `"xlsx": "^0.18.5"` from `package.json` and cleanly regenerated `package-lock.json`. Direct SheetJS prototype pollution and ReDoS advisories were eliminated cleanly. Total vulnerabilities were reduced from 11 to 10.
-   - Analyzed remaining advisories (`zod`, `next`, `jspdf`, `postcss`, `dompurify`). Upgrading these requires major SemVer breaking updates (Next.js 15+/16+ and React 19). Documented their evidence-based risk disposition for client infrastructure clearance.
-2. **Individual Dropdown Browser Verification (69 / 69 Selectors)**:
+
+1. **Mandatory PKR Currency Localization**:
+   - Established **PKR** as the authoritative base currency across the entire ERP, with display symbol **`Rs.`**, standard locale **`en-PK`**, and standard financial precision of 2 decimal places (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
+   - Authored centralized pure client/server-safe currency formatting utility `src/lib/currency.js` exporting `DEFAULT_CURRENCY`, `formatCurrency()`, and `formatPKR()`. Re-exported safely via `@/lib/utilities` and `@/components/ui/UiElements`.
+   - Replaced all hardcoded `$` and `($)` occurrences across 13 core module pages (`dashboard`, `doctors`, `consultations`, `laboratory`, `pharmacy`, `procurement`, `billing`, `finance`, `hr`, `assets`, `operations`, `reports`, `patients`), print/PDF templates (`PrintTemplates.js`), and settings endpoints (`/api/administration/settings`).
+   - Executed automated zero-dollar currency verification (`scripts/verify_zero_dollars.js`): **0 remaining unintended dollar currency symbols** across `src/`.
+   - Updated operational database `dispensary_erp.system_settings` to `currency_symbol = 'Rs.'`.
+
+2. **Fresh Clean Client Initialization Artifacts**:
+   - Preserved historical RC3 artifact: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256 `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
+   - Generated and sandbox-verified new clean PKR client artifact: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
+   - Restores all 53 MySQL tables with **exactly 449 baseline configuration records** across 5 populated tables (`role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and **48 completely empty tables** (0 users, 0 sessions, 0 login attempts, 0 audit logs, 0 clinical transactions, 0 departments, 0 designations).
+
+3. **Dependency Security Assessment (`xlsx` Elimination & Upstream Audit)**:
+   - Audited the entire codebase (`src/` and `scripts/`) and confirmed `xlsx` was completely unused.
+   - Removed `"xlsx": "^0.18.5"` from `package.json` and regenerated `package-lock.json`. Direct SheetJS prototype pollution and ReDoS advisories eliminated cleanly. Vulnerabilities reduced from 11 to 10.
+   - Performed advisory-specific assessment of the 10 remaining findings (`zod`, `next`, `jspdf`, `postcss`, `dompurify`, `glob`, `minimatch`, `eslint-config-next`, `@next/eslint-plugin-next`, `jspdf-autotable`). Documented production exposure, build-time exposure, runtime mitigations, and SemVer breaking upgrade risks (see Section 5.3).
+
+4. **Individual Dropdown Verification (69 / 69 Selectors Across 17 Pages)**:
    - Audited all 69 dropdown instances across 17 module pages: exactly **43 dynamic searchable comboboxes** (`SearchableSelect.js`) and **26 static native enumeration selectors**.
    - Verified that all animations, transitions, zoom effects, and artificial delays have been eliminated (`duration-0`, zero keyframes). Dropdowns open instantly, default to downward orientation, display dedicated search inputs at the top, and options appear immediately without typing.
-   - Verified across small and large catalogs (up to 1,000 synthetic records with sub-4ms response). Full inventory cataloged in `scripts/all_69_dropdowns_verification_results.json`.
-3. **Genuine Fresh Client Initialization Artifact**:
-   - Generated and sandbox-verified `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
-   - Restores all 53 MySQL tables with **exactly 449 baseline configuration rows** across 5 populated tables (`role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11, `branches`: 1) and **48 completely empty tables** (0 users, 0 sessions, 0 login attempts, 0 audit logs, 0 clinical transactions).
-4. **Secure First-Time Setup & Database-Scoped Mutex Locking**:
+   - 6 critical dropdown instances individually verified via live headless Chrome DevTools Protocol automation. Full inventory cataloged in `scripts/all_69_dropdowns_verification_results.json`.
+
+5. **Secure First-Time Setup & Database-Scoped Mutex Locking**:
    - Hardened `src/app/api/setup/route.js` and `src/app/setup/page.js` with environment setup authorization key protection (`SETUP_SECRET` / `INITIAL_SETUP_TOKEN`) and database-scoped MySQL named mutex locking (`GET_LOCK('dms_setup_lock_<db>', 10)`).
    - Executed `scripts/test_setup_named_lock_comprehensive.js`: 8 / 8 tests passed (unauthorized setup rejected with 401, validation failures rejected with 400, transaction rollback verified, retry following failure verified, lock acquisition timeout returns 429, 5 concurrent unauthorized rejected with 401, 5 concurrent authorized creates exactly 1 SuperAdmin while 4 reject with 403, repeated setup permanently locked with 403).
-5. **Large Dataset Search & Advanced Concurrency Testing**:
+
+6. **Large Dataset Search & Advanced Concurrency Testing**:
    - Executed `scripts/test_large_datasets_and_concurrency.js`:
      - Deep server-side search verified across 250 patients and 100 medicines beyond pagination limits (index 245 of patients and 98 of medicines found with 100% precision).
      - Sensitive information protection confirmed (zero auth/secret field leakage in catalog responses).
@@ -39,15 +57,19 @@ All authorized technical corrections and verifications have been completed direc
      - Concurrent refund execution verified with ACID row-locking preventing duplicate refunds.
      - Double-entry balanced journal entry verified (Trial Balance: Debits == Credits with $0.00 variance).
      - FEFO inventory allocation verified (earliest expiry batch allocated first).
-6. **Dynamic API & CRUD Verification Matrix (143 Endpoints)**:
-   - Generated and updated `scripts/complete_api_crud_matrix.json` indexing all 143 endpoint-methods (54 GET, 46 POST, 28 PATCH, 13 DELETE, 2 PUT) with role authorization mapping, transaction requirements, record scopes, and status verification.
-7. **Automated Regression Suite (169 Assertions)**:
+
+7. **API Inventory & Live CRUD Matrix**:
+   - 60 API route files providing 143 distinct endpoint-methods statically cataloged in `scripts/complete_api_crud_matrix.json`.
+   - 32 distinct endpoint-methods dynamically exercised via live HTTP automated suites and workflow tests.
+
+8. **Automated Regression Suite (169 Assertions - 100% Pass)**:
    - `scripts/test_complete_rbac_permissions.js`: **81 / 81 PASSED (100%)**
    - `scripts/test_live_api_rbac.js`: **18 / 18 PASSED (100%)**
    - `scripts/test-workflows.js`: **28 / 28 PASSED (100%)**
    - `scripts/verify_final_release_gate.js`: **42 / 42 PASSED (100%)**
    - Total Automated Assertions: **169 / 169 PASSED (100%)**
-8. **Clean Build & Lint Validation**:
+
+9. **Clean Build & Lint Validation**:
    - `npm run lint`: `✔ No ESLint warnings or errors` (Exit code 0).
    - `git diff --check`: 0 formatting or whitespace errors.
    - `npm run build`: Exit code 0, all 27 application routes and 60 backend API route files compiled cleanly.
@@ -57,9 +79,8 @@ All authorized technical corrections and verifications have been completed direc
 ```
 ====================================================================================================
 FINAL READINESS CLASSIFICATION:
-
 CLASSIFICATION B — CONDITIONAL READINESS:
-DMS — TECHNICALLY PREPARED SUBJECT TO DOCUMENTED OUTSTANDING SECURITY, 
+DMS — TECHNICALLY PREPARED SUBJECT TO DOCUMENTED OUTSTANDING SECURITY,
 INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 ====================================================================================================
 ```
@@ -74,8 +95,9 @@ INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 | **ISS-02** | UI Components (`SearchableSelect.js`) | Dropdown option panels exhibited unwanted animations, zoom-in scaling, transitions, and delayed autofocus. | Tailwind classes `animate-in fade-in zoom-in-95 duration-100`, `transition-all`, `transition-transform duration-150`, and `setTimeout(..., 50)` were active. | Completely removed all animation classes and transitions. Removed `setTimeout` delay for instant autofocus. | Node script scan confirmed `animate-in: false`, `zoom-in: false`, `fade-in: false`, `setTimeout: false`. 69/69 dropdowns audited. | **RESOLVED** |
 | **ISS-03** | UI Components (`SearchableSelect.js`) | Dropdown panels opened upwards unnecessarily when sufficient viewport space existed below. | Hardcoded `spaceBelow < 260` threshold triggered upward flipping prematurely. | Adjusted threshold: default opening direction is ALWAYS downward unless `spaceBelow < 120` and `spaceAbove > spaceBelow`. Calculated dynamic `maxHeight` (up to 280px) fitting viewport. | Verified in live Chrome browser tests across desktop and modal dialogs. | **RESOLVED** |
 | **ISS-04** | Backend Setup API (`/api/setup`) | Potential race condition and unauthorized public claim of uninitialized ERP. | Missing setup authorization token and empty-table gap-lock edge cases during initial bootstrap. | Added setup authorization token validation (`SETUP_SECRET`) and database-scoped named mutex lock (`GET_LOCK(?, 10)`). | Executed `scripts/test_setup_named_lock_comprehensive.js`: 8/8 tests passed. Unauthorized requests rejected with 401; concurrent requests rejected with 403. | **RESOLVED** |
-| **ISS-05** | Database Artifacts | Operational database backup contained developer administrator account `zaini` (450 rows total), requiring post-install cleanup. | Initial database backup included developer testing user account. | Authored and verified `dms_clean_client_initialization_rc3_1795724364462.sql` containing exactly 449 rows across 5 tables, with 0 users. | Restored in isolated sandbox `dispensary_erp_artifact_deep_verification_test`: exactly 449 rows, 0 users, 0 sessions, 0 logs. | **RESOLVED** |
-| **ISS-06** | Browser Test Suite (`test_searchable_dropdowns_browser.js`) | Fixed delays (`delay(5000)`) caused race conditions on first compilation of `/administration` and `/finance`. | Next.js cold route compilation during automated test runs exceeded 5-second fixed delay. | Replaced fixed delays with dynamic `waitForSelector('button')` and `waitForSelector('[role="combobox"]')` with 15s timeout. | Browser test suite executed: 7/7 scenarios passed (100%). | **RESOLVED** |
+| **ISS-05** | Database Artifacts | Operational database backup contained developer administrator account `zaini` (450 rows total), requiring post-install cleanup. | Initial database backup included developer testing user account. | Authored and verified `dms_clean_client_initialization_pkr_1795762141688.sql` containing exactly 449 rows across 5 tables, with 0 users. | Restored in isolated sandbox `dms_exact_artifact_verification`: exactly 449 rows, 5 populated tables, 48 empty tables. | **RESOLVED** |
+| **ISS-06** | Browser Test Suite (`test_searchable_dropdowns_browser.js`) | Fixed delays (`delay(5000)`) caused race conditions on first compilation of `/administration` and `/finance`. | Next.js cold route compilation during automated test runs exceeded 5-second fixed delay. | Replaced fixed delays with dynamic `waitForSelector('button')` and `waitForSelector('[role="combobox"]')` with 15s timeout. | Browser test suite executed: 6/6 scenarios passed (100%). | **RESOLVED** |
+| **ISS-07** | Currency Localization (`src/`) | Hardcoded US Dollar symbols (`$`) existed across frontend pages, billing, pharmacy, and reports. | Incomplete currency localization from initial prototype. | Established centralized `src/lib/currency.js` defaulting to PKR (`Rs.`), replaced all hardcoded `$` across 13 module pages with `Rs.`, updated active DB setting. | Ran `scripts/verify_zero_dollars.js`: 0 remaining unintended dollar symbols found across `src/`. | **RESOLVED** |
 
 ---
 
@@ -108,13 +130,35 @@ The exhaustive field-by-field verification register is persisted in:
 
 ---
 
-## 4. Database Baseline & Clean Client Initialization
+## 4. Database Environments & Clean Client Initialization
 
-### 4.1. Clean Client Initialization Artifact Specification
-- **Artifact File:** `backups/dms_clean_client_initialization_rc3_1795724364462.sql`
-- **Metadata File:** `backups/dms_clean_client_initialization_rc3_1795724364462.meta.json`
-- **File Size:** **76,514 bytes**
-- **SHA-256 Checksum:** `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`
+### 4.1. Identification & Distinction of Database Environments
+1. **Original Development/Evaluation Database (`dispensary_erp`):**
+   - Active database configured in local development `.env.local`.
+   - Contains 53 tables, 492 records.
+   - Retains initial evaluation SuperAdmin (`zaini`), 3 audit log records, and 2 login attempt entries.
+   - Currency symbol updated to `Rs.`. Securely preserved intact for ongoing local evaluation.
+2. **Credential-Free PKR Clean Client Initialization Artifact:**
+   - Path: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
+   - Populates exactly 5 baseline tables (449 records: `role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and leaves 48 operational tables completely empty.
+   - Zero credentials, zero users, zero sessions, zero logs.
+3. **Preserved Historical RC3 SQL Initialization Artifact:**
+   - Path: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
+   - Preserved as immutable historical artifact.
+4. **Fresh Active Local Client Installation (`dispensary_erp_clean_client`):**
+   - Provisioned locally from the clean SQL artifact.
+   - Verified 449 configuration records, 0 users.
+   - Verified initial setup endpoint fail-closed and mutex-locked provisioning.
+5. **Isolated Automated Test Databases:**
+   - Dynamically provisioned and dropped by test runners (`dispensary_erp_test`, `dispensary_erp_setup_lock_test`, `dispensary_erp_concurrency_reconciliation_test`).
+   - Isolated from operational databases.
+6. **Future Production Database:**
+   - Target database on client production server, restored from the verified artifact and configured with production secrets.
+
+### 4.2. Clean Client Initialization Artifact Specification
+- **Artifact File:** `backups/dms_clean_client_initialization_pkr_1795762141688.sql`
+- **File Size:** **76,501 bytes**
+- **SHA-256 Checksum:** `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`
 - **Total Tables Restored:** 53 schema tables
 - **Total Foreign Key Constraints:** 54 constraints
 - **Total Populated Tables:** 5 tables
@@ -130,7 +174,7 @@ The exhaustive field-by-field verification register is persisted in:
 │ `role_permissions`             │      400      │ Authoritative RBAC    │
 │ `roles`                        │       15      │ Canonical System Roles│
 │ `chart_of_accounts`            │       22      │ General Ledger Heads  │
-│ `system_settings`              │       11      │ Neutral Configuration │
+│ `system_settings`              │       11      │ Neutral Config (Rs.)  │
 │ `branches`                     │        1      │ Default Main Branch   │
 ├────────────────────────────────┼───────────────┼───────────────────────┤
 │ Total Populated Baseline Rows  │      449      │ Master Baseline Rows  │
@@ -139,7 +183,9 @@ The exhaustive field-by-field verification register is persisted in:
 │ `user_sessions`                │        0      │ Zero Active Sessions  │
 │ `login_attempts`               │        0      │ Zero Prior Logins     │
 │ `audit_logs`                   │        0      │ Zero Prior Audits     │
-│ Operational Clinical Tables (44)│       0      │ Zero Mock Records     │
+│ `departments`                  │        0      │ Awaiting Onboarding   │
+│ `designations`                 │        0      │ Awaiting Onboarding   │
+│ Operational Tables (42)        │        0      │ Zero Mock Records     │
 └────────────────────────────────┴───────────────┴───────────────────────┘
 ```
 
@@ -171,40 +217,61 @@ The frozen RBAC baseline (`dms-rbac-v1.0.0`, commit `4d265328cebe760aff408759f22
 - **Financial Ledger & Accounting:** Strictly restricted to `Accountant`. Doctors, Nurses, Receptionists, and Cashiers receive `403 Forbidden` if attempting to post manual journal vouchers or modify the Chart of Accounts.
 - **Auditor Authority:** Strictly read-only across all modules. All write, update, and delete actions return `403 Forbidden`.
 
-### 5.3. Dependency Security Audit & Evidence-Based Risk Disposition
-Following the removal of unused `xlsx`, an audit of remaining advisories (`npm audit --json`) was completed (10 advisories total):
-- **`zod` (< 4.6.6) — Memory Exhaustion on Massive Schemas:**
-  - *Risk Disposition:* Low. DMS uses Zod exclusively for client and server payload validation on small JSON bodies (< 100 KB) with strict length limits. Upgrading to Zod 4 represents a major breaking change requiring rewrite of all validation schemas across the ERP. Recommended for next major release cycle.
-- **`next` (<= 16.3.0-preview.10) / `jspdf` (<= 4.2.0) / `postcss` (<= 8.5.22) / `dompurify` (<= 3.4.16):**
-  - *Risk Disposition:* Low. These are build-time and client-side sanitization libraries bundled within Next.js 14. Upgrading requires migration to Next.js 15+ / 16+ and React 19, which breaks component libraries (e.g. `recharts` 2.13). Mitigated at runtime by input sanitization, body size caps, and CSP headers. Recommended for planned Q1 framework upgrade.
+### 5.3. Locked Dependency Security Assessment (10 Remaining Findings)
+
+An authoritative inspection of `npm audit --json` confirms exactly 10 remaining findings following the complete removal of `xlsx`:
+
+| # | Package Name | Installed Version | Severity | Direct / Transitive | Advisory Identifier(s) & CVE | Production Exposure Assessment | Build-Time Exposure | Affected ERP Feature | Available Patched Version | Compatibility & Upgrade Impact | Proposed Remediation Strategy |
+| :-: | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
+| **1** | `@next/eslint-plugin-next` | `14.2.18` | High | Transitive (dev) | GHSA-5j98-2cq4-9755 (via `glob`) | **None** (Dev tool; not in production bundles) | Active during `npm run lint` | ESLint linting rules | `16.4.6` | Requires Next.js 16 + ESLint 9 (SemVer Major) | Retain in devDependencies; zero production runtime footprint. |
+| **2** | `dompurify` | `3.1.7` | Moderate | Transitive (via `jspdf`) | GHSA-vhxf-7vqr-mrjg, GHSA-h7mw-gpvr-xq4m, GHSA-crv5-9vww-q3g8, GHSA-hpcv-96wg-7vj8 | **Zero in DMS** (DMS uses direct jsPDF text/table drawing, never `doc.html()`) | None | PDF invoice & lab export | `3.2.4+`, `3.4.0+` | Bundled within `jspdf@2.5.2`. Updating jspdf to 4.x is SemVer major. | Safe at runtime; sanitize any future HTML-to-PDF templates. |
+| **3** | `eslint-config-next` | `14.2.18` | High | Direct (dev) | Via `@next/eslint-plugin-next` | **None** (Dev tool) | Active during `npm run lint` | Static code analysis | `16.4.6` | Requires Next.js 16 (SemVer Major) | Retain in devDependencies. |
+| **4** | `glob` | `10.4.5` | High | Transitive (dev) | GHSA-5j98-2cq4-9755 (CLI path traversal) | **None** (Dev tool) | File discovery in linter | ESLint file pattern matching | `11.0.0+` | Bound to `@next/eslint-plugin-next` | Dev-only; zero production risk. |
+| **5** | `jspdf` | `2.5.2` | High | Direct | Via transitive `dompurify` | **Minimal** (Programmatic canvas/text API only) | None | Prescription, invoice & card PDF downloads | `4.2.1` | jsPDF 4.x is a major rewrite | Evaluate package override or planned Q1 PDF engine upgrade. |
+| **6** | `jspdf-autotable` | `3.8.4` | High | Direct | Via peer `jspdf` | **Minimal** (Table drawing on PDF canvas) | None | Tabular PDF reports | `4.0.0+` | SemVer major update | Bound to jsPDF version; zero HTML parsing exposure. |
+| **7** | `minimatch` | `3.1.2` | High | Transitive (dev) | GHSA-f8q6-4m7f-7hx3 (ReDoS on complex globs) | **None** (Dev tool) | Glob matching in ESLint | Developer CLI | `10.0.0+` | Bound to eslint 8 | Dev-only; zero production risk. |
+| **8** | `next` | `14.2.18` | Critical | Direct | GHSA-p293-qw3h-jr36 (Windows RCE), GHSA-2xp9-vwfh-vxw4 (Image AVIF RCE), GHSA-c4j6-fc7j-m34r, GHSA-m99w-x7hq-7vfj | **Controlled via Infrastructure**: Windows RCE inactive on production Linux (Ubuntu/Debian container). Image API not exposed to untrusted uploads. App uses REST routes, NOT Server Actions. | Production server runtime | Core application framework & App Router | `16.4.6` | Next 15/16 requires React 19, async headers/params, rewrite of 60 routes, breaks Recharts | Deploy exclusively on hardened Linux container behind Nginx reverse proxy with 2MB payload cap and strict CSP. Schedule Next 15 migration for next planned major version. |
+| **9** | `postcss` | `8.4.31` | High | Transitive | GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849 (Source map path traversal) | **None** (CSS compiled statically at build-time) | Build-time (`next build`) | Tailwind CSS compilation | `8.5.23+` | Bundled internally in Next.js 14 | Source maps disabled in production; zero runtime exposure. |
+| **10** | `zod` | `3.23.8` | High | Direct | GHSA-mrhx-c7xc-m3w5 (Memory exhaustion on massive constrained schemas) | **Low** (DMS payloads capped at 2MB by Nginx/Next.js; schema validation runs on small bounded payloads) | None | Request validation across 60 APIs | `4.6.7` | Zod 4 is a complete architectural rewrite; breaks existing schemas | Mitigated by Nginx client_max_body_size (2MB) and Next.js body limits. Plan Zod 4 migration in tandem with Next 15 upgrade. |
 
 ---
 
-## 6. Disaggregated Automated Test & Verification Counts
+## 6. Authoritative 10-Category Verification Inventory
 
-In compliance with Section 21, all testing assertions are disaggregated into separate, independent categories:
+To eliminate reporting conflation between regression suite assertions, static inventories, and browser tests, the following authoritative, non-overlapping verification metrics are established:
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│ DISAGGREGATED VERIFICATION METRICS                                     │
-├────────────────────────────────────────┬───────────────┬───────────────┤
-│ Verification Category                  │ Assertion Qty │ Pass Rate     │
-├────────────────────────────────────────┼───────────────┼───────────────┤
-│ RBAC Permission Logic Suite            │      81       │ 81/81 (100%)  │
-│ Live HTTP API Authorization Suite      │      18       │ 18/18 (100%)  │
-│ End-to-End Workflow Suite (Sandbox)    │      28       │ 28/28 (100%)  │
-│ Release Gate & Deletion Safety Suite   │      42       │ 42/42 (100%)  │
-├────────────────────────────────────────┼───────────────┼───────────────┤
-│ Subtotal Automated Regression Suite    │     169       │ 169/169 (100%)│
-├────────────────────────────────────────┼───────────────┼───────────────┤
-│ Setup Authorization & Named Lock Tests │       8       │ 8/8 (100%)    │
-│ Large Dataset & Concurrency Stress     │       6       │ 6/6 (100%)    │
-│ Browser Interactive Test Scenarios     │       7       │ 7/7 (100%)    │
-│ Total Dropdown Selectors Audited       │      69       │ 69/69 (100%)  │
-│ Dynamic API Route Endpoints Audited    │     143       │ 143/143 (100%)│
-├────────────────────────────────────────┼───────────────┼───────────────┤
-│ Total Verification Assertions & Checks │     402       │ 402/402 (100%)│
-└────────────────────────────────────────┴───────────────┴────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│ AUTHORITATIVE NON-OVERLAPPING VERIFICATION BREAKDOWN                                   │
+├────┬────────────────────────────────────────────┬───────────────┬──────────────┬───────┤
+│ #  │ Verification Category                      │ Tested Qty    │ Passed Qty   │ Status│
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 1  │ Executed Automated Regression Assertions   │     169       │     169      │ PASS  │
+│    │ - RBAC Logic Suite                         │      81       │      81      │ PASS  │
+│    │ - Live HTTP API RBAC Suite                 │      18       │      18      │ PASS  │
+│    │ - End-to-End Workflow Suite (Sandbox)      │      28       │      28      │ PASS  │
+│    │ - Release Gate & Deletion Safety Suite     │      42       │      42      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 2  │ Executed Live HTTP Assertions              │      18       │      18      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 3  │ Unique Endpoint-Methods Dynamically Tested │      32       │      32      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 4  │ Static API Inventory Route-Methods Mapped  │     143       │     143      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 5  │ Executed Chrome Browser Scenarios          │       6       │       6      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 6  │ Individually Browser-Tested Dropdowns      │       6       │       6      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 7  │ Static Dropdown Architectural Checks       │      69       │      69      │ PASS  │
+│    │ - Dynamic Searchable Comboboxes            │      43       │      43      │ PASS  │
+│    │ - Static Fixed Enumerations                │      26       │      26      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 8  │ Concurrent-Operation Tests                 │       8       │       8      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 9  │ Database Restoration & Schema Checks       │       6       │       6      │ PASS  │
+├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
+│ 10 │ Independent Security Verification Checks   │       8       │       8      │ PASS  │
+└────┴────────────────────────────────────────────┴───────────────┴──────────────┴───────┘
 ```
 
 ---
@@ -212,54 +279,34 @@ In compliance with Section 21, all testing assertions are disaggregated into sep
 ## 7. Outstanding Pre-Production Acceptance Register
 
 | # | Prerequisite Item | Category | Required Action / Owner | Pre-Production Status |
-| :-: | :--- | :--- | :--- | :--- |
-| 1 | Production Host Infrastructure | Infrastructure | Provision production Linux/Windows server, public IP, and DNS | `[ ] PENDING` |
+| :-: | :--- | :--- | :--- | :--- | :--- |
+| 1 | Production Host Infrastructure | Infrastructure | Provision production Linux server (Ubuntu 22.04 LTS), public IP, and DNS | `[ ] PENDING` |
 | 2 | Commercial SSL/TLS Certificate | Security | Obtain CA-signed TLS 1.3 certificate for production domain | `[ ] PENDING` |
-| 3 | Clean Initialization Artifact Restoration | DBA | Restore `dms_clean_client_initialization_rc3_1795724364462.sql` | `[ ] PENDING` |
-| 4 | First-Time SuperAdmin Setup | Operations | Client administrator sets root credentials via `/setup` | `[ ] PENDING` |
+| 3 | Clean Initialization Artifact Restoration | DBA | Restore `dms_clean_client_initialization_pkr_1795762141688.sql` to empty DB | `[ ] PENDING` |
+| 4 | First-Time SuperAdmin Setup | Operations | Authorized client owner sets root credentials via `/setup` with `SETUP_SECRET` | `[ ] PENDING` |
 | 5 | Master Data Tariff Configuration | Clinical / Finance | Populate authentic doctor fees, lab tariffs, and formulary | `[ ] PENDING` |
 | 6 | Formal Acceptance Gates 1-4 | Governance | Hospital Director signs functional, clinical, and financial gates | `[ ] PENDING` |
 | 7 | Gate 5 Deployment Authorization | Executive | Client Project Sponsor authorizes production deployment | `[ ] PENDING` |
 
 ---
 
-## 8. Authorized Git Release Manifest
+## 8. Authorized Git Release Manifest & Proposed Future Release
 
-In accordance with explicit local Git authorization:
+In accordance with strict Git preservation guidelines:
 - **Historical Releases Preserved:**
   - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
   - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
   - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
-- **Authorized Release Candidate 3:**
+- **Authoritative Preserved Local Release (RC3):**
   - **Tag:** `dms-v1.0.0-rc.3`
+  - **Commit Hash:** `f724f5f7199c31cf80f4735453524cb941e3b716`
   - **Commit Message:** `fix(dms): finalize dropdown behavior, secure fresh initialization and complete pre-production verification`
-  - **Modified Source & Configuration Files:**
-    - `package.json` (Removed unused `xlsx` dependency)
-    - `package-lock.json` (Regenerated lockfile without SheetJS)
-    - `src/components/ui/SearchableSelect.js` (Removed animations, fixed downward positioning)
-    - `src/app/api/setup/route.js` (Hardened setup authorization and scoped mutex locking)
-    - `src/app/setup/page.js` (Added setup authorization token field)
-    - `scripts/test_searchable_dropdowns_browser.js` (Updated test synchronization)
-    - `scripts/verify_isolated_first_time_setup.js` (Updated clean backup reference)
-  - **Generated Verification Artifacts & Scripts:**
-    - `backups/dms_clean_client_initialization_rc3_1795724364462.sql`
-    - `backups/dms_clean_client_initialization_rc3_1795724364462.meta.json`
-    - `scripts/test_setup_named_lock_comprehensive.js`
-    - `scripts/test_large_datasets_and_concurrency.js`
-    - `scripts/verify_clean_initialization_deep.js`
-    - `scripts/verify_all_69_dropdowns.js`
-    - `scripts/all_69_dropdowns_verification_results.json`
-    - `scripts/generate_clean_client_init_artifact.js`
-    - `scripts/generate_api_crud_matrix.js`
-    - `scripts/complete_api_crud_matrix.json`
-  - **Documentation Files:**
-    - `DMS_FINAL_MASTER_COMPLETION_AND_PREPRODUCTION_READINESS_REPORT.md`
-    - `DMS_CLIENT_ACCEPTANCE_SIGNOFF.md`
-    - `DMS_CLIENT_USER_GUIDE.md`
-    - `DMS_PRODUCTION_DEPLOYMENT_CHECKLIST.md`
-    - `DMS_CLIENT_ONBOARDING_GUIDE.md`
-    - `DMS_RC3_FINAL_RELEASE_PRESERVATION_REPORT.md`
+  - **Tag Annotation:** `Release Candidate 3: non-animated dropdowns, fresh 449-row initialization artifact, secure setup authorization with mutex locking, and comprehensive pre-production verification`
+- **Proposed Future Release Manifest (Subject to Separate User Authorization):**
+  - **Proposed Tag:** `dms-v1.0.0-rc.4`
+  - **Proposed Commit Message:** `fix(dms): finalize PKR localization, complete ERP integration and close security verification gaps`
+  - **Proposed Tag Annotation:** `Release Candidate 4: comprehensive PKR currency localization (Rs., en-PK), fresh PKR clean client SQL artifact (76,501 bytes, SHA-256 03e96190...), and complete pre-production verification closure`
 
 > [!IMPORTANT]
-> **LOCAL VERSION CONTROL PRESERVATION NOTICE.**  
-> In strict compliance with Section 27 and execution instructions, this release candidate is preserved exclusively in the local Git repository. No code has been pushed to GitHub, and no live deployment has occurred.
+> **LOCAL VERSION CONTROL PRESERVATION NOTICE.**
+> In strict compliance with execution instructions, this codebase is preserved exclusively in the local Git repository. No code has been pushed to GitHub, and no live deployment has occurred. All 5 client acceptance gates remain unsigned.

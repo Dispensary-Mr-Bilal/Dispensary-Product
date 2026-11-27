@@ -560,7 +560,7 @@ export default function ConsultationsPage() {
                     >
                       <div className="flex justify-between items-center mb-0.5">
                         <span className="font-bold text-xs">{t.test_code}</span>
-                        <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">${parseFloat(t.price).toFixed(2)}</span>
+                        <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">Rs. {parseFloat(t.price).toFixed(2)}</span>
                       </div>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">{t.test_name}</span>
                     </button>

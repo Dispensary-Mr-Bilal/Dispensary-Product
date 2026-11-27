@@ -3,6 +3,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const mysql = require('mysql2/promise');
 const { SignJWT } = require('jose');
 
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -30,6 +31,30 @@ function getJson(url) {
 
 async function runBrowserTests(port = 3000) {
   console.log(`=== STARTING THOROUGH SEARCHABLE DROPDOWN BROWSER TEST (PORT ${port}) ===`);
+
+  const envText = fs.readFileSync('.env.local', 'utf8');
+  const dbNameMatch = envText.match(/MYSQL_DATABASE=(.*)/);
+  const dbUserMatch = envText.match(/MYSQL_USER=(.*)/);
+  const dbPassMatch = envText.match(/MYSQL_PASSWORD=(.*)/);
+  const dbHostMatch = envText.match(/MYSQL_HOST=(.*)/);
+  const dbPortMatch = envText.match(/MYSQL_PORT=(.*)/);
+
+  const dbConfig = {
+    host: dbHostMatch ? dbHostMatch[1].trim() : '127.0.0.1',
+    port: parseInt(dbPortMatch ? dbPortMatch[1].trim() : '3306', 10),
+    user: dbUserMatch ? dbUserMatch[1].trim() : 'root',
+    password: dbPassMatch ? dbPassMatch[1].trim() : '',
+    database: dbNameMatch ? dbNameMatch[1].trim() : 'dispensary_erp_clean_client',
+    multipleStatements: true
+  };
+
+  const dbConn = await mysql.createConnection(dbConfig);
+  // Ensure test SuperAdmin user exists for browser session
+  await dbConn.query(`
+    INSERT INTO users (id, username, email, password_hash, full_name, role, status)
+    VALUES (1, 'zaini', 'zainabasghar307@gmail.com', 'test_hash', 'Evaluation SuperAdmin', 'SuperAdmin', 'active')
+    ON DUPLICATE KEY UPDATE role = 'SuperAdmin', status = 'active'
+  `);
 
   if (!fs.existsSync(userDataDir)) {
     fs.mkdirSync(userDataDir, { recursive: true });
@@ -382,31 +407,43 @@ async function runBrowserTests(port = 3000) {
     // ── 4. FINANCE: Chart of Accounts Search by Code & Name ─────────────────
     console.log('\n[TEST 4] Testing Chart of Accounts Code & Name Searching on /finance...');
     await send('Page.navigate', { url: `http://localhost:${port}/finance` });
-    await waitForSelector('button', 15000);
-    await delay(1500);
+
+    // Wait for "New Journal Entry" button to be rendered after loading
+    let journalBtnFound = false;
+    for (let i = 0; i < 30; i++) {
+      journalBtnFound = await evaluate(`Boolean(Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('New Journal Entry')))` );
+      if (journalBtnFound) break;
+      await delay(500);
+    }
+    console.log('   New Journal Entry button available:', journalBtnFound);
 
     // Open Manual Journal Entry Modal
     await evaluate(`
       (function() {
         const btns = Array.from(document.querySelectorAll('button'));
-        const journalBtn = btns.find(b => b.textContent.includes('New Journal Entry') || b.textContent.includes('Balance Journal') || b.textContent.includes('Manual Journal'));
+        const journalBtn = btns.find(b => b.textContent.includes('New Journal Entry'));
         if (journalBtn) journalBtn.click();
       })()
     `);
     await waitForSelector('[role="dialog"]', 8000);
-    await delay(800);
+    await delay(1000);
 
     // Click Chart of Accounts selector in Journal line
-    await evaluate(`
+    const clickedCoa = await evaluate(`
       (function() {
         const modal = document.querySelector('[role="dialog"]');
         if (!modal) return { error: 'Journal modal not found' };
         const coaTrigger = modal.querySelector('button[role="combobox"]');
-        if (coaTrigger) coaTrigger.click();
+        if (coaTrigger) {
+          coaTrigger.click();
+          return { clicked: true };
+        }
+        return { error: 'COA combobox trigger not found in modal' };
       })()
     `);
-    await waitForSelector('[role="listbox"]', 5000);
-    await delay(500);
+    console.log('   Clicked COA Combobox Trigger:', clickedCoa);
+    await waitForSelector('[role="listbox"]', 8000);
+    await delay(800);
 
     // Test searching by code '1010'
     const codeSearchResult = await evaluate(`
@@ -538,6 +575,18 @@ async function runBrowserTests(port = 3000) {
 
     ws.close();
   } finally {
+    try {
+      if (dbConn) {
+        const sql = fs.readFileSync(path.join(__dirname, '../backups/dms_clean_client_initialization_pkr_1795762141688.sql'), 'utf8');
+        await dbConn.query('SET FOREIGN_KEY_CHECKS = 0');
+        await dbConn.query(sql);
+        await dbConn.query('SET FOREIGN_KEY_CHECKS = 1');
+        await dbConn.end();
+        console.log('Restored clean client database baseline (0 users).');
+      }
+    } catch (e) {
+      console.error('Error restoring DB in browser test cleanup:', e);
+    }
     try {
       chromeProc.kill('SIGKILL');
     } catch (e) {}

@@ -326,7 +326,7 @@ export default function LaboratoryPage() {
                   <span className="font-mono font-bold text-xs bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded">
                     {t.test_code}
                   </span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">${parseFloat(t.price).toFixed(2)}</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Rs. {parseFloat(t.price).toFixed(2)}</span>
                 </div>
                 <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{t.test_name}</h3>
                 <div className="space-y-1 text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-navy-800">
@@ -509,7 +509,7 @@ export default function LaboratoryPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Base Price ($)</label>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Base Price (Rs.)</label>
                 <input
                   type="number"
                   step="0.01"

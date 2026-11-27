@@ -294,8 +294,7 @@ export default function ProcurementPage() {
                         <td className="py-2.5 px-4">
                           <span className="text-slate-600 dark:text-slate-400">{po.items?.length || 0} line items</span>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
-                          ${parseFloat(po.grand_total).toFixed(2)}
+                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(po.grand_total).toFixed(2)}
                         </td>
                         <td className="py-2.5 px-4 text-right">
                           <Badge variant={po.status === 'received' ? 'success' : 'primary'}>
@@ -342,8 +341,7 @@ export default function ProcurementPage() {
                         <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
                         <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{g.po_number || 'Direct GRN'}</td>
                         <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{g.invoice_ref || '-'}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
-                          ${parseFloat(g.grand_total).toFixed(2)}
+                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(g.grand_total).toFixed(2)}
                         </td>
                         <td className="py-2.5 px-4 text-right">
                           <Badge variant="success">Stocked & Posted</Badge>
@@ -570,7 +568,7 @@ export default function ProcurementPage() {
                   min="0.01"
                   value={grnItem.unit_cost}
                   onChange={(e) => setGrnItem({ ...grnItem, unit_cost: parseFloat(e.target.value) || 0 })}
-                  placeholder="Unit Cost ($)"
+                  placeholder="Unit Cost (Rs.)"
                   className={`${inputCls} w-32`}
                 />
                 <Button type="button" variant="primary" size="sm" onClick={handleAddGRNItem}>
@@ -599,9 +597,8 @@ export default function ProcurementPage() {
                       <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-400">{it.batch_number}</td>
                       <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{it.expiry_date}</td>
                       <td className="py-2 px-3 text-center font-bold text-slate-900 dark:text-slate-100">{it.quantity_received}</td>
-                      <td className="py-2 px-3 text-right text-slate-600 dark:text-slate-400">${it.unit_cost.toFixed(2)}</td>
-                      <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
-                        ${(it.quantity_received * it.unit_cost).toFixed(2)}
+                      <td className="py-2 px-3 text-right text-slate-600 dark:text-slate-400">Rs. {it.unit_cost.toFixed(2)}</td>
+                      <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-slate-100">Rs. {(it.quantity_received * it.unit_cost).toFixed(2)}
                       </td>
                     </tr>
                   ))}
@@ -675,7 +672,7 @@ export default function ProcurementPage() {
                 {poForm.items.map((it, idx) => (
                   <div key={idx} className="flex justify-between py-1 border-b border-slate-200 dark:border-navy-700 last:border-none">
                     <span className="text-slate-800 dark:text-slate-200">{it.item_name} x {it.quantity}</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">${(it.quantity * it.unit_price).toFixed(2)}</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">Rs. {(it.quantity * it.unit_price).toFixed(2)}</span>
                   </div>
                 ))}
               </div>

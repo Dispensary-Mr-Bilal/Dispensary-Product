@@ -1035,12 +1035,12 @@ export default function AdministrationPage() {
                   </div>
 
                   <div>
-                    <label className={labelCls}>Currency Symbol * (e.g. Rs., $, €, £, SAR)</label>
+                    <label className={labelCls}>Currency Symbol * (e.g. Rs., PKR)</label>
                     <input
                       type="text"
-                      value={sysSettings.currency_symbol || ''}
+                      value={sysSettings.currency_symbol || 'Rs.'}
                       onChange={(e) => setSysSettings({ ...sysSettings, currency_symbol: e.target.value })}
-                      placeholder="e.g. Rs., $, €, £"
+                      placeholder="e.g. Rs., PKR"
                       className={inputCls}
                     />
                   </div>

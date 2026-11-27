@@ -231,8 +231,7 @@ export default function FinancePage() {
                             {acc.account_type}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                          ${parseFloat(acc.current_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">Rs. {parseFloat(acc.current_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </td>
                       </tr>
                     ))
@@ -270,8 +269,8 @@ export default function FinancePage() {
                       <tr>
                         <th className="py-1.5 px-3">Account Code & Name</th>
                         <th className="py-1.5 px-3">Description</th>
-                        <th className="py-1.5 px-3 text-right">Debit ($)</th>
-                        <th className="py-1.5 px-3 text-right">Credit ($)</th>
+                        <th className="py-1.5 px-3 text-right">Debit (Rs.)</th>
+                        <th className="py-1.5 px-3 text-right">Credit (Rs.)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -326,8 +325,7 @@ export default function FinancePage() {
                         <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{exp.expense_category}</td>
                         <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">{exp.payee}</td>
                         <td className="py-2.5 px-4 uppercase font-semibold text-slate-600 dark:text-slate-400">{exp.payment_method}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-rose-600 dark:text-rose-400 font-mono">
-                          ${parseFloat(exp.amount).toFixed(2)}
+                        <td className="py-2.5 px-4 text-right font-bold text-rose-600 dark:text-rose-400 font-mono">Rs. {parseFloat(exp.amount).toFixed(2)}
                         </td>
                         <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{exp.account_code} - {exp.account_name}</td>
                       </tr>
@@ -385,7 +383,7 @@ export default function FinancePage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Amount ($) *</label>
+                <label className={labelCls}>Amount (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"

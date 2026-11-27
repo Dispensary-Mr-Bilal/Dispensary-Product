@@ -220,7 +220,7 @@ export default function BillingPage() {
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
               <span className="font-bold text-emerald-950 dark:text-emerald-300">Active Cashier Shift Open:</span>
-              <span className="text-emerald-800 dark:text-emerald-400 font-mono">Opening Cash: ${parseFloat(activeShift.opening_amount).toFixed(2)}</span>
+              <span className="text-emerald-800 dark:text-emerald-400 font-mono">Opening Cash: Rs. {parseFloat(activeShift.opening_amount).toFixed(2)}</span>
               <span className="text-slate-400">•</span>
               <span className="text-slate-600 dark:text-slate-400">Opened at: {new Date(activeShift.opened_at).toLocaleTimeString()}</span>
             </div>
@@ -304,14 +304,11 @@ export default function BillingPage() {
                           {inv.invoice_type}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
-                        ${parseFloat(inv.grand_total).toFixed(2)}
+                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(inv.grand_total).toFixed(2)}
                       </td>
-                      <td className="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
-                        ${parseFloat(inv.paid_amount).toFixed(2)}
+                      <td className="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono">Rs. {parseFloat(inv.paid_amount).toFixed(2)}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold font-mono text-rose-600 dark:text-rose-400">
-                        ${parseFloat(inv.balance_amount).toFixed(2)}
+                      <td className="py-3 px-4 text-right font-bold font-mono text-rose-600 dark:text-rose-400">Rs. {parseFloat(inv.balance_amount).toFixed(2)}
                       </td>
                       <td className="py-3 px-4 text-center">
                         <Badge variant={
@@ -370,16 +367,16 @@ export default function BillingPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 dark:text-slate-400">Invoice Total:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">${parseFloat(selectedInvoiceForPay.grand_total).toFixed(2)}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">Rs. {parseFloat(selectedInvoiceForPay.grand_total).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 dark:text-slate-400">Outstanding Balance:</span>
-                  <span className="font-bold text-rose-600 dark:text-rose-400 font-mono">${parseFloat(selectedInvoiceForPay.balance_amount).toFixed(2)}</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400 font-mono">Rs. {parseFloat(selectedInvoiceForPay.balance_amount).toFixed(2)}</span>
                 </div>
               </div>
 
               <div>
-                <label className={labelCls}>Payment Amount ($) *</label>
+                <label className={labelCls}>Payment Amount (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -438,14 +435,14 @@ export default function BillingPage() {
           <div className="space-y-4 text-xs">
             {activeShift && (
               <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/40 border border-slate-200 dark:border-navy-700 rounded-lg space-y-1">
-                <p className="text-slate-700 dark:text-slate-300">Opening Float: <strong>${parseFloat(activeShift.opening_amount).toFixed(2)}</strong></p>
+                <p className="text-slate-700 dark:text-slate-300">Opening Float: <strong>Rs. {parseFloat(activeShift.opening_amount).toFixed(2)}</strong></p>
                 <p className="text-slate-700 dark:text-slate-300">Opened: <strong>{new Date(activeShift.opened_at).toLocaleString()}</strong></p>
               </div>
             )}
 
             <div>
               <label className={labelCls}>
-                {activeShift ? 'Actual Counted Cash in Drawer ($)' : 'Opening Cash Float Amount ($)'}
+                {activeShift ? 'Actual Counted Cash in Drawer (Rs.)' : 'Opening Cash Float Amount (Rs.)'}
               </label>
               <input
                 type="number"
@@ -523,14 +520,13 @@ export default function BillingPage() {
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Total Paid So Far</span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                    ${parseFloat(selectedInvoiceForRefund.paid_amount || 0).toFixed(2)}
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">Rs. {parseFloat(selectedInvoiceForRefund.paid_amount || 0).toFixed(2)}
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className={labelCls}>Refund Amount ($) *</label>
+                <label className={labelCls}>Refund Amount (Rs.) *</label>
                 <input
                   type="number"
                   step="0.01"

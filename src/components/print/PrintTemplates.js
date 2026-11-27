@@ -26,7 +26,7 @@ function useClinicBranding() {
             phone: s.clinic_phone || '',
             address: s.clinic_address || '',
             email: s.clinic_email || '',
-            currencySymbol: s.currency_symbol || '',
+            currencySymbol: s.currency_symbol || 'Rs.',
           });
         }
       })
