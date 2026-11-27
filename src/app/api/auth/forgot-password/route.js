@@ -52,12 +52,14 @@ export async function POST(request) {
       });
     }
 
-    // Always return safe generic success message
-    return apiSuccess({
+    // Always return safe generic success message without exposing tokens in production
+    const responsePayload = {
       message: 'If an active account matching those details exists, reset instructions have been generated.',
-      // Provide token in response for local hospital intranet/development access
-      resetToken,
-    });
+    };
+    if (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_RESET_TOKEN === 'true' && resetToken) {
+      responsePayload.resetToken = resetToken;
+    }
+    return apiSuccess(responsePayload);
   } catch (err) {
     console.error('Forgot password error:', err);
     return apiError('Unable to process password reset request', 500);

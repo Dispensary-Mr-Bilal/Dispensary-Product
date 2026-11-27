@@ -28,24 +28,25 @@ export async function POST(request) {
 
     const tokenHash = hashToken(cleanToken);
 
-    // Look up active token
-    const tokenRows = await query(
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    // Look up and row-lock active token inside transaction to prevent concurrent double redemption
+    const [tokenRows] = await connection.query(
       `SELECT id, user_id, expires_at, is_used
        FROM password_reset_tokens
        WHERE token_hash = ? AND is_used = 0 AND expires_at > NOW()
-       LIMIT 1`,
+       LIMIT 1 FOR UPDATE`,
       [tokenHash]
     );
 
     if (!tokenRows || tokenRows.length === 0) {
+      await connection.rollback();
       return apiError('Password reset link is invalid or has expired. Please request a new one.', 400);
     }
 
     const resetRecord = tokenRows[0];
     const passwordHash = await hashPassword(newPassword);
-
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
 
     // 1. Update user password and clear any lockout
     await connection.query(

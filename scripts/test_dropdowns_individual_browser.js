@@ -161,13 +161,15 @@ async function testVisibleDropdownsOnPage(chrome, pagePath, triggerButtonsToClic
     // Test all pages, tabs, and modals that host SearchableSelects + Native <select> elements
     await testVisibleDropdownsOnPage(chrome, '/administration');
     await testVisibleDropdownsOnPage(chrome, '/administration', ['Add New User']);
+    await testVisibleDropdownsOnPage(chrome, '/administration', ['Edit']);
     await testVisibleDropdownsOnPage(chrome, '/administration', ['Role Permissions']);
     await testVisibleDropdownsOnPage(chrome, '/administration', ['Org Structure', 'Add Designation']);
     await testVisibleDropdownsOnPage(chrome, '/appointments');
     await testVisibleDropdownsOnPage(chrome, '/appointments', ['Book Appointment']);
     await testVisibleDropdownsOnPage(chrome, '/assets');
-    await testVisibleDropdownsOnPage(chrome, '/assets', ['Register Asset']);
+    await testVisibleDropdownsOnPage(chrome, '/assets', ['Register Fixed Asset']);
     await testVisibleDropdownsOnPage(chrome, '/billing');
+    await testVisibleDropdownsOnPage(chrome, '/billing', ['New Invoice']);
     await testVisibleDropdownsOnPage(chrome, '/consultations', ['New Consultation']);
     await testVisibleDropdownsOnPage(chrome, '/crm', ['Feedback']);
     await testVisibleDropdownsOnPage(chrome, '/crm', ['Complaint']);
@@ -176,19 +178,24 @@ async function testVisibleDropdownsOnPage(chrome, pagePath, triggerButtonsToClic
     await testVisibleDropdownsOnPage(chrome, '/finance', ['Expense']);
     await testVisibleDropdownsOnPage(chrome, '/hr', ['Add Employee']);
     await testVisibleDropdownsOnPage(chrome, '/hr', ['Attendance']);
-    await testVisibleDropdownsOnPage(chrome, '/laboratory');
+    await testVisibleDropdownsOnPage(chrome, '/hr', ['Payroll']);
+    await testVisibleDropdownsOnPage(chrome, '/laboratory', ['Add Lab Test']);
     await testVisibleDropdownsOnPage(chrome, '/operations', ['Admit Patient']);
     await testVisibleDropdownsOnPage(chrome, '/operations', ['Book Theater']);
     await testVisibleDropdownsOnPage(chrome, '/operations', ['Rooms', 'Add Room']);
     await testVisibleDropdownsOnPage(chrome, '/operations', ['Rooms', 'Add Bed']);
+    await testVisibleDropdownsOnPage(chrome, '/operations', ['Services', 'Add Service']);
+    await testVisibleDropdownsOnPage(chrome, '/patients', ['Register']);
     await testVisibleDropdownsOnPage(chrome, '/patients', ['Merge']);
     await testVisibleDropdownsOnPage(chrome, '/pharmacy', ['Dispense']);
-    await testVisibleDropdownsOnPage(chrome, '/pharmacy', ['Add Medicine']);
+    await testVisibleDropdownsOnPage(chrome, '/pharmacy', ['New Medicine Master']);
+    await testVisibleDropdownsOnPage(chrome, '/pharmacy', ['Stock Batch Receipt']);
     await testVisibleDropdownsOnPage(chrome, '/procurement', ['Create Purchase Order']);
-    await testVisibleDropdownsOnPage(chrome, '/procurement', ['Add Supplier']);
+    await testVisibleDropdownsOnPage(chrome, '/procurement', ['New Supplier']);
+    await testVisibleDropdownsOnPage(chrome, '/procurement', ['Process Goods Receipt']);
     await testVisibleDropdownsOnPage(chrome, '/reception', ['Check']);
     await testVisibleDropdownsOnPage(chrome, '/reports');
-    await testVisibleDropdownsOnPage(chrome, '/settings');
+    await testVisibleDropdownsOnPage(chrome, '/settings', ['Preferences']);
   } finally {
     chrome.close();
     await iso.destroy();

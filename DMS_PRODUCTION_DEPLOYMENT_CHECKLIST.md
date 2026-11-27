@@ -9,16 +9,17 @@
 
 # DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-005-RC5
+**Document ID:** DMS-OPS-DEP-2026-007-RC7
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`) / Verified `HEAD` (`f29838469abaa5d759255a599ca9bb6557b4a403`)
+**Applicable Baseline:** `dms-v1.0.0-rc.7`
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
 - `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
-- `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
+- `dms-v1.0.0-rc.1` (Commit: `ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
 **Revision Date:** November 27, 2026
 **Audience:** DevOps Engineers, Database Administrators, System Architects, Infrastructure Specialists
@@ -57,10 +58,9 @@ Before initiating any staging or deployment action, verify that the repository c
 # 1. Verify working directory status
 git status --short
 
-# 2. Verify exact commit hash matches reproducible HEAD baseline
+# 2. Verify exact commit hash matches RC6 baseline
 git rev-parse HEAD
-# Target Verified HEAD: f29838469abaa5d759255a599ca9bb6557b4a403
-# Preserved RC5 Tag Commit: 3f32c37341d1bc22e4c1ea097f485d5459e5aa68
+# Target RC6 Commit: 87af043ebe5f5842cf42678f3f921615963cee8b
 
 # 3. Verify clean client PKR initialization artifact checksum
 sha256sum backups/dms_clean_client_initialization_pkr_1795762141688.sql
@@ -81,7 +81,6 @@ mysql -u root -p
 CREATE DATABASE dms_production CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'dms_app_runtime'@'localhost' IDENTIFIED BY 'STRONG_RANDOM_GENERATED_PASSWORD_HERE';
 GRANT SELECT, INSERT, UPDATE, DELETE ON dms_production.* TO 'dms_app_runtime'@'localhost';
-GRANT LOCK TABLES ON dms_production.* TO 'dms_app_runtime'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 
@@ -129,7 +128,9 @@ SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 
 > [!NOTE]
 > Currency (`PKR` / `Rs.`) is configured in the MySQL `system_settings` table (seeded by the clean PKR SQL artifact), not via environment variables.  
-> For multi-process PM2 cluster deployments, `/api/setup` IP throttling is in-memory per worker and must be fronted by Nginx `limit_req`, WAF, or Redis-backed rate limiting.
+> **Password Recovery Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`, and production email delivery requires an authorized SMTP/email transport).  
+> `/api/setup` uses shared MySQL `audit_logs` (`SETUP_AUTH_FAILURE`) throttling across workers (plus `TRUST_PROXY=true` / `x-real-ip` support) and should be fronted by `deploy/nginx-dms.conf` (`limit_req_zone`) in production.  
+> Local backup encryption uses AES-256-GCM via `scripts/backup_encrypted.js` with an external `DMS_BACKUP_KEY` (64-char hex); external off-site replication (`deploy/offsite-backup.conf.example`) requires separately authorized storage provisioning.
 
 ---
 

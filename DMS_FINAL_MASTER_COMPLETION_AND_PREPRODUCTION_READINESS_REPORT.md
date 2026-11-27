@@ -1,15 +1,17 @@
 # DMS — FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
 
-**Document Code:** DMS-RPT-MASTER-2026-FINAL-REV3
+**Document Code:** DMS-RPT-MASTER-2026-FINAL-RC7
 **System Name:** Dispensary Management System (DMS)
-**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
-**Proposed Future Release:** `dms-v1.0.0-rc.4` (`fix(dms): finalize PKR localization, complete ERP integration and close security verification gaps`) — *Pending Explicit User Authorization*
-**Application Release State:** Release Candidate 3 Preserved / Pre-Production Certified
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.7` (Reconciled from `dms-v1.0.0-rc.6` `87af043ebe5f5842cf42678f3f921615963cee8b`)
+**Application Release State:** Release Candidate 7 Preserved / Frozen for Controlled Client Onboarding & UAT
 **Preserved Historical Releases:**
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
 - `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
+- `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
+- `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
+- `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 **Inspection & Verification Date:** November 27, 2026
 **Final Readiness Classification:** **Classification B — Conditional Readiness**
 
@@ -17,12 +19,20 @@
 
 ## 1. Executive Summary
 
-### 1.1. Project Status Overview
-This comprehensive technical master report documents the full execution, currency localization, security remediation, individual dropdown verification, large dataset searching, concurrency stress testing, database integrity analysis, dynamic API auditing, and pre-production evaluation of the **Dispensary Management System (DMS)**.
+### 1.1. Project Status Overview (Current Authoritative RC6 Baseline)
+This master report documents the completed **RC6** (`dms-v1.0.0-rc.6`, `87af043ebe5f5842cf42678f3f921615963cee8b`) verification, framework security migration, PKR currency localization, multi-worker setup security, encrypted backup preparation, and pre-production readiness of the **Dispensary Management System (DMS)** connected to `dispensary_erp_clean_client`. *(Historical RC3/RC4 notes below are preserved as historical baseline evidence.)*
 
-All authorized technical corrections and verifications have been completed directly within the codebase:
+All authorized RC6 technical work and verifications have been executed:
 
-1. **Mandatory PKR Currency Localization**:
+1. **Dependency Security & Framework Migration (`0` Vulnerabilities)**:
+   - Upgraded to `next@16.4.6`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
+   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities**.
+2. **Complete API, Regression & Password Recovery Verification**:
+   - **143/143** unique API endpoint-methods covered across isolated suites (`53/53` core CRUD, `38/38` remaining CRUD & 2-worker setup throttling, `17/17` password recovery, `12/12` extended concurrency).
+   - Original regression suites reproduced in isolation: **81/81** RBAC matrix, **28/28** workflows, **42/42** release gate, plus **56/56** role-wise security and **27/27** setup security.
+   - Browser dropdown suite (`test_dropdowns_individual_browser.js`): **55/55** assertions passed (**53** UI checks across all 17 routes + 2 DB checks; 16 secondary edit/sub-modal controls in UAT).
+   - AES-256-GCM encrypted backup & isolated restore (`scripts/backup_encrypted.js self-test`): **PASS**.
+3. **Mandatory PKR Currency Localization**:
    - Established **PKR** as the authoritative base currency across the entire ERP, with display symbol **`Rs.`**, standard locale **`en-PK`**, and standard financial precision of 2 decimal places (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
    - Authored centralized pure client/server-safe currency formatting utility `src/lib/currency.js` exporting `DEFAULT_CURRENCY`, `formatCurrency()`, and `formatPKR()`. Re-exported safely via `@/lib/utilities` and `@/components/ui/UiElements`.
    - Replaced all hardcoded `$` and `($)` occurrences across 13 core module pages (`dashboard`, `doctors`, `consultations`, `laboratory`, `pharmacy`, `procurement`, `billing`, `finance`, `hr`, `assets`, `operations`, `reports`, `patients`), print/PDF templates (`PrintTemplates.js`), and settings endpoints (`/api/administration/settings`).

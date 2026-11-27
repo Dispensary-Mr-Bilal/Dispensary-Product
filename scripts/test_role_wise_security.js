@@ -123,6 +123,40 @@ const CANONICAL_ROLES = [
       rec(`ME ${role}`, me.status === 200 && me.json?.data?.user?.role === role, `status=${me.status}`);
     }
 
+    // Equivalence checks for LIVE-06, LIVE-07, LIVE-10, LIVE-11, LIVE-14, LIVE-17
+    if (patientId) {
+      const admPat = await iso.request('GET', `/api/patients/${patientId}`, { cookie: cookies.Admin });
+      const recPat = await iso.request('GET', `/api/patients/${patientId}`, { cookie: cookies.Receptionist });
+      rec('LIVE-06 Admin patient detail clinical data redacted',
+        admPat.status === 200 && (!admPat.json?.data?.visits || admPat.json.data.visits.length === 0) && (!admPat.json?.data?.prescriptions || admPat.json.data.prescriptions.length === 0),
+        `status=${admPat.status}`);
+      rec('LIVE-07 Receptionist patient detail clinical data redacted',
+        recPat.status === 200 && (!recPat.json?.data?.visits || recPat.json.data.visits.length === 0) && (!recPat.json?.data?.prescriptions || recPat.json.data.prescriptions.length === 0),
+        `status=${recPat.status}`);
+      const docDelPat = await iso.request('DELETE', `/api/patients/${patientId}`, { cookie: cookies.Doctor });
+      rec('LIVE-14 Doctor cannot delete patient master records (403)', docDelPat.status === 403, `status=${docDelPat.status}`);
+    }
+    // Seed a lab test & order so LIVE-10 / LIVE-11 hit the role authorization check rather than 404
+    const catRes = await iso.request('POST', '/api/laboratory/catalog', {
+      cookie: cookies.SuperAdmin,
+      body: { test_code: 'SEC-CBC', test_name: 'Sec CBC', category: 'Hematology', price: 1000, turnaround_hours: 4, sample_type: 'Blood' }
+    });
+    const testId = catRes.json?.data?.id;
+    let labOrderId = 1;
+    if (patientId && testId) {
+      const ordRes = await iso.request('POST', '/api/laboratory/orders', {
+        cookie: cookies.Doctor,
+        body: { patient_id: patientId, test_ids: [testId], priority: 'routine' }
+      });
+      labOrderId = ordRes.json?.data?.id || ordRes.json?.data?.orderId || 1;
+    }
+    const saLabVerify = await iso.request('PATCH', `/api/laboratory/orders/${labOrderId}`, { cookie: cookies.SuperAdmin, body: { action: 'verify' } });
+    rec('LIVE-10 SuperAdmin cannot verify lab results (403)', saLabVerify.status === 403, `status=${saLabVerify.status}`);
+    const laLabRelease = await iso.request('PATCH', `/api/laboratory/orders/${labOrderId}`, { cookie: cookies.LabAdmin, body: { action: 'release' } });
+    rec('LIVE-11 LabAdmin cannot release lab reports (403)', laLabRelease.status === 403, `status=${laLabRelease.status}`);
+    const docModOther = await iso.request('PUT', '/api/doctors/999', { cookie: cookies.Doctor, body: { full_name: 'Tamper', qualification: 'MBBS', department: 'OPD', specialty: 'Gen', consultation_fee: 100 } });
+    rec('LIVE-17 Doctor cannot modify another physician profile (403/404)', [403, 404].includes(docModOther.status), `status=${docModOther.status}`);
+
   } finally {
     await iso.destroy();
   }

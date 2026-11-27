@@ -1,11 +1,12 @@
 # DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
-**Document ID:** DMS-DOC-ONB-2026-005-RC5
+**Document ID:** DMS-DOC-ONB-2026-007-RC7
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`) / Verified `HEAD` (`f29838469abaa5d759255a599ca9bb6557b4a403`)
+**Applicable Baseline:** `dms-v1.0.0-rc.7`
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
 - `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
@@ -19,7 +20,12 @@
 
 ## 1. Introduction & Onboarding Philosophy
 
-The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP, frozen at `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`) / verified `HEAD` (`f29838469abaa5d759255a599ca9bb6557b4a403`) for controlled local demonstration and authorized client onboarding. Production deployment remains withheld pending dependency security remediation and formal client acceptance.
+The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.6`** (`87af043ebe5f5842cf42678f3f921615963cee8b`), running on Next.js `16.4.6` and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. Production deployment remains subject to:
+1. Final Functional Acceptance (Gate 1)
+2. Clinical Configuration Approval (Gate 2)
+3. Financial & Chart of Accounts Approval (Gate 3)
+4. External Infrastructure & Security Readiness (Gate 4)
+5. Production Deployment Authorization (Gate 5)
 
 To ensure complete data integrity, patient confidentiality, and regulatory compliance, the operational database contains **zero mock operational records, zero demonstration transactions, and zero dummy catalog entries**.
 
