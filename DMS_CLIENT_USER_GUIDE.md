@@ -1,11 +1,12 @@
 # DMS — CLIENT USER GUIDE & ROLE-WISE OPERATIONAL MANUAL
 
-**Document ID:** DMS-DOC-USR-2026-007-RC7
+**Document ID:** DMS-DOC-USR-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.7`
+**Applicable Baseline:** `dms-v1.0.0-rc.8`
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
@@ -26,10 +27,10 @@ DMS (Dispensary Management System) is an enterprise healthcare management system
 - **Operational Modules:** 24 integrated modules covering all healthcare facility workflows.
 - **Frontend Routes:** 25 application route entry points across 27 compiled Next.js route segments.
 - **Backend API Endpoints:** 60 API route files providing 143 distinct endpoint-methods.
-- **Selector Infrastructure:** 69 total dropdown selectors across 17 pages (43 dynamic searchable comboboxes + 26 static enumeration exceptions).
+- **Selector Infrastructure:** 71 total dropdown selectors across 17 pages (45 dynamic searchable comboboxes + 26 static enumeration exceptions).
 - **Canonical Roles:** Exactly 15 system roles governing 400 granular RBAC permissions.
 - **Currency Standard:** Pakistani Rupee (`PKR`, `Rs.`, `en-PK`) formatted with 2 decimals (e.g. `Rs. 1,500.00`).
-- **Database Architecture:** 53 relational tables, 54 foreign key constraints, 22 standard Chart of Accounts ledger codes.
+- **Database Architecture:** 59 relational tables, 66 foreign key constraints, 22 standard Chart of Accounts ledger codes.
 
 ### 1.2. The 15 Canonical System Roles
 DMS recognizes exactly 15 canonical roles with strict separation of clinical, financial, diagnostic, and administrative responsibilities:

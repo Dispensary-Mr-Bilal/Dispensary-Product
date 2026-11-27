@@ -47,6 +47,27 @@ export async function GET(request) {
     sql += ' ORDER BY pa.id DESC';
 
     const admissions = await query(sql, params);
+    if (admissions.length > 0) {
+      const admIds = admissions.map(a => a.id);
+      const placeholders = admIds.map(() => '?').join(',');
+      const assignments = await query(
+        `SELECT ba.*, b.bed_number, r.room_number, r.room_name, r.department as room_department
+         FROM bed_assignments ba
+         JOIN beds b ON ba.bed_id = b.id
+         JOIN rooms r ON b.room_id = r.id
+         WHERE ba.admission_id IN (${placeholders})
+         ORDER BY ba.assigned_at ASC, ba.id ASC`,
+        admIds
+      );
+      const byAdm = new Map();
+      for (const asg of assignments) {
+        if (!byAdm.has(asg.admission_id)) byAdm.set(asg.admission_id, []);
+        byAdm.get(asg.admission_id).push(asg);
+      }
+      for (const adm of admissions) {
+        adm.assignments = byAdm.get(adm.id) || [];
+      }
+    }
     return apiSuccess(admissions);
   } catch (err) {
     if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
@@ -75,16 +96,16 @@ export async function POST(request) {
       if (patRows.length === 0) throw new Error('Patient record not found');
 
       const [activeAdm] = await conn.query(
-        'SELECT id, admission_number FROM patient_admissions WHERE patient_id = ? AND status = "admitted"',
+        'SELECT id, admission_number FROM patient_admissions WHERE patient_id = ? AND status = "admitted" FOR UPDATE',
         [patient_id]
       );
       if (activeAdm.length > 0) {
         throw new Error(`Patient already has an active admission (${activeAdm[0].admission_number}). Discharge patient before creating a new admission.`);
       }
 
-      // 2. Verify bed is available
+      // 2. Verify bed is available (row-locked to prevent concurrent allocation)
       const [bedRows] = await conn.query(
-        'SELECT id, bed_number, status, is_active FROM beds WHERE id = ? AND room_id = ?',
+        'SELECT id, bed_number, status, is_active FROM beds WHERE id = ? AND room_id = ? FOR UPDATE',
         [bed_id, room_id]
       );
       if (bedRows.length === 0) throw new Error('Selected bed does not belong to the selected room');
@@ -162,29 +183,125 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-    const { id, action, discharge_summary, discharge_condition, diagnosis, notes } = body;
+    const { id, action, discharge_summary, discharge_condition, diagnosis, notes, destination_bed_id, destination_room_id, transfer_reason } = body;
 
     if (!id) return apiError('Admission ID is required', 400);
 
     const [adm] = await query('SELECT * FROM patient_admissions WHERE id = ?', [id]);
     if (!adm) return apiError('Admission record not found', 404);
 
-    if (action === 'discharge') {
-      if (adm.status !== 'admitted') {
-        return apiError(`Cannot discharge admission with status '${adm.status}'`, 400);
+    if (action === 'transfer') {
+      const targetBedId = parseInt(destination_bed_id, 10);
+      if (!targetBedId) return apiError('Destination bed is required for patient transfer', 400);
+      if (targetBedId === adm.bed_id) {
+        return apiError('Destination bed must be different from the current assigned bed', 400);
       }
 
       const result = await withTransaction(async (conn) => {
+        // 1. Lock admission row
+        const [admRows] = await conn.query('SELECT * FROM patient_admissions WHERE id = ? FOR UPDATE', [id]);
+        const lockedAdm = admRows[0];
+        if (!lockedAdm) throw new Error('Admission record not found');
+        if (lockedAdm.status !== 'admitted') {
+          throw new Error(`Cannot transfer admission with status '${lockedAdm.status}'`);
+        }
+
+        // 2. Lock both source and destination beds in deterministic ID order to avoid deadlocks
+        const lockIds = [lockedAdm.bed_id, targetBedId].sort((a, b) => a - b);
+        const [lockedBeds] = await conn.query(
+          `SELECT b.*, r.room_number, r.room_name, r.department as room_department, r.is_active as room_active
+           FROM beds b
+           JOIN rooms r ON b.room_id = r.id
+           WHERE b.id IN (?, ?)
+           ORDER BY b.id ASC
+           FOR UPDATE`,
+          [lockIds[0], lockIds[1]]
+        );
+
+        const sourceBed = lockedBeds.find(b => b.id === lockedAdm.bed_id);
+        const destBed = lockedBeds.find(b => b.id === targetBedId);
+        if (!destBed || destBed.is_active !== 1 || destBed.room_active !== 1) {
+          throw new Error('Destination bed or room not found or inactive');
+        }
+        if (destination_room_id && parseInt(destination_room_id, 10) !== destBed.room_id) {
+          throw new Error('Selected destination bed does not belong to the selected room');
+        }
+        if (destBed.status !== 'available') {
+          throw new Error(`Destination bed '${destBed.bed_number}' is currently ${destBed.status}`);
+        }
+
+        const reasonText = (transfer_reason || notes || 'Clinical bed/ward transfer').trim();
+
+        // 3. Close previous active bed assignment
+        await conn.query(
+          `UPDATE bed_assignments
+           SET released_at = NOW(),
+               notes = CONCAT(COALESCE(notes, ''), ?)
+           WHERE admission_id = ? AND bed_id = ? AND released_at IS NULL`,
+          [` | Transferred to Room ${destBed.room_number} Bed ${destBed.bed_number}: ${reasonText}`, id, lockedAdm.bed_id]
+        );
+
+        // 4. Release previous bed and occupy destination bed
+        await conn.query('UPDATE beds SET status = "available" WHERE id = ?', [lockedAdm.bed_id]);
+        await conn.query('UPDATE beds SET status = "occupied" WHERE id = ?', [destBed.id]);
+
+        // 5. Update admission record
+        await conn.query(
+          'UPDATE patient_admissions SET room_id = ?, bed_id = ?, department = ? WHERE id = ?',
+          [destBed.room_id, destBed.id, destBed.room_department || lockedAdm.department, id]
+        );
+
+        // 6. Record new bed assignment history row
+        await conn.query(
+          `INSERT INTO bed_assignments (admission_id, bed_id, patient_id, assigned_at, notes)
+           VALUES (?, ?, ?, NOW(), ?)`,
+          [id, destBed.id, lockedAdm.patient_id, `Transferred from Bed ${sourceBed?.bed_number || lockedAdm.bed_id} to Room ${destBed.room_number} Bed ${destBed.bed_number}: ${reasonText}`]
+        );
+
+        return {
+          admissionId: id,
+          admissionNumber: lockedAdm.admission_number,
+          previousBedId: lockedAdm.bed_id,
+          destinationRoomId: destBed.room_id,
+          destinationBedId: destBed.id,
+          destinationRoomNumber: destBed.room_number,
+          destinationBedNumber: destBed.bed_number,
+          reason: reasonText,
+        };
+      });
+
+      await logAudit({
+        userId: user.id,
+        userName: user.username,
+        action: 'PATIENT_TRANSFERRED',
+        module: 'operations',
+        recordId: id,
+        details: result,
+      });
+
+      return apiSuccess(result, `Patient transferred to Room ${result.destinationRoomNumber} Bed ${result.destinationBedNumber}`);
+    }
+
+    if (action === 'discharge') {
+      const result = await withTransaction(async (conn) => {
+        // Lock admission row inside transaction to prevent duplicate concurrent discharge
+        const [admRows] = await conn.query('SELECT * FROM patient_admissions WHERE id = ? FOR UPDATE', [id]);
+        const lockedAdm = admRows[0];
+        if (!lockedAdm) throw new Error('Admission record not found');
+        if (lockedAdm.status !== 'admitted') {
+          throw new Error(`Cannot discharge admission with status '${lockedAdm.status}'`);
+        }
+
         // 1. Get room and bed charges
-        const [roomRows] = await conn.query('SELECT charge_per_day FROM rooms WHERE id = ?', [adm.room_id]);
-        const [bedRows] = await conn.query('SELECT daily_charge FROM beds WHERE id = ?', [adm.bed_id]);
+        const [roomRows] = await conn.query('SELECT charge_per_day FROM rooms WHERE id = ?', [lockedAdm.room_id]);
+        const [bedRows] = await conn.query('SELECT daily_charge FROM beds WHERE id = ?', [lockedAdm.bed_id]);
 
         const roomCharge = parseFloat(roomRows[0]?.charge_per_day || 0);
         const bedCharge = parseFloat(bedRows[0]?.daily_charge || 0);
         const dailyRate = roomCharge + bedCharge;
 
         // 2. Compute duration in days (minimum 1 day)
-        const admitDate = new Date(adm.admission_date);
+        const admitDate = new Date(lockedAdm.admission_date);
         const dischargeDate = new Date();
         const diffMs = dischargeDate.getTime() - admitDate.getTime();
         const daysStayed = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
@@ -202,12 +319,12 @@ export async function PATCH(request) {
             ) VALUES (?, ?, 'ipd', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
             [
               invoiceNumber,
-              adm.patient_id,
-              adm.admission_number,
+              lockedAdm.patient_id,
+              lockedAdm.admission_number,
               totalCharges,
               totalCharges,
               totalCharges,
-              `Inpatient Stay Charges (${daysStayed} day(s)) for Admission ${adm.admission_number}`
+              `Inpatient Stay Charges (${daysStayed} day(s)) for Admission ${lockedAdm.admission_number}`
             ]
           );
           invoiceId = invRes.insertId;
@@ -217,7 +334,7 @@ export async function PATCH(request) {
             await conn.query(
               `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
                VALUES (?, 'room_charge', ?, 'Room Accommodation Charge', ?, ?, ?)`,
-              [invoiceId, adm.room_id, daysStayed, roomCharge, daysStayed * roomCharge]
+              [invoiceId, lockedAdm.room_id, daysStayed, roomCharge, daysStayed * roomCharge]
             );
           }
           // Itemize bed charge
@@ -225,7 +342,7 @@ export async function PATCH(request) {
             await conn.query(
               `INSERT INTO invoice_items (invoice_id, item_type, item_id, item_name, quantity, unit_price, total_price)
                VALUES (?, 'bed_charge', ?, 'Bed Facility Charge', ?, ?, ?)`,
-              [invoiceId, adm.bed_id, daysStayed, bedCharge, daysStayed * bedCharge]
+              [invoiceId, lockedAdm.bed_id, daysStayed, bedCharge, daysStayed * bedCharge]
             );
           }
         }
@@ -248,18 +365,18 @@ export async function PATCH(request) {
         );
 
         // 5. Release bed to available
-        await conn.query('UPDATE beds SET status = "available" WHERE id = ?', [adm.bed_id]);
+        await conn.query('UPDATE beds SET status = "available" WHERE id = ?', [lockedAdm.bed_id]);
 
         // 6. Update bed assignments history
         await conn.query(
           `UPDATE bed_assignments SET released_at = NOW(), notes = ?
            WHERE admission_id = ? AND bed_id = ? AND released_at IS NULL`,
-          ['Patient discharged; bed released to service', id, adm.bed_id]
+          ['Patient discharged; bed released to service', id, lockedAdm.bed_id]
         );
 
         return {
           admissionId: id,
-          admissionNumber: adm.admission_number,
+          admissionNumber: lockedAdm.admission_number,
           status: 'discharged',
           daysStayed,
           totalCharges,

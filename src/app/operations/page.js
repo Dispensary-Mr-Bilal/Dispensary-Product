@@ -35,6 +35,7 @@ export default function OperationsPage() {
   const [isAddRoomModalOpen, setIsAddRoomModalOpen] = useState(false);
   const [isAddBedModalOpen, setIsAddBedModalOpen] = useState(false);
   const [isAdmitModalOpen, setIsAdmitModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isDischargeModalOpen, setIsDischargeModalOpen] = useState(false);
   const [selectedAdmission, setSelectedAdmission] = useState(null);
   const [isBookTheaterModalOpen, setIsBookTheaterModalOpen] = useState(false);
@@ -54,6 +55,12 @@ export default function OperationsPage() {
     service_id: '',
     department: 'Nursing',
     notes: 'Standard procedure administration',
+  });
+
+  const [transferForm, setTransferForm] = useState({
+    destination_room_id: '',
+    destination_bed_id: '',
+    transfer_reason: '',
   });
 
   const [roomForm, setRoomForm] = useState({
@@ -301,6 +308,41 @@ export default function OperationsPage() {
     }
   };
 
+  // Handle Transfer Patient
+  const handleTransferPatient = async (e) => {
+    e.preventDefault();
+    if (!selectedAdmission) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/operations/admissions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: selectedAdmission.id,
+          action: 'transfer',
+          destination_room_id: transferForm.destination_room_id || undefined,
+          destination_bed_id: transferForm.destination_bed_id,
+          transfer_reason: transferForm.transfer_reason,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to transfer patient');
+      } else {
+        setSuccessMsg(json.message || 'Patient transferred successfully');
+        setIsTransferModalOpen(false);
+        setSelectedAdmission(null);
+        setTransferForm({ destination_room_id: '', destination_bed_id: '', transfer_reason: '' });
+        fetchOperationsData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // Handle Discharge Patient
   const handleDischargePatient = async (e) => {
     e.preventDefault();
@@ -321,7 +363,7 @@ export default function OperationsPage() {
       if (!res.ok || !json.success) {
         setError(json.message || 'Failed to discharge patient');
       } else {
-        setSuccessMsg(`Patient discharged! Inpatient stay invoiced under ${json.data.invoiceNumber || 'N/A'} ($${parseFloat(json.data.totalCharges || 0).toFixed(2)})`);
+        setSuccessMsg(`Patient discharged! Inpatient stay invoiced under ${json.data.invoiceNumber || 'N/A'} (Rs. ${parseFloat(json.data.totalCharges || 0).toFixed(2)})`);
         setIsDischargeModalOpen(false);
         setSelectedAdmission(null);
         fetchOperationsData();
@@ -703,19 +745,34 @@ export default function OperationsPage() {
                         </td>
                         <td className="py-2.5 px-4 text-right">
                           {adm.status === 'admitted' ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedAdmission(adm);
-                                setIsDischargeModalOpen(true);
-                              }}
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Discharge & Bill
-                            </Button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedAdmission(adm);
+                                  setTransferForm({ destination_room_id: '', destination_bed_id: '', transfer_reason: '' });
+                                  setError('');
+                                  setIsTransferModalOpen(true);
+                                }}
+                              >
+                                Transfer
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedAdmission(adm);
+                                  setError('');
+                                  setIsDischargeModalOpen(true);
+                                }}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Discharge & Bill
+                              </Button>
+                            </div>
                           ) : (
                             <span className="text-[11px] text-slate-400 font-mono">
-                              Invoiced: ${parseFloat(adm.invoice_total || 0).toFixed(2)}
+                              Invoiced: Rs. {parseFloat(adm.invoice_total || 0).toFixed(2)}
                             </span>
                           )}
                         </td>
@@ -1252,6 +1309,91 @@ export default function OperationsPage() {
         </Modal>
 
         {/* Modal: Discharge Patient */}
+        {/* Modal: Transfer Patient */}
+        <Modal
+          isOpen={isTransferModalOpen}
+          onClose={() => setIsTransferModalOpen(false)}
+          title="Transfer Inpatient Bed / Ward"
+          subtitle={selectedAdmission ? `Transferring ${selectedAdmission.patient_name} (${selectedAdmission.admission_number})` : ''}
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleTransferPatient} className="space-y-4 text-xs">
+            <div className="p-3 bg-slate-50 dark:bg-[#0E1B33]/60 rounded-xl space-y-1">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Current Room / Bed:</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  Room {selectedAdmission?.room_number} &bull; Bed {selectedAdmission?.bed_number} ({selectedAdmission?.department})
+                </span>
+              </div>
+              {selectedAdmission?.assignments?.length > 0 && (
+                <div className="pt-1 border-t border-slate-200/60 dark:border-navy-700/60 text-[11px] text-slate-500">
+                  Bed History ({selectedAdmission.assignments.length}):{' '}
+                  {selectedAdmission.assignments.map((a) => `R${a.room_number}/B${a.bed_number}`).join(' → ')}
+                </div>
+              )}
+            </div>
+
+            <SearchableSelect
+              label="Destination Room / Ward *"
+              required
+              value={transferForm.destination_room_id}
+              onChange={(e) => setTransferForm({ ...transferForm, destination_room_id: e.target.value, destination_bed_id: '' })}
+              placeholder="-- Choose Destination Room --"
+            >
+              <option value="">-- Choose Destination Room --</option>
+              {rooms.filter(r => r.is_active === 1).map((r) => (
+                <option key={r.id} value={String(r.id)}>
+                  Room {r.room_number} — {r.room_name} ({r.department})
+                </option>
+              ))}
+            </SearchableSelect>
+
+            <SearchableSelect
+              label="Destination Available Bed *"
+              required
+              value={transferForm.destination_bed_id}
+              onChange={(e) => setTransferForm({ ...transferForm, destination_bed_id: e.target.value })}
+              placeholder="-- Choose Available Bed --"
+            >
+              <option value="">-- Choose Available Bed --</option>
+              {beds
+                .filter((b) => b.status === 'available' && b.is_active === 1 && (!transferForm.destination_room_id || String(b.room_id) === String(transferForm.destination_room_id)))
+                .map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    Room {b.room_number} • Bed {b.bed_number} ({b.bed_type})
+                  </option>
+                ))}
+            </SearchableSelect>
+
+            <div>
+              <label className={labelCls}>Transfer Reason</label>
+              <input
+                type="text"
+                className={inputCls}
+                placeholder="e.g. Step-down to general ward / isolation precaution"
+                value={transferForm.transfer_reason}
+                onChange={(e) => setTransferForm({ ...transferForm, transfer_reason: e.target.value })}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-700">
+              <Button type="button" variant="outline" size="md" onClick={() => setIsTransferModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" disabled={submitting}>
+                {submitting ? 'Transferring...' : 'Confirm Patient Transfer'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
         <Modal
           isOpen={isDischargeModalOpen}
           onClose={() => setIsDischargeModalOpen(false)}

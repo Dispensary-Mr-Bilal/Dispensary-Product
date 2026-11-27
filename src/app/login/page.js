@@ -82,14 +82,14 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-center items-center px-4 sm:px-6 relative overflow-hidden select-none bg-cover bg-center bg-no-repeat"
+      className="h-dvh w-full flex flex-col justify-center items-center px-3 py-2 sm:px-6 sm:py-4 relative overflow-hidden select-none bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/img/back.jpeg')" }}
     >
-      <div className="w-full max-w-[450px] relative z-10 flex flex-col items-center">
+      <div className="w-full max-w-[440px] relative z-10 flex flex-col items-center">
         {/* Exact Reference Card with Gradient, Rounded Corners, Top-Left Accent & Glow */}
-        <div className="w-full relative overflow-hidden rounded-[32px] sm:rounded-[36px] bg-gradient-to-b from-white via-[#F8FCFD] to-[#EDF6FA] p-8 sm:p-10 shadow-[0_25px_60px_-15px_rgba(8,127,140,0.35),0_0_35px_rgba(255,255,255,0.8)] border-2 border-white/90 backdrop-blur-xs">
+        <div className="w-full relative overflow-hidden rounded-[28px] sm:rounded-[34px] bg-gradient-to-b from-white via-[#F8FCFD] to-[#EDF6FA] px-5 py-6 sm:px-8 sm:py-8 shadow-[0_25px_60px_-15px_rgba(8,127,140,0.35),0_0_35px_rgba(255,255,255,0.8)] border-2 border-white/90 backdrop-blur-xs">
           {/* Top-Left Lime-to-Fresh-Green Curved Accent Swoosh matching Reference */}
-          <div className="absolute top-0 left-0 w-28 h-28 pointer-events-none select-none overflow-hidden">
+          <div className="absolute top-0 left-0 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none select-none overflow-hidden">
             <svg viewBox="0 0 100 100" className="w-full h-full" fill="none">
               <path
                 d="M 0,0 L 56,0 C 38,18 18,38 0,56 Z"
@@ -111,13 +111,13 @@ export default function LoginPage() {
           </div>
 
           {/* Logo inside card */}
-          <div className="flex justify-center mb-7 relative z-10">
+          <div className="flex justify-center mb-4 sm:mb-6 relative z-10">
             <Image
               src="/img/logo.png"
               alt="DMS Dispensary Management System"
               width={280}
               height={95}
-              className="h-16 sm:h-18 w-auto max-w-[250px] sm:max-w-[280px] object-contain"
+              className="h-12 sm:h-16 w-auto max-w-[210px] sm:max-w-[260px] object-contain"
               priority
             />
           </div>
@@ -145,10 +145,10 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4 text-xs relative z-10">
+          <form onSubmit={handleLogin} className="space-y-3 sm:space-y-3.5 text-xs relative z-10">
             {/* Email or Username input */}
             <div className="relative flex items-center">
-              <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+              <User className="w-4 h-4 sm:w-5 sm:h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
               <input
                 id="username"
                 name="username"
@@ -158,13 +158,13 @@ export default function LoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Email or Username"
-                className="w-full pl-11 pr-4 h-12 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                className="w-full pl-10 sm:pl-11 pr-4 h-10 sm:h-11 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
               />
             </div>
 
             {/* Password input with show/hide toggle */}
             <div className="relative flex items-center">
-              <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
+              <Lock className="w-4 h-4 sm:w-5 sm:h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B] pointer-events-none" />
               <input
                 id="password"
                 name="password"
@@ -174,7 +174,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
-                className="w-full pl-11 pr-11 h-12 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
+                className="w-full pl-10 sm:pl-11 pr-11 h-10 sm:h-11 bg-white/95 border border-[#D5E4EC] rounded-2xl text-[#102746] placeholder-[#94A3B8] text-sm font-medium shadow-[0_2px_6px_rgba(16,39,70,0.04)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all"
               />
               <button
                 type="button"
@@ -207,11 +207,11 @@ export default function LoginPage() {
             </div>
 
             {/* Vibrant Fresh Green Gradient Sign In Button */}
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-sm sm:text-base shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                className="w-full h-10 sm:h-11 rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-sm sm:text-base shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
               >
                 {loading ? (
                   <span>Signing In...</span>

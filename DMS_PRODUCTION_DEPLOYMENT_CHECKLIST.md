@@ -9,11 +9,12 @@
 
 # DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-007-RC7
+**Document ID:** DMS-OPS-DEP-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.7`
+**Applicable Baseline:** `dms-v1.0.0-rc.8`
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
@@ -58,13 +59,13 @@ Before initiating any staging or deployment action, verify that the repository c
 # 1. Verify working directory status
 git status --short
 
-# 2. Verify exact commit hash matches RC6 baseline
+# 2. Verify exact commit hash matches RC8 tag
 git rev-parse HEAD
-# Target RC6 Commit: 87af043ebe5f5842cf42678f3f921615963cee8b
+git rev-parse "dms-v1.0.0-rc.8^{commit}"
 
-# 3. Verify clean client PKR initialization artifact checksum
-sha256sum backups/dms_clean_client_initialization_pkr_1795762141688.sql
-# Expected: 03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877
+# 3. Verify complete RC8 PKR initialization artifact checksum (59 tables, 66 FKs)
+sha256sum backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
+# Expected: 30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb
 ```
 
 ---
@@ -84,8 +85,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON dms_production.* TO 'dms_app_runtime'@'l
 FLUSH PRIVILEGES;
 EXIT;
 
-# 3. Restore the authoritative clean client initialization artifact (PKR default)
-mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_1795762141688.sql
+# 3. For FRESH installations: restore the complete RC8 59-table PKR initialization artifact
+mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
+
+# Note for EXISTING 53-table installations only (do NOT rerun on databases that already have 59 tables):
+# 1) Create encrypted pre-migration backup first
+# 2) Apply migrations in exact order:
+#    mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
+#    mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
 
 # 4. Verify baseline record counts
 mysql -u root -p dms_production -e "
@@ -143,4 +150,4 @@ SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 2. Navigate to `https://your-dms-domain.com/setup`.
 3. Provide the `SETUP_SECRET` token from `.env.production`.
 4. Enter the primary authorized facility owner username and strong password.
-5. Submit the form. The system acquires `GET_LOCK('dms_setup_lock_dms_production', 10)`, creates the initial SuperAdmin in an atomic transaction, records the audit trail, and permanently locks the setup endpoint (`403 Forbidden` on all future requests).
+5. Submit the form. The system acquires `GET_LOCK('dms_setup_lock_dms_production', 10)`, creates the initial SuperAdmin in an atomic transaction, records the audit trail, and permanently locks `POST /api/setup` (`HTTP 403 Forbidden` on all future setup requests, while `GET /api/setup` reports `{ needsSetup: false, hasSuperAdmin: true }`).

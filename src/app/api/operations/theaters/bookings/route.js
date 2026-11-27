@@ -101,11 +101,11 @@ export async function POST(request) {
     // Generate sequential booking number: OTB-YYYYMM-XXXX
     const now = new Date();
     const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const [countRows] = await query(
+    const countRows = await query(
       'SELECT COUNT(*) as cnt FROM theater_bookings WHERE booking_number LIKE ?',
       [`OTB-${ym}-%`]
     );
-    const count = (countRows[0]?.cnt || 0) + 1;
+    const count = Number(countRows[0]?.cnt || 0) + 1;
     const bookingNumber = `OTB-${ym}-${String(count).padStart(4, '0')}`;
 
     const res = await query(

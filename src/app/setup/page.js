@@ -57,9 +57,9 @@ export default function SetupPage() {
   const passwordsMatch = formData.password && formData.confirmPassword && formData.password === formData.confirmPassword;
   const passwordsMismatch = formData.confirmPassword && formData.password !== formData.confirmPassword;
 
-  const labelCls = 'block text-[14px] font-medium leading-tight text-[#102746] mb-[6px]';
-  const inputCls = 'w-full h-[40px] md:h-[36px] py-0 pl-9 pr-3 bg-white/95 border border-[#D5E4EC] rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-[14px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all';
-  const passwordInputBaseCls = 'w-full h-[40px] md:h-[36px] py-0 pl-9 pr-9 bg-white/95 border rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-[14px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 transition-all';
+  const labelCls = 'block text-[11px] sm:text-xs font-medium leading-tight text-[#102746] mb-0.5 sm:mb-1';
+  const inputCls = 'w-full h-8 sm:h-9 py-0 pl-8 pr-2.5 bg-white/95 border border-[#D5E4EC] rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-xs sm:text-[13px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] focus:bg-white transition-all';
+  const passwordInputBaseCls = 'w-full h-8 sm:h-9 py-0 pl-8 pr-8 bg-white/95 border rounded-[8px] text-[#102746] placeholder-[#94A3B8] text-xs sm:text-[13px] leading-normal shadow-[0_2px_4px_rgba(16,39,70,0.03)] focus:outline-none focus:ring-2 transition-all';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -117,14 +117,14 @@ export default function SetupPage() {
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-center items-center px-3 py-4 sm:px-6 sm:py-6 relative overflow-x-hidden select-none bg-cover bg-center bg-no-repeat"
+      className="h-dvh w-full flex flex-col justify-center items-center px-3 py-2 sm:px-6 sm:py-3 relative overflow-hidden select-none bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/img/back.jpeg')" }}
     >
-      <div className="w-full max-w-xl sm:max-w-2xl mx-auto relative z-10 flex flex-col items-center my-auto">
+      <div className="w-full max-w-xl sm:max-w-2xl mx-auto relative z-10 flex flex-col items-center">
         {/* Exact Reference Setup Card with Gradient, Rounded Corners, Top-Left Accent & Glow */}
-        <div className="w-full relative overflow-hidden rounded-[32px] sm:rounded-[36px] bg-gradient-to-b from-white via-[#F8FCFD] to-[#EDF6FA] p-7 sm:p-9 shadow-[0_25px_60px_-15px_rgba(8,127,140,0.35),0_0_35px_rgba(255,255,255,0.8)] border-2 border-white/90 backdrop-blur-xs">
+        <div className="w-full relative overflow-hidden rounded-[26px] sm:rounded-[32px] bg-gradient-to-b from-white via-[#F8FCFD] to-[#EDF6FA] px-4 py-3.5 sm:px-7 sm:py-5 shadow-[0_25px_60px_-15px_rgba(8,127,140,0.35),0_0_35px_rgba(255,255,255,0.8)] border-2 border-white/90 backdrop-blur-xs">
           {/* Top-Left Lime-to-Fresh-Green Curved Accent Swoosh matching Reference */}
-          <div className="absolute top-0 left-0 w-28 h-28 pointer-events-none select-none overflow-hidden">
+          <div className="absolute top-0 left-0 w-20 h-20 sm:w-24 sm:h-24 pointer-events-none select-none overflow-hidden">
             <svg viewBox="0 0 100 100" className="w-full h-full" fill="none">
               <path
                 d="M 0,0 L 56,0 C 38,18 18,38 0,56 Z"
@@ -146,13 +146,13 @@ export default function SetupPage() {
           </div>
 
           {/* Logo inside card */}
-          <div className="flex justify-center mb-6 relative z-10">
+          <div className="flex justify-center mb-2 sm:mb-3 relative z-10">
             <Image
               src="/img/logo.png"
               alt="DMS Dispensary Management System"
               width={280}
               height={95}
-              className="h-16 sm:h-18 w-auto max-w-[250px] sm:max-w-[280px] object-contain"
+              className="h-10 sm:h-12 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
               priority
             />
           </div>
@@ -219,9 +219,9 @@ export default function SetupPage() {
               </div>
             </div>
           ) : status?.needsSetup ? (
-            <form onSubmit={handleSubmit} className="space-y-[16px] relative z-10" autoComplete="off">
+            <form onSubmit={handleSubmit} className="space-y-2 sm:space-y-2.5 relative z-10" autoComplete="off">
               {/* Row 1: Full Name & Username */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <div>
                   <label className={labelCls}>
                     SuperAdmin Full Name *
@@ -258,7 +258,7 @@ export default function SetupPage() {
               </div>
 
               {/* Row 2: Email & Phone */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <div>
                   <label className={labelCls}>
                     Email Address *
@@ -336,7 +336,7 @@ export default function SetupPage() {
               )}
 
               {/* Row 4: Password & Confirm Password */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-[16px]">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <div>
                   <label className={labelCls}>
                     SuperAdmin Password * <span className="text-[11px] text-slate-500 font-normal">(Min 8 chars)</span>
@@ -409,11 +409,11 @@ export default function SetupPage() {
               </div>
 
               {/* Submit Button - Vibrant Fresh Green Gradient matching Reference */}
-              <div className="pt-1">
+              <div className="pt-0.5">
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full h-[44px] rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-xs sm:text-sm shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full h-9 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-xs sm:text-sm shadow-[0_10px_25px_-5px_rgba(22,199,154,0.45)] flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
                 >
                   {submitting ? (
                     <span>Initializing System...</span>

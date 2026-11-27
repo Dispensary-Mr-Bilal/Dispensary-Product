@@ -1,11 +1,12 @@
 # DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
-**Document ID:** DMS-DOC-ONB-2026-007-RC7
+**Document ID:** DMS-DOC-ONB-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.7`
+**Applicable Baseline:** `dms-v1.0.0-rc.8`
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
@@ -20,7 +21,7 @@
 
 ## 1. Introduction & Onboarding Philosophy
 
-The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.6`** (`87af043ebe5f5842cf42678f3f921615963cee8b`), running on Next.js `16.4.6` and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. Production deployment remains subject to:
+The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.8`**, running on Next.js `16.4.6`, React `19`, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. Production deployment remains subject to:
 1. Final Functional Acceptance (Gate 1)
 2. Clinical Configuration Approval (Gate 2)
 3. Financial & Chart of Accounts Approval (Gate 3)
@@ -68,12 +69,12 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 
 | System Parameter | Authoritative Value | Verification Reference |
 | :--- | :--- | :--- |
-| **Clean Database Artifact** | `backups/dms_clean_client_initialization_pkr_1795762141688.sql` | 76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877` |
-| **Historical RC3 Artifact** | `backups/dms_clean_client_initialization_rc3_1795724364462.sql` | 76,514 bytes, SHA-256 `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d` |
-| **Total Database Tables** | 53 Schema Tables | MySQL 8.0 / 8.4 LTS InnoDB |
-| **Foreign Key Constraints** | 54 Relational Constraints | Enforced Referential Integrity |
+| **Clean Database Artifact (RC8 Complete)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
+| **Historical 53-Table PKR Artifact** | `backups/dms_clean_client_initialization_pkr_1795762141688.sql` | 76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877` |
+| **Total Database Tables** | 59 Schema Tables (53 base + 6 inpatient) | MySQL 8.0 / 8.4 LTS InnoDB |
+| **Foreign Key Constraints** | 66 Relational Constraints | Enforced Referential Integrity |
 | **Populated Baseline Rows** | Exactly 449 Rows | 400 Perms, 15 Roles, 22 Accounts, 11 Settings, 1 Branch |
-| **Operational Table Rows** | Exactly 0 Rows | 48 Tables (0 Users, 0 Logs, 0 Clinical Records) |
+| **Operational Table Rows** | Exactly 0 Rows | 54 Tables (0 Users, 0 Logs, 0 Clinical/IPD Records) |
 | **Authoritative Currency** | Pakistani Rupee (`PKR` / `Rs.`) | `en-PK`, 2 decimal places |
 | **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and application middleware |
 

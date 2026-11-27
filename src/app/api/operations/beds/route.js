@@ -1,5 +1,5 @@
 // Module 13: Hospital Beds API Route Handler
-import { query } from '@/lib/db';
+import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
@@ -59,48 +59,61 @@ export async function POST(request) {
       return apiError('Room ID and Bed Number are required', 400);
     }
 
-    // Verify room exists and check capacity
-    const [room] = await query('SELECT * FROM rooms WHERE id = ? AND is_active = 1', [room_id]);
-    if (!room) return apiError('Target room not found or inactive', 404);
+    const created = await withTransaction(async (conn) => {
+      // Lock room row so concurrent bed creations cannot exceed room.capacity
+      const [roomRows] = await conn.query('SELECT * FROM rooms WHERE id = ? AND is_active = 1 FOR UPDATE', [room_id]);
+      const room = roomRows[0];
+      if (!room) {
+        const err = new Error('Target room not found or inactive');
+        err.statusCode = 404;
+        throw err;
+      }
 
-    const [existingBed] = await query(
-      'SELECT id FROM beds WHERE room_id = ? AND bed_number = ? AND is_active = 1',
-      [room_id, bed_number.trim()]
-    );
-    if (existingBed) {
-      return apiError(`Bed '${bed_number}' already exists in Room '${room.room_number}'`, 409);
-    }
+      const [existingBeds] = await conn.query(
+        'SELECT id FROM beds WHERE room_id = ? AND bed_number = ? AND is_active = 1 FOR UPDATE',
+        [room_id, bed_number.trim()]
+      );
+      if (existingBeds.length > 0) {
+        const err = new Error(`Bed '${bed_number}' already exists in Room '${room.room_number}'`);
+        err.statusCode = 409;
+        throw err;
+      }
 
-    const [currentBeds] = await query('SELECT COUNT(*) as c FROM beds WHERE room_id = ? AND is_active = 1', [room_id]);
-    if (currentBeds && currentBeds[0].c >= room.capacity) {
-      return apiError(`Room capacity reached (${room.capacity} beds maximum). Increase room capacity first.`, 400);
-    }
+      const [countRows] = await conn.query('SELECT COUNT(*) as c FROM beds WHERE room_id = ? AND is_active = 1', [room_id]);
+      const currentCount = Number(countRows[0]?.c || 0);
+      if (currentCount >= Number(room.capacity || 0)) {
+        const err = new Error(`Room capacity reached (${room.capacity} beds maximum). Increase room capacity first.`);
+        err.statusCode = 400;
+        throw err;
+      }
 
-    const res = await query(
-      `INSERT INTO beds (room_id, bed_number, bed_type, daily_charge, status, is_active)
-       VALUES (?, ?, ?, ?, ?, 1)`,
-      [
-        room_id,
-        bed_number.trim(),
-        bed_type || 'standard',
-        parseFloat(daily_charge || 0),
-        status || 'available'
-      ]
-    );
+      const [res] = await conn.query(
+        `INSERT INTO beds (room_id, bed_number, bed_type, daily_charge, status, is_active)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [
+          room_id,
+          bed_number.trim(),
+          bed_type || 'standard',
+          parseFloat(daily_charge || 0),
+          status || 'available'
+        ]
+      );
+      return { id: res.insertId, bed_number: bed_number.trim() };
+    });
 
     await logAudit({
       userId: user.id,
       userName: user.username,
       action: 'BED_CREATED',
       module: 'operations',
-      recordId: res.insertId,
-      details: { room_id, bed_number, bed_type, daily_charge }
+      recordId: created.id,
+      details: { room_id, bed_number: created.bed_number, bed_type, daily_charge }
     });
 
-    return apiSuccess({ id: res.insertId, bed_number }, 'Bed created successfully', 201);
+    return apiSuccess(created, 'Bed created successfully', 201);
   } catch (err) {
     console.error('Create bed error:', err);
-    return apiError('Failed to create bed: ' + err.message, 400);
+    return apiError('Failed to create bed: ' + err.message, err.statusCode || 400);
   }
 }
 

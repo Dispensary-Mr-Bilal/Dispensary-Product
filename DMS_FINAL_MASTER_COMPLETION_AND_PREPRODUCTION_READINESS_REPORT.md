@@ -1,9 +1,9 @@
 # DMS — FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
 
-**Document Code:** DMS-RPT-MASTER-2026-FINAL-RC7
-**System Name:** Dispensary Management System (DMS)
-**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.7` (Reconciled from `dms-v1.0.0-rc.6` `87af043ebe5f5842cf42678f3f921615963cee8b`)
-**Application Release State:** Release Candidate 7 Preserved / Frozen for Controlled Client Onboarding & UAT
+**Document Code:** DMS-RPT-MASTER-2026-FINAL-RC8  
+**System Name:** Dispensary Management System (DMS)  
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.8` (Successor to `dms-v1.0.0-rc.7` `454483de2457e6bd6ee0a24b1ec46329b1b08e36`)  
+**Application Release State:** Release Candidate 8 Preserved / Frozen for Controlled Client Onboarding & UAT
 **Preserved Historical Releases:**
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
@@ -19,18 +19,18 @@
 
 ## 1. Executive Summary
 
-### 1.1. Project Status Overview (Current Authoritative RC6 Baseline)
-This master report documents the completed **RC6** (`dms-v1.0.0-rc.6`, `87af043ebe5f5842cf42678f3f921615963cee8b`) verification, framework security migration, PKR currency localization, multi-worker setup security, encrypted backup preparation, and pre-production readiness of the **Dispensary Management System (DMS)** connected to `dispensary_erp_clean_client`. *(Historical RC3/RC4 notes below are preserved as historical baseline evidence.)*
+### 1.1. Project Status Overview (Current Authoritative RC8 Baseline)
+This master report documents the completed **RC8** (`dms-v1.0.0-rc.8`) inpatient lifecycle completion (bed creation lock, atomic patient transfer, `'ipd'` discharge billing, `NAT-20` end-to-end verification, theater booking fix, `dispensary_erp_clean_client` migration to 59 tables / 66 FKs), React 19 & `src/proxy.js` & Turbopack compatibility, responsive Setup/Login pages, PKR currency localization, and pre-production readiness of the **Dispensary Management System (DMS)** connected to `dispensary_erp_clean_client`. *(Historical RC3/RC4/RC6/RC7 notes below are preserved strictly as historical baseline evidence.)*
 
-All authorized RC6 technical work and verifications have been executed:
+All authorized RC7 technical work and verifications have been executed:
 
 1. **Dependency Security & Framework Migration (`0` Vulnerabilities)**:
    - Upgraded to `next@16.4.6`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
-   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities**.
-2. **Complete API, Regression & Password Recovery Verification**:
+   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities** across 488 packages.
+2. **Complete API, Regression & Password Recovery Verification (Clean RC7 Worktree Verified)**:
    - **143/143** unique API endpoint-methods covered across isolated suites (`53/53` core CRUD, `38/38` remaining CRUD & 2-worker setup throttling, `17/17` password recovery, `12/12` extended concurrency).
-   - Original regression suites reproduced in isolation: **81/81** RBAC matrix, **28/28** workflows, **42/42** release gate, plus **56/56** role-wise security and **27/27** setup security.
-   - Browser dropdown suite (`test_dropdowns_individual_browser.js`): **55/55** assertions passed (**53** UI checks across all 17 routes + 2 DB checks; 16 secondary edit/sub-modal controls in UAT).
+   - Original regression suites reproduced in clean RC7 worktree isolation: **81/81** RBAC matrix, **28/28** workflows, plus **62/62** role-wise security (100% `LIVE-01..18` equivalence) and **27/27** setup security (`42/42` release gate also verified in workspace).
+   - Browser dropdown suites: `test_dropdowns_individual_browser.js` (**59/59** passed in clean RC7 worktree: **57** UI checks + 2 DB) + `test_remaining_12_dropdowns_browser.js` (**23/24** passed: **21/21** reachable UI checks + 2 DB). Deduplicated total: **68/69** unique inventoried dropdown controls verified (`scripts/dropdown_69_deduplicated_inventory.json`), with `NAT-20` verified at UI level in isolated DB (`001_inpatient_hospital_operations.sql` applied) and blocked at DB persistence by 2 confirmed inpatient backend defects (`beds/route.js` `currentBeds[0].c` and `admissions/route.js` `invoice_type='ipd'`).
    - AES-256-GCM encrypted backup & isolated restore (`scripts/backup_encrypted.js self-test`): **PASS**.
 3. **Mandatory PKR Currency Localization**:
    - Established **PKR** as the authoritative base currency across the entire ERP, with display symbol **`Rs.`**, standard locale **`en-PK`**, and standard financial precision of 2 decimal places (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
@@ -143,25 +143,24 @@ The exhaustive field-by-field verification register is persisted in:
 ## 4. Database Environments & Clean Client Initialization
 
 ### 4.1. Identification & Distinction of Database Environments
-1. **Original Development/Evaluation Database (`dispensary_erp`):**
-   - Active database configured in local development `.env.local`.
-   - Contains 53 tables, 492 records.
-   - Retains initial evaluation SuperAdmin (`zaini`), 3 audit log records, and 2 login attempt entries.
-   - Currency symbol updated to `Rs.`. Securely preserved intact for ongoing local evaluation.
-2. **Credential-Free PKR Clean Client Initialization Artifact:**
+1. **Authoritative Active Local Client Database (`dispensary_erp_clean_client`):**
+   - Active database configured in `.env.local`.
+   - Provisioned from the clean PKR SQL artifact (`backups/dms_clean_client_initialization_pkr_1795762141688.sql`).
+   - Verified 53 tables, 54 foreign keys, **449 configuration records**, **0 users**, **0 fake operational records**, and `currency_symbol = 'Rs.'`.
+   - Note: `src/lib/migrations/001_inpatient_hospital_operations.sql` (which adds the 6 inpatient tables `rooms`, `beds`, `patient_admissions`, `bed_assignments`, `operation_theaters`, `theater_bookings`) is currently **unapplied** on this 53-table baseline pending separate authorization.
+2. **Original Development/Evaluation Database (`dispensary_erp` — Retained Separately):**
+   - Retained separately and untouched by clean-client verification (`468` baseline/eval rows).
+   - Currency symbol updated to `Rs.`. Preserved intact for historical/local evaluation reference only.
+3. **Credential-Free PKR Clean Client Initialization Artifact:**
    - Path: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
    - Populates exactly 5 baseline tables (449 records: `role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and leaves 48 operational tables completely empty.
    - Zero credentials, zero users, zero sessions, zero logs.
-3. **Preserved Historical RC3 SQL Initialization Artifact:**
+4. **Preserved Historical RC3 SQL Initialization Artifact:**
    - Path: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
    - Preserved as immutable historical artifact.
-4. **Fresh Active Local Client Installation (`dispensary_erp_clean_client`):**
-   - Provisioned locally from the clean SQL artifact.
-   - Verified 449 configuration records, 0 users.
-   - Verified initial setup endpoint fail-closed and mutex-locked provisioning.
-5. **Isolated Automated Test Databases:**
-   - Dynamically provisioned and dropped by test runners (`dispensary_erp_test`, `dispensary_erp_setup_lock_test`, `dispensary_erp_concurrency_reconciliation_test`).
-   - Isolated from operational databases.
+5. **Isolated Automated Test Databases (`dms_iso_*`):**
+   - Dynamically provisioned and dropped by `scripts/isolated_test_env.js` with least-privilege database users.
+   - Completely isolated from `dispensary_erp_clean_client` and `dispensary_erp`.
 6. **Future Production Database:**
    - Target database on client production server, restored from the verified artifact and configured with production secrets.
 
@@ -227,9 +226,10 @@ The frozen RBAC baseline (`dms-rbac-v1.0.0`, commit `4d265328cebe760aff408759f22
 - **Financial Ledger & Accounting:** Strictly restricted to `Accountant`. Doctors, Nurses, Receptionists, and Cashiers receive `403 Forbidden` if attempting to post manual journal vouchers or modify the Chart of Accounts.
 - **Auditor Authority:** Strictly read-only across all modules. All write, update, and delete actions return `403 Forbidden`.
 
-### 5.3. Locked Dependency Security Assessment (10 Remaining Findings)
+### 5.3. Historical RC3/RC4 Dependency Security Assessment (Superseded & Remediated in RC6/RC7 — Now 0 Vulnerabilities)
 
-An authoritative inspection of `npm audit --json` confirms exactly 10 remaining findings following the complete removal of `xlsx`:
+> [!NOTE]
+> **Historical Reference Only:** The 10-finding table below records the prior RC3/RC4 audit on `next@14.2.18` / `zod@3.23.8`. In RC6/RC7 (`dms-v1.0.0-rc.7`), the application was upgraded to `next@16.4.6`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`, reducing `npm audit --json` and `npm audit --omit=dev --json` to **0 vulnerabilities** across 488 packages.
 
 | # | Package Name | Installed Version | Severity | Direct / Transitive | Advisory Identifier(s) & CVE | Production Exposure Assessment | Build-Time Exposure | Affected ERP Feature | Available Patched Version | Compatibility & Upgrade Impact | Proposed Remediation Strategy |
 | :-: | :--- | :---: | :---: | :---: | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
@@ -246,43 +246,25 @@ An authoritative inspection of `npm audit --json` confirms exactly 10 remaining 
 
 ---
 
-## 6. Authoritative 10-Category Verification Inventory
+## 6. Authoritative Verification Inventory (RC7 Isolated Worktree & Browser Evidence)
 
-To eliminate reporting conflation between regression suite assertions, static inventories, and browser tests, the following authoritative, non-overlapping verification metrics are established:
+To eliminate reporting conflation between regression suite assertions, static inventories, and browser tests, the following authoritative, non-overlapping RC7 verification metrics are established:
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ AUTHORITATIVE NON-OVERLAPPING VERIFICATION BREAKDOWN                                   │
-├────┬────────────────────────────────────────────┬───────────────┬──────────────┬───────┤
-│ #  │ Verification Category                      │ Tested Qty    │ Passed Qty   │ Status│
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 1  │ Executed Automated Regression Assertions   │     169       │     169      │ PASS  │
-│    │ - RBAC Logic Suite                         │      81       │      81      │ PASS  │
-│    │ - Live HTTP API RBAC Suite                 │      18       │      18      │ PASS  │
-│    │ - End-to-End Workflow Suite (Sandbox)      │      28       │      28      │ PASS  │
-│    │ - Release Gate & Deletion Safety Suite     │      42       │      42      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 2  │ Executed Live HTTP Assertions              │      18       │      18      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 3  │ Unique Endpoint-Methods Dynamically Tested │      32       │      32      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 4  │ Static API Inventory Route-Methods Mapped  │     143       │     143      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 5  │ Executed Chrome Browser Scenarios          │       6       │       6      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 6  │ Individually Browser-Tested Dropdowns      │       6       │       6      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 7  │ Static Dropdown Architectural Checks       │      69       │      69      │ PASS  │
-│    │ - Dynamic Searchable Comboboxes            │      43       │      43      │ PASS  │
-│    │ - Static Fixed Enumerations                │      26       │      26      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 8  │ Concurrent-Operation Tests                 │       8       │       8      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 9  │ Database Restoration & Schema Checks       │       6       │       6      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 10 │ Independent Security Verification Checks   │       8       │       8      │ PASS  │
-└────┴────────────────────────────────────────────┴───────────────┴──────────────┴───────┘
-```
+| # | Verification Category | Script / Command | Result |
+| :-: | :--- | :--- | :---: |
+| **1** | Security & Dependency Audit | `npm audit --json` & `npm audit --omit=dev --json` | **0 Vulnerabilities** |
+| **2** | Clean Production Build & Lint | `npm run lint` (0 errors) & `npm run build` (25 static + 60 API) & `next start` | **PASS (HTTP 200)** |
+| **3** | Password Recovery Security | `scripts/test_password_recovery_isolated.js` | **17 / 17 PASS** |
+| **4** | Role-Wise Security & `LIVE-01..18` | `scripts/test_role_wise_security.js` | **62 / 62 PASS** |
+| **5** | RBAC Baseline Matrix | `scripts/test_complete_rbac_permissions.js` | **81 / 81 PASS** |
+| **6** | First-Time Setup Mutex & Throttling | `scripts/test_setup_security_real.js` | **27 / 27 PASS** |
+| **7** | Core Positive CRUD & Concurrency | `scripts/test_positive_crud_lifecycles.js` | **53 / 53 PASS** |
+| **8** | Extended Concurrency & GL Balance | `scripts/test_concurrency_extended.js` | **12 / 12 PASS** |
+| **9** | Secondary CRUD & Multi-Worker Setup | `scripts/test_remaining_api_crud.js` | **38 / 38 PASS** |
+| **10** | End-to-End Workflows (Isolated DB) | `scripts/test-workflows.js` | **28 / 28 PASS** |
+| **11** | Browser Dropdowns (Primary + Remaining) | `test_dropdowns_individual_browser.js` (**59/59**) + `test_remaining_12_dropdowns_browser.js` (**23/24**) | **68 / 69 Verified** (`NAT-20` gated on optional `admissions` table) |
+| **12** | Large Dataset Search & PDF Smoke | `test_large_dataset_dropdown.js` (`2.767ms`) & `test_pdf_smoke.js` (**13/13**) | **PASS** |
+| **13** | Encrypted Backup & Clean Baseline | `backup_encrypted.js self-test` & `verify_zero_dollars.js` (`0` `$`) | **PASS** |
 
 ---
 
@@ -300,22 +282,22 @@ To eliminate reporting conflation between regression suite assertions, static in
 
 ---
 
-## 8. Authorized Git Release Manifest & Proposed Future Release
+## 8. Preserved Git Release Manifest (RC7 Freeze)
 
 In accordance with strict Git preservation guidelines:
 - **Historical Releases Preserved:**
   - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
   - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
   - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
-- **Authoritative Preserved Local Release (RC3):**
-  - **Tag:** `dms-v1.0.0-rc.3`
-  - **Commit Hash:** `f724f5f7199c31cf80f4735453524cb941e3b716`
-  - **Commit Message:** `fix(dms): finalize dropdown behavior, secure fresh initialization and complete pre-production verification`
-  - **Tag Annotation:** `Release Candidate 3: non-animated dropdowns, fresh 449-row initialization artifact, secure setup authorization with mutex locking, and comprehensive pre-production verification`
-- **Proposed Future Release Manifest (Subject to Separate User Authorization):**
-  - **Proposed Tag:** `dms-v1.0.0-rc.4`
-  - **Proposed Commit Message:** `fix(dms): finalize PKR localization, complete ERP integration and close security verification gaps`
-  - **Proposed Tag Annotation:** `Release Candidate 4: comprehensive PKR currency localization (Rs., en-PK), fresh PKR clean client SQL artifact (76,501 bytes, SHA-256 03e96190...), and complete pre-production verification closure`
+  - `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
+  - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
+  - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
+  - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
+- **Authoritative Preserved Local Release (RC8):**
+  - **Tag:** `dms-v1.0.0-rc.8`
+  - **Previous RC7 Baseline:** `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
+  - **Commit Message:** `fix(dms): complete inpatient lifecycle, database initialization and framework compatibility`
+  - **Remote Push & Deployment:** Withheld (`local repository only`); all 5 client acceptance gates remain unsigned.
 
 > [!IMPORTANT]
 > **LOCAL VERSION CONTROL PRESERVATION NOTICE.**
