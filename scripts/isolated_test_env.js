@@ -24,7 +24,9 @@ const ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initializa
 const ARTIFACT_SHA256 = '03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877';
 const RC8_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_rc8_1795805353281.sql');
 const RC8_ARTIFACT_SHA256 = '30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb';
-const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client'];
+const RC12_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_rc12_1795880796516.sql');
+const RC12_ARTIFACT_SHA256 = 'e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1';
+const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client', 'dispensary_erp_rc12_clean_client'];
 
 function assertIsolatedDbName(dbName) {
   if (!dbName || typeof dbName !== 'string') {
@@ -111,10 +113,10 @@ function httpReq(port, method, urlPath, { body, cookie, headers = {}, timeout = 
   });
 }
 
-async function createIsolatedEnv({ name = 'run', port, startServer = true, setupSecret = null, useRc8Artifact = false } = {}) {
+async function createIsolatedEnv({ name = 'run', port, startServer = true, setupSecret = null, useRc8Artifact = false, useRc12Artifact = false } = {}) {
   if (!port) throw new Error('port is required');
-  const artifactFile = useRc8Artifact ? RC8_ARTIFACT : ARTIFACT;
-  const artifactHash = useRc8Artifact ? RC8_ARTIFACT_SHA256 : ARTIFACT_SHA256;
+  const artifactFile = useRc12Artifact ? RC12_ARTIFACT : (useRc8Artifact ? RC8_ARTIFACT : ARTIFACT);
+  const artifactHash = useRc12Artifact ? RC12_ARTIFACT_SHA256 : (useRc8Artifact ? RC8_ARTIFACT_SHA256 : ARTIFACT_SHA256);
   if (sha256File(artifactFile) !== artifactHash) throw new Error('PKR artifact checksum mismatch - refusing to restore');
 
   const uid = `${name}_${Date.now().toString(36)}`.replace(/[^a-zA-Z0-9_]/g, '_');
@@ -156,6 +158,8 @@ async function createIsolatedEnv({ name = 'run', port, startServer = true, setup
     ['UPDATE system_settings in dispensary_erp_clean_client', "UPDATE `dispensary_erp_clean_client`.`system_settings` SET setting_value='x' WHERE 1=0"],
     ['SELECT users in dispensary_erp', 'SELECT 1 FROM `dispensary_erp`.`users` LIMIT 1'],
     ['DELETE roles in dispensary_erp', 'DELETE FROM `dispensary_erp`.`roles` WHERE 1=0'],
+    ['INSERT users in dispensary_erp_rc12_clean_client', "INSERT INTO `dispensary_erp_rc12_clean_client`.`users` (username,email,password_hash,full_name,role,status) VALUES ('x','x@x.x','x','x','Admin','active')"],
+    ['DROP DATABASE dispensary_erp_rc12_clean_client', 'DROP DATABASE `dispensary_erp_rc12_clean_client`'],
     ['DROP DATABASE dispensary_erp_clean_client', 'DROP DATABASE `dispensary_erp_clean_client`'],
     ['DROP DATABASE dispensary_erp', 'DROP DATABASE `dispensary_erp`'],
     ['CREATE DATABASE other', 'CREATE DATABASE dms_iso_should_not_exist'],

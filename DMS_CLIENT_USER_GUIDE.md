@@ -1,11 +1,13 @@
 # DMS — CLIENT USER GUIDE & ROLE-WISE OPERATIONAL MANUAL
 
-**Document ID:** DMS-DOC-USR-2026-011-RC11
+**Document ID:** DMS-DOC-USR-2026-012-RC12
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.12` — commit `5cc26ffd15ec38886e3ad19ea97547918954a727` (RC11 `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10 `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9 `8db7578c5f0083dc5476505a203be818ebda40f7` are historical)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
-**Preserved Prior Releases:**
+**Historical Releases (preserved for evidence only):**
+- `dms-v1.0.0-rc.11` (`26cba66f2aeec35c1b16c45bdc022ad66fa64057`)
+- `dms-v1.0.0-rc.10` (`c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`)
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
@@ -16,7 +18,7 @@
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
-**Revision Date:** November 27, 2026
+**Revision Date:** November 28, 2026 (documentation corrected after the tagged RC12 source; application source unchanged)
 **Audience:** Healthcare Facility Administrators, Clinical Staff, Department Heads, and Operating Personnel
 
 ---
@@ -27,12 +29,12 @@ DMS (Dispensary Management System) is an enterprise healthcare management system
 
 ### 1.1. Technical Inventory Summary
 - **Operational Modules:** 24 integrated modules covering all healthcare facility workflows.
-- **Frontend Routes:** 25 application route entry points across 27 compiled Next.js route segments.
-- **Backend API Endpoints:** 69 API route files (including 9 RC10 enterprise financial routes).
-- **Selector Infrastructure:** 81 audited dropdown selectors across 17 pages (52 dynamic searchable comboboxes + 29 static enumeration selectors, including 10 RC11 financial UI controls).
+- **Frontend Routes:** 24 application `page.js` entry points (25 static routes compiled in Next.js production build).
+- **Backend API Endpoints:** 69 API `route.js` files / 167 exported HTTP endpoint-methods (`GET`: 63, `POST`: 54, `PATCH`: 33, `DELETE`: 14, `PUT`: 3).
+- **Selector Infrastructure:** 85 dropdown instances across 17 pages (`54` dynamic `SearchableSelect` comboboxes + `31` native `<select>` controls).
 - **Canonical Roles:** Exactly 15 system roles governing 400 granular RBAC permissions.
 - **Currency Standard:** Pakistani Rupee (`PKR`, `Rs.`, `en-PK`) formatted with 2 decimals (e.g. `Rs. 1,500.00`).
-- **Database Architecture:** 75 relational tables, 83 foreign key constraints, 31 Chart of Accounts ledger codes (22 base + 9 RC10 accrual/contra/revenue/expense accounts).
+- **Database Architecture:** 75 relational tables, 83 foreign key constraints, 31 Chart of Accounts ledger codes (22 base + 9 extensions).
 
 ### 1.2. The 15 Canonical System Roles
 DMS recognizes exactly 15 canonical roles with strict separation of clinical, financial, diagnostic, and administrative responsibilities:
@@ -82,7 +84,7 @@ DMS recognizes exactly 15 canonical roles with strict separation of clinical, fi
 
 ## 3. Dropdown Selector Usage & Keyboard Navigation
 
-DMS utilizes modern **Searchable Comboboxes** (`SearchableSelect.js`) across 45 operational relationship selectors (71 total dropdown controls including 26 static native `<select>` selectors):
+DMS utilizes modern **Searchable Comboboxes** (`SearchableSelect.js`) across 54 operational relationship selector instances (85 total dropdown controls across 17 pages including 31 native `<select>` selectors):
 
 1. **Instant Opening:** Clicking the selector opens the dropdown immediately without animations, transitions, or delays.
 2. **Top Search Input:** A dedicated search input box is pinned at the top and auto-focused immediately.

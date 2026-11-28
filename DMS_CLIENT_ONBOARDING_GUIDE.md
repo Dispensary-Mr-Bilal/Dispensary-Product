@@ -1,11 +1,13 @@
-# DMS â€” CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
+# DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
-**Document ID:** DMS-DOC-ONB-2026-011-RC11
+**Document ID:** DMS-DOC-ONB-2026-012-RC12
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.12` — commit `5cc26ffd15ec38886e3ad19ea97547918954a727` (RC11 `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10 `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1` and RC9 `8db7578c5f0083dc5476505a203be818ebda40f7` are historical)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
-**Preserved Prior Releases:**
+**Historical Releases (preserved for evidence only):**
+- `dms-v1.0.0-rc.11` (`26cba66f2aeec35c1b16c45bdc022ad66fa64057`)
+- `dms-v1.0.0-rc.10` (`c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`)
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
@@ -16,14 +18,14 @@
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
-**Revision Date:** November 27, 2026
+**Revision Date:** November 28, 2026 (documentation corrected after the tagged RC12 source; application source unchanged)
 **Audience:** Hospital Directors, Project Leads, Lead System Administrators, and Department Heads
 
 ---
 
 ## 1. Introduction & Onboarding Philosophy
 
-The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.10`** (`c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`), running on Next.js `16.4.6`, React `19`, Nodemailer SMTP password recovery, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. The technical team handles all server, database, and SMTP configuration; the client only opens `/setup`, creates their genuine SuperAdmin account, and enters authorized business data. Production deployment remains subject to:
+The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.12`** (`5cc26ffd15ec38886e3ad19ea97547918954a727`), running on Next.js `16.4.6`, React `19`, Nodemailer SMTP password recovery, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. The technical team handles all server, database, and SMTP configuration; the client only opens `/setup`, creates their genuine SuperAdmin account, and enters authorized business data. Production deployment remains subject to:
 1. Final Functional Acceptance (Gate 1)
 2. Clinical Configuration Approval (Gate 2)
 3. Financial & Chart of Accounts Approval (Gate 3)
@@ -39,23 +41,23 @@ This guide defines the authoritative **12-Stage Onboarding Roadmap** for transit
 To safeguard patient privacy and audit integrity, DMS strictly delineates four operational environments:
 
 ```
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚ DMS OPERATING ENVIRONMENTS DISTINCTION MATRIX                          â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚ Environment Scope        â”‚ Database Target         â”‚ Purpose & Rules   â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚ 1. Local Development /   â”‚ `dispensary_erp`        â”‚ Technical         â”‚
-â”‚    Vendor Evaluation     â”‚ (Retained eval admin)   â”‚ verification only â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚ 2. Isolated Training &   â”‚ Dedicated temporary UAT â”‚ Staff practice &  â”‚
-â”‚    Client UAT            â”‚ instance (isolated DB)  â”‚ synthetic testing â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚ 3. Genuine Client        â”‚ Restored from clean PKR â”‚ Clean slate:      â”‚
-â”‚    Initialization        â”‚ SQL artifact (458 rows) â”‚ zero users/data   â”‚
-â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
-â”‚ 4. Authorized Production â”‚ Client production host  â”‚ Genuine live      â”‚
-â”‚    Operation             â”‚ (Restricted access)     â”‚ healthcare care   â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+┌────────────────────────────────────────────────────────────────────────┐
+│ DMS OPERATING ENVIRONMENTS DISTINCTION MATRIX                          │
+├──────────────────────────┬─────────────────────────┬───────────────────┤
+│ Environment Scope        │ Database Target         │ Purpose & Rules   │
+├──────────────────────────┼─────────────────────────┼───────────────────┤
+│ 1. Local Development /   │ `dispensary_erp`        │ Technical         │
+│    Vendor Evaluation     │ (Retained eval admin)   │ verification only │
+├──────────────────────────┼─────────────────────────┼───────────────────┤
+│ 2. Isolated Training &   │ Dedicated temporary UAT │ Staff practice &  │
+│    Client UAT            │ instance (isolated DB)  │ synthetic testing │
+├──────────────────────────┼─────────────────────────┼───────────────────┤
+│ 3. Genuine Client        │ Restored from clean PKR │ Clean slate:      │
+│    Initialization        │ SQL artifact (458 rows) │ zero users/data   │
+├──────────────────────────┼─────────────────────────┼───────────────────┤
+│ 4. Authorized Production │ Client production host  │ Genuine live      │
+│    Operation             │ (Restricted access)     │ healthcare care   │
+└──────────────────────────┴─────────────────────────┴───────────────────┘
 ```
 
 > [!CRITICAL]
@@ -72,11 +74,11 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 | System Parameter | Authoritative Value | Verification Reference |
 | :--- | :--- | :--- |
 | **Clean Database Artifact (RC12 Enterprise Financial)** | `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` | 134,882 bytes, SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1` |
-| **Preserved RC8 Baseline Artifact (59 Tables)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
-| **Total Database Tables** | 73 Schema Tables (59 RC9 + 14 RC10 Financial) | MySQL 8.0 / 8.4 LTS InnoDB |
-| **Foreign Key Constraints** | 79 Relational Constraints | Enforced Referential Integrity |
-| **Populated Baseline Rows** | 458 Rows (400 Perms, 15 Roles, 31 Accounts, 11 Settings, 1 Branch) | Zero active `tax_codes` until accountant configures rates |
-| **Operational Table Rows** | Exactly 0 Rows | 68 Empty Tables (0 Users, 0 Logs, 0 Clinical/IPD/Financial Records, 0 Active Tax Codes) |
+| **Historical RC8 Artifact (59 Tables) — NOT for installation** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` (evidence only) |
+| **Total Database Tables** | 75 Schema Tables (59 RC9 + 14 Migration `003` financial + 2 Migration `004`) | MySQL 8.0 / 8.4 LTS InnoDB |
+| **Foreign Key Constraints** | 83 Relational Constraints | Enforced Referential Integrity |
+| **Populated Baseline Rows** | 458 Essential Rows in 5 tables (400 role permissions, 15 roles, 31 accounts, 11 settings, 1 branch) | Zero active `tax_codes` until accountant configures rates |
+| **Operational Table Rows** | Exactly 0 Rows | 70 Empty Tables (0 Users, 0 Logs, 0 Clinical/IPD/Financial Records, 0 Active Tax Codes) |
 | **Authoritative Currency** | Pakistani Rupee (`PKR` / `Rs.`) | `en-PK`, 2 decimal places |
 | **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and `src/proxy.js` / API authorization |
 
@@ -101,9 +103,11 @@ flowchart TD
 
 ### Stage 1: Clean Restoration & Mutex-Locked Root Provisioning
 1. **Installation Path Selection (Never restore a clean artifact over genuine existing data):**
-   - **Fresh RC8 Installation (Empty DB):** Restore `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, 66 FKs, 449 baseline rows, 0 users; SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`). Do NOT use the historical 53-table artifact (`dms_clean_client_initialization_pkr_1795762141688.sql`) for a fresh RC8 installation.
-   - **Legacy 53-Table Installation:** Take an encrypted pre-migration backup first, then apply `001_inpatient_hospital_operations.sql` followed by `002_inpatient_invoice_type.sql`.
-   - **Already-Migrated 59-Table Installation:** Requires no migration; do not rerun already applied DDL.
+   - **Fresh RC12 Installation (Empty DB):** Restore `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` (75 tables, 83 FKs, 458 essential rows in 5 tables, 70 empty tables, 31 accounts at `Rs. 0.00`, 0 users, 0 active tax codes; 134,882 bytes; SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1`). Verify the checksum before restoring. Do **not** use the RC8 (59-table), RC10 (73-table) or historical 53-table artifacts for a fresh installation.
+   - **Existing 59-Table (RC8/RC9) Installation:** Take an encrypted pre-migration backup, then apply `003_enterprise_financial_architecture.sql` followed by `004_patient_advance_refunds_and_reconciliation.sql`.
+   - **Existing 73-Table (RC10/RC11) Installation:** Take an encrypted pre-migration backup, then apply only `004_patient_advance_refunds_and_reconciliation.sql`.
+   - **Existing Legacy 53-Table Installation:** Take an encrypted backup, then apply `001`, `002`, `003`, `004` in order.
+   - **Existing 75-Table RC12 Installation:** Requires no migration; do not rerun already applied DDL.
 2. Ensure `SETUP_SECRET` (or `INITIAL_SETUP_TOKEN`) and `SMTP_*` / `APP_URL` are configured in `.env.production` by the technical team.
 3. Navigate to `https://dms.facility.com/setup` (`GET /api/setup` returns `{"success":true,"data":{"needsSetup":true,"hasSuperAdmin":false,"tokenRequired":true,"setupConfigured":true}}`).
 4. Supply the `SETUP_SECRET` and register the designated Hospital Director / Executive SuperAdmin account.
@@ -116,7 +120,7 @@ flowchart TD
 
 ### Stages 3 to 12: Authorized Master Data & Infrastructure Onboarding
 Configure genuine facility data sequentially (never insert mock/synthetic records into production):
-- **Org & Staff (Stages 3â€“5):** Branches, Departments, Job Designations (`/administration`), and Staff Accounts assigned to the 15 canonical roles.
-- **Clinical & Diagnostic Catalogs (Stages 6â€“8):** Doctor profiles & consultation fees (`/doctors`), Clinical Services (`/operations`), Laboratory Test Catalog & reference ranges (`/laboratory`), Pharmacy Medicine Formulary (`/pharmacy`), and Suppliers (`/procurement`).
+- **Org & Staff (Stages 3–5):** Branches, Departments, Job Designations (`/administration`), and Staff Accounts assigned to the 15 canonical roles.
+- **Clinical & Diagnostic Catalogs (Stages 6–8):** Doctor profiles & consultation fees (`/doctors`), Clinical Services (`/operations`), Laboratory Test Catalog & reference ranges (`/laboratory`), Pharmacy Medicine Formulary (`/pharmacy`), and Suppliers (`/procurement`).
 - **Physical Inpatient Infrastructure (Stage 9):** Hospital Rooms/Wards, Beds & daily tariffs, and Operation Theaters (`/operations`).
-- **Accounting & Opening Stock (Stages 10â€“12):** Opening General Ledger balances (`/finance`, balanced debits = credits), initial FEFO medicine batches (`/pharmacy`), and controlled end-to-end clinical/IPD/billing verification.
+- **Accounting & Opening Stock (Stages 10–12):** Opening General Ledger balances (`/finance`, balanced debits = credits), initial FEFO medicine batches (`/pharmacy`), and controlled end-to-end clinical/IPD/billing verification.

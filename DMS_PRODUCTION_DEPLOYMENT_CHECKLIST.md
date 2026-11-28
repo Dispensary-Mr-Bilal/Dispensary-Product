@@ -1,19 +1,21 @@
-# PRE-PRODUCTION RUNBOOK â€” NOT AUTHORIZED FOR EXECUTION
+# PRE-PRODUCTION RUNBOOK — NOT AUTHORIZED FOR EXECUTION
 
 > [!WARNING]
-> **PRE-PRODUCTION STAGING REFERENCE ONLY â€” NOT AUTHORIZED FOR EXECUTION**
+> **PRE-PRODUCTION STAGING REFERENCE ONLY — NOT AUTHORIZED FOR EXECUTION**
 > This document is a technical runbook and pre-production staging reference for **Dispensary Management System (DMS)**.
 > Execution of production deployment commands against live environments is **STRICTLY PROHIBITED** until formal Client Acceptance Sign-Off has been executed and Gate 5 ("Authorization for Production Deployment") has been officially signed.
 
 ---
 
-# DMS â€” PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
+# DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-011-RC11
+**Document ID:** DMS-OPS-DEP-2026-012-RC12
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
-**Preserved Prior Releases:**
+**Authoritative Application Release (current):** `dms-v1.0.0-rc.12` — commit `5cc26ffd15ec38886e3ad19ea97547918954a727`
+**Historical Releases (preserved for evidence only; NOT for installation):**
+- `dms-v1.0.0-rc.11` (`26cba66f2aeec35c1b16c45bdc022ad66fa64057`)
+- `dms-v1.0.0-rc.10` (`c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`)
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
@@ -24,7 +26,7 @@
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
 - `dms-v1.0.0-rc.1` (Commit: `ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
-**Revision Date:** November 27, 2026
+**Revision Date:** November 28, 2026 (documentation corrected after the tagged RC12 source; the application source is unchanged — see `DMS_RC12_DELIVERY_READINESS_REPORT.md` for the exact post-tag change list)
 **Audience:** DevOps Engineers, Database Administrators, System Architects, Infrastructure Specialists
 
 ---
@@ -61,9 +63,13 @@ Before initiating any staging or deployment action, verify that the repository c
 # 1. Verify working directory status
 git status --short
 
-# 2. Verify exact commit hash matches RC10 tag
+# 2. Verify the application source is exactly the RC12 tag
+git rev-parse "dms-v1.0.0-rc.12^{commit}"
+# Expected: 5cc26ffd15ec38886e3ad19ea97547918954a727
+git diff --stat dms-v1.0.0-rc.12 -- src package.json package-lock.json next.config.js
+# Expected: no output (documentation/test-harness corrections after the tag do not touch application source)
 git rev-parse HEAD
-git rev-parse "dms-v1.0.0-rc.10^{commit}"
+# (HEAD may be a later documentation-only commit; it must not differ from the tag under src/)
 
 # 3. Verify complete RC12 PKR initialization artifact checksum (75 tables, 83 FKs, 31 COA)
 sha256sum backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql
@@ -97,24 +103,24 @@ mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc
 # Do NOT rely solely on table counts; inspect existing columns, ENUMs, and migration state.
 # Always create an AES-256-GCM pre-migration backup first (`scripts/backup_encrypted.js`).
 # ---------------------------------------------------------------------------
-# Path 1 â€” Fresh RC12 Installation (0 existing tables):
+# Path 1 — Fresh RC12 Installation (0 existing tables):
 #   Restore `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` directly.
 #   Produces 75 tables, 83 FKs, 31 COA accounts (Rs. 0.00), 15 roles, 400 permissions,
 #   11 system_settings, 1 branch (458 essential rows; 70 empty tables; 0 users/sessions/tokens/tax_codes).
 #
-# Path 2 â€” Existing Legacy 53-Table Installation (Approved Migration Required):
+# Path 2 — Existing Legacy 53-Table Installation (Approved Migration Required):
 #   Verify schema lacks inpatient & RC10/RC12 financial tables, take encrypted backup, then apply in exact order:
 #     mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
 #     mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
 #     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
 #     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
-# Path 3 â€” Existing RC8/RC9 59-Table Installation (Approved Financial Migration Required):
+# Path 3 — Existing RC8/RC9 59-Table Installation (Approved Financial Migration Required):
 #   Verify 59 tables + 'ipd' in invoices.invoice_type and absence of RC10/RC12 tables, take encrypted backup, then apply:
 #     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
 #     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
-# Path 4 â€” Existing RC10/RC11 73-Table Installation (Additive RC12 Migration):
+# Path 4 — Existing RC10/RC11 73-Table Installation (Additive RC12 Migration):
 #   Verify 73 tables, 79 FKs, 31 COA accounts, take encrypted backup, then apply:
 #     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
@@ -138,7 +144,7 @@ SELECT 'tax_codes', COUNT(*) FROM tax_codes;
 ```
 
 > [!NOTE]
-> **Historical Artifacts (Do Not Use for Fresh RC10):** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, RC8/RC9) and `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (53 tables, RC3â€“RC7) are retained strictly as historical evidence.  
+> **Historical Artifacts (Do Not Use for Fresh RC12):** `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` (73 tables, RC10/RC11), `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, RC8/RC9) and `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (53 tables, RC3–RC7) are retained strictly as historical evidence.  
 > **External Infrastructure Disclaimer:** Linux host provisioning, Nginx TLS 1.3 certificates, firewall rules, authorized SMTP delivery, off-site encrypted backup replication, and live monitoring/alerting are external prerequisites not yet provisioned or verified in live production.
 
 ---
@@ -170,7 +176,7 @@ SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 # Optional alias also supported: INITIAL_SETUP_TOKEN
 # Optional isolated build dir (next.config.js): DMS_DIST_DIR=.next
 
-# SMTP Email Transport (src/lib/mailer.js â€” Nodemailer)
+# SMTP Email Transport (src/lib/mailer.js — Nodemailer)
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_SECURE=false
@@ -186,7 +192,7 @@ SMTP_SOCKET_TIMEOUT_MS=15000
 > Currency (`PKR` / `Rs.`) is configured in the MySQL `system_settings` table (seeded by the clean PKR SQL artifact), not via environment variables.  
 > **Password Recovery & TLS Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`). In `NODE_ENV=production`, `src/lib/mailer.js` enforces strict TLS certificate validation (`rejectUnauthorized: true`) and `requireTLS: true` for STARTTLS (port 587), rejecting plaintext fallback, and uses runtime `APP_URL` for reset links.  
 > `/api/setup` and `/api/auth/forgot-password` use shared MySQL `audit_logs` throttling across PM2 workers (with `TRUST_PROXY=true` / `x-real-ip` support) and should be fronted by `deploy/nginx-dms.conf` (`limit_req_zone`).  
-> Automated backup, health-check, logrotate, and rollback templates are provided in `deploy/backup-cron.sh`, `deploy/dms-backup.cron`, `deploy/health-check.sh`, `deploy/logrotate-dms`, and `deploy/rollback.sh` (local `backup_encrypted.js self-test` verified; live VPS execution pending Gate 5).
+> Automated backup, health-check, logrotate, and rollback templates are provided in `deploy/backup-cron.sh`, `deploy/dms-backup.cron`, `deploy/health-check.sh`, `deploy/logrotate-dms`, and `deploy/rollback.sh` (local `backup_encrypted.js self-test` verified; live VPS execution pending Gate 5). Note that `deploy/install-ubuntu.sh` in the tagged RC12 commit contains historical RC8 default variables (`EXPECTED_COMMIT`, `EXPECTED_SQL_SHA256`, `INIT_SQL`); before executing on the target Ubuntu VPS, override or update those three values to RC12 (`5cc26ffd15ec38886e3ad19ea97547918954a727`, `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1`, `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql`).
 
 ---
 

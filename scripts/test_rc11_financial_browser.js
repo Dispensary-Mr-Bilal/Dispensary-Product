@@ -68,6 +68,7 @@ async function launchChrome() {
     dev: await fingerprint('dispensary_erp'),
     clean9: await fingerprint('dispensary_erp_clean_client'),
     clean10: await fingerprint('dispensary_erp_rc10_clean_client'),
+    clean12: await fingerprint('dispensary_erp_rc12_clean_client'),
   };
   const iso = await createIsolatedEnv({ port: 3194, label: 'rc11finui' });
   const { adminConn } = require('./isolated_test_env');
@@ -181,13 +182,15 @@ async function launchChrome() {
     dev: await fingerprint('dispensary_erp'),
     clean9: await fingerprint('dispensary_erp_clean_client'),
     clean10: await fingerprint('dispensary_erp_rc10_clean_client'),
+    clean12: await fingerprint('dispensary_erp_rc12_clean_client'),
   };
   const diffs = {
     dev: diffFingerprints(before.dev, after.dev).length,
     clean9: diffFingerprints(before.clean9, after.clean9).length,
     clean10: diffFingerprints(before.clean10, after.clean10).length,
+    clean12: diffFingerprints(before.clean12, after.clean12).length,
   };
-  rec('PROTECTED_DB_UNCHANGED', diffs.dev === 0 && diffs.clean9 === 0 && diffs.clean10 === 0, JSON.stringify(diffs));
+  rec('PROTECTED_DB_UNCHANGED', diffs.dev === 0 && diffs.clean9 === 0 && diffs.clean10 === 0 && diffs.clean12 === 0, JSON.stringify(diffs));
   const passed = results.filter((r) => r.pass).length;
   const failed = results.filter((r) => !r.pass).length;
   console.log(`\nRC11_FINANCIAL_BROWSER_SUITE: ${passed}/${results.length} PASSED, ${failed} FAILED`);

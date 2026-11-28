@@ -22,6 +22,7 @@ async function main() {
     dev: await fingerprint('dispensary_erp'),
     clean9: await fingerprint('dispensary_erp_clean_client'),
     clean10: await fingerprint('dispensary_erp_rc10_clean_client'),
+    clean12: await fingerprint('dispensary_erp_rc12_clean_client'),
   };
 
   const isoDb = assertIsolatedDbName(`dms_iso_entfin_${Date.now()}`);
@@ -218,12 +219,14 @@ async function main() {
       dev: await fingerprint('dispensary_erp'),
       clean9: await fingerprint('dispensary_erp_clean_client'),
       clean10: await fingerprint('dispensary_erp_rc10_clean_client'),
+      clean12: await fingerprint('dispensary_erp_rc12_clean_client'),
     };
     const d1 = diffFingerprints(before.dev, after.dev);
     const d2 = diffFingerprints(before.clean9, after.clean9);
     const d3 = diffFingerprints(before.clean10, after.clean10);
-    console.log('PROTECTED_DB_DIFFS:', { dev: d1.length, clean9: d2.length, clean10: d3.length });
-    if (d1.length || d2.length || d3.length) process.exitCode = 1;
+    const d4 = diffFingerprints(before.clean12, after.clean12);
+    console.log('PROTECTED_DB_DIFFS:', { dev: d1.length, clean9: d2.length, clean10: d3.length, clean12: d4.length });
+    if (d1.length || d2.length || d3.length || d4.length) process.exitCode = 1;
   }
 }
 

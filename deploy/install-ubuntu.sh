@@ -6,9 +6,9 @@ set -euo pipefail
 APP_DIR="${APP_DIR:-/opt/dms/current}"
 DB_NAME="${DB_NAME:-dms_production}"
 DB_USER="${DB_USER:-dms_app_runtime}"
-EXPECTED_COMMIT="9c8aff9724fe53406c6f3df832a39ba5324103f0"
-EXPECTED_SQL_SHA256="30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb"
-INIT_SQL="backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql"
+EXPECTED_COMMIT="5cc26ffd15ec38886e3ad19ea97547918954a727"
+EXPECTED_SQL_SHA256="e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1"
+INIT_SQL="backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql"
 
 echo "[1/7] Verifying release commit and clean SQL artifact..."
 cd "$APP_DIR"
