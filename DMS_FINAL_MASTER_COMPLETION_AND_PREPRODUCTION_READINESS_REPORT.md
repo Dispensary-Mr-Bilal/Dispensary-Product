@@ -1,9 +1,9 @@
-# DMS — FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
+# DMS â€” FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
 
 **Document Code:** DMS-RPT-MASTER-2026-FINAL-RC11  
 **System Name:** Dispensary Management System (DMS)  
-**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.11` (Completed Financial UIs, Independent Reconciliation, Mandatory Period Gate & Production SMTP TLS; successor to `dms-v1.0.0-rc.10` `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`)  
-**Application Release State:** Release Candidate 11 — Complete Enterprise Financial ERP Verified; **Pending Accountant Gate 3 & Client Acceptance Gates 1–5 (0/5 Signed)**; Clean RC10/RC11 SQL Artifact `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` (`130,498` bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb`)  
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.12` (Enforced Financial Integrity, `patient_advance_refunds`, `reconciliation_approvals`, Fund Transfer `FOR UPDATE` Guards & 12-Workflow UI Verification; preserved RC11 `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10 `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9 `8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Application Release State:** Release Candidate 12 â€” Complete Enterprise Financial ERP Verified; **Pending Accountant Gate 3 & Client Acceptance Gates 1â€“5 (0/5 Signed)**; Clean RC12 SQL Artifact `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` (`134,882` bytes, SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1`)  
 **Preserved Historical Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
@@ -16,7 +16,7 @@
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 **Inspection & Verification Date:** November 27, 2026
-**Final Readiness Classification:** **Classification B — Conditional Readiness**
+**Final Readiness Classification:** **Classification B â€” Conditional Readiness**
 
 ---
 
@@ -85,7 +85,7 @@ All authorized RC9 technical work and verifications have been executed:
    - Total Automated Assertions: **169 / 169 PASSED (100%)**
 
 9. **Clean Build & Lint Validation**:
-   - `npm run lint`: `✔ No ESLint warnings or errors` (Exit code 0).
+   - `npm run lint`: `âœ” No ESLint warnings or errors` (Exit code 0).
    - `git diff --check`: 0 formatting or whitespace errors.
    - `npm run build`: Exit code 0, all 27 application routes and 60 backend API route files compiled cleanly.
 
@@ -94,8 +94,8 @@ All authorized RC9 technical work and verifications have been executed:
 ```
 ====================================================================================================
 FINAL READINESS CLASSIFICATION:
-CLASSIFICATION B — CONDITIONAL READINESS:
-DMS — TECHNICALLY PREPARED SUBJECT TO DOCUMENTED OUTSTANDING SECURITY,
+CLASSIFICATION B â€” CONDITIONAL READINESS:
+DMS â€” TECHNICALLY PREPARED SUBJECT TO DOCUMENTED OUTSTANDING SECURITY,
 INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 ====================================================================================================
 ```
@@ -123,25 +123,25 @@ INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 ## 3. Authoritative Dropdown Inventory (71 Selectors Across 17 Pages)
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│ DROPDOWN SELECTOR ARCHITECTURAL INVENTORY (RC8 DEDUPLICATED)           │
-├────────────────────────────────┬───────────────┬───────────────────────┤
-│ Selector Classification        │ Count         │ Technical Properties  │
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Dynamic Searchable Comboboxes  │      45       │ `SearchableSelect.js` │
-│                                │               │ - Non-animated        │
-│                                │               │ - Instant opening     │
-│                                │               │ - Downward default    │
-│                                │               │ - Top search input    │
-│                                │               │ - Portal z-index 100005│
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Static Fixed Enumerations      │      26       │ Native `<select>`     │
-│                                │               │ - Fixed small enums   │
-│                                │               │ - 2 to 5 options      │
-│                                │               │ - Non-relational      │
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Total Dropdown Selectors       │      71       │ 71/71 Browser Verified│
-└────────────────────────────────┴───────────────┴───────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ DROPDOWN SELECTOR ARCHITECTURAL INVENTORY (RC8 DEDUPLICATED)           â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Selector Classification        â”‚ Count         â”‚ Technical Properties  â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Dynamic Searchable Comboboxes  â”‚      45       â”‚ `SearchableSelect.js` â”‚
+â”‚                                â”‚               â”‚ - Non-animated        â”‚
+â”‚                                â”‚               â”‚ - Instant opening     â”‚
+â”‚                                â”‚               â”‚ - Downward default    â”‚
+â”‚                                â”‚               â”‚ - Top search input    â”‚
+â”‚                                â”‚               â”‚ - Portal z-index 100005â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Static Fixed Enumerations      â”‚      26       â”‚ Native `<select>`     â”‚
+â”‚                                â”‚               â”‚ - Fixed small enums   â”‚
+â”‚                                â”‚               â”‚ - 2 to 5 options      â”‚
+â”‚                                â”‚               â”‚ - Non-relational      â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Total Dropdown Selectors       â”‚      71       â”‚ 71/71 Browser Verifiedâ”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 The exhaustive deduplicated field-by-field verification register is persisted in:
@@ -152,17 +152,17 @@ The exhaustive deduplicated field-by-field verification register is persisted in
 ## 4. Database Environments & Clean Client Initialization
 
 ### 4.1. Identification & Distinction of Database Environments
-1. **Historical Local Client Database (`dispensary_erp_clean_client` — Contaminated / Do Not Deliver):**
+1. **Historical Local Client Database (`dispensary_erp_clean_client` â€” Contaminated / Do Not Deliver):**
    - Configured in local `.env.local`; migrated from 53 to **59 tables** and **66 foreign keys** (`backups/pre_rc8_migration_clean_client_1795805353281.sql.enc`).
    - Preserves **449 baseline configuration rows** and **0 users**, **but** contains **70 synthetic records across 19 operational tables** (including `4` `INV-TEST-*` invoices and `4` `JRN-TEST-*` journals) introduced by legacy `scripts/test-workflows.js` before test-isolation hardening. Preserved untouched as evidence (`backups/clean_client_contamination_evidence_1795861048703.sql.enc`, SHA-256 `d15701ba...`); **must not be delivered to the client**.
-2. **Original Development/Evaluation Database (`dispensary_erp` — Retained Separately):**
+2. **Original Development/Evaluation Database (`dispensary_erp` â€” Retained Separately):**
    - Retained separately and untouched (`dispensary_erp` preserved intact for historical/local evaluation reference only).
 3. **Complete Verified Credential-Free PKR Clean Initialization Artifact (`backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql`):**
    - Path: `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (**112,392 bytes**, SHA-256: `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`).
    - Restores all **59 MySQL tables** and **66 foreign keys** with **exactly 449 baseline rows** (`role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and **54 empty operational tables** (0 users, 0 sessions, 0 logs, 0 clinical/IPD records).
-4. **Proposed Fresh Clean RC10 Client Database (`dispensary_erp_rc10_clean_client` — Pending Sponsor Authorization):**
+4. **Proposed Fresh Clean RC10 Client Database (`dispensary_erp_rc10_clean_client` â€” Pending Sponsor Authorization):**
    - Dedicated fresh empty database to be provisioned from the verified clean artifact (`30bf46cb...`) and approved additive migration `003` upon explicit authorization.
-5. **Historical 53-Table PKR & RC3 SQL Artifacts (Historical Only — Do Not Use for Fresh RC9/RC10):**
+5. **Historical 53-Table PKR & RC3 SQL Artifacts (Historical Only â€” Do Not Use for Fresh RC9/RC10):**
    - RC4/RC7 53-table artifact: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
    - RC3 artifact: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
 6. **Isolated Automated Test Databases (`dms_iso_*`):**
@@ -181,27 +181,27 @@ The exhaustive deduplicated field-by-field verification register is persisted in
 - **Total Baseline Rows:** **Exactly 449 rows**
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│ CLEAN CLIENT INITIALIZATION ARTIFACT BASELINE BREAKDOWN                │
-├────────────────────────────────┬───────────────┬───────────────────────┤
-│ Populated Baseline Table       │ Row Count     │ Table Purpose         │
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ `role_permissions`             │      400      │ Authoritative RBAC    │
-│ `roles`                        │       15      │ Canonical System Roles│
-│ `chart_of_accounts`            │       22      │ General Ledger Heads  │
-│ `system_settings`              │       11      │ Neutral Config (Rs.)  │
-│ `branches`                     │        1      │ Default Main Branch   │
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Total Populated Baseline Rows  │      449      │ Master Baseline Rows  │
-├────────────────────────────────┼───────────────┼───────────────────────┤
-│ `users`                        │        0      │ Zero Client Users     │
-│ `user_sessions`                │        0      │ Zero Active Sessions  │
-│ `login_attempts`               │        0      │ Zero Prior Logins     │
-│ `audit_logs`                   │        0      │ Zero Prior Audits     │
-│ `departments`                  │        0      │ Awaiting Onboarding   │
-│ `designations`                 │        0      │ Awaiting Onboarding   │
-│ Operational Tables (48)        │        0      │ Zero Mock Records     │
-└────────────────────────────────┴───────────────┴───────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ CLEAN CLIENT INITIALIZATION ARTIFACT BASELINE BREAKDOWN                â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Populated Baseline Table       â”‚ Row Count     â”‚ Table Purpose         â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ `role_permissions`             â”‚      400      â”‚ Authoritative RBAC    â”‚
+â”‚ `roles`                        â”‚       15      â”‚ Canonical System Rolesâ”‚
+â”‚ `chart_of_accounts`            â”‚       22      â”‚ General Ledger Heads  â”‚
+â”‚ `system_settings`              â”‚       11      â”‚ Neutral Config (Rs.)  â”‚
+â”‚ `branches`                     â”‚        1      â”‚ Default Main Branch   â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Total Populated Baseline Rows  â”‚      449      â”‚ Master Baseline Rows  â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ `users`                        â”‚        0      â”‚ Zero Client Users     â”‚
+â”‚ `user_sessions`                â”‚        0      â”‚ Zero Active Sessions  â”‚
+â”‚ `login_attempts`               â”‚        0      â”‚ Zero Prior Logins     â”‚
+â”‚ `audit_logs`                   â”‚        0      â”‚ Zero Prior Audits     â”‚
+â”‚ `departments`                  â”‚        0      â”‚ Awaiting Onboarding   â”‚
+â”‚ `designations`                 â”‚        0      â”‚ Awaiting Onboarding   â”‚
+â”‚ Operational Tables (48)        â”‚        0      â”‚ Zero Mock Records     â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ---
@@ -232,7 +232,7 @@ The frozen RBAC baseline (`dms-rbac-v1.0.0`, commit `4d265328cebe760aff408759f22
 - **Financial Ledger & Accounting:** Strictly restricted to `Accountant`. Doctors, Nurses, Receptionists, and Cashiers receive `403 Forbidden` if attempting to post manual journal vouchers or modify the Chart of Accounts.
 - **Auditor Authority:** Strictly read-only across all modules. All write, update, and delete actions return `403 Forbidden`.
 
-### 5.3. Historical RC3/RC4 Dependency Security Assessment (Superseded & Remediated in RC6/RC7 — Now 0 Vulnerabilities)
+### 5.3. Historical RC3/RC4 Dependency Security Assessment (Superseded & Remediated in RC6/RC7 â€” Now 0 Vulnerabilities)
 
 > [!NOTE]
 > **Historical Reference Only:** The 10-finding table below records the prior RC3/RC4 audit on `next@14.2.18` / `zod@3.23.8`. In RC6/RC7 (`dms-v1.0.0-rc.7`), the application was upgraded to `next@16.4.6`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`, reducing `npm audit --json` and `npm audit --omit=dev --json` to **0 vulnerabilities** across 488 packages.
@@ -270,7 +270,7 @@ To eliminate reporting conflation between regression suite assertions, static in
 | **10** | Secondary CRUD & Multi-Worker Setup | `scripts/test_remaining_api_crud.js` (RC8 worktree) | **38 / 38 PASS** |
 | **11** | End-to-End Workflows (Isolated DB) | `scripts/test-workflows.js` (RC8 worktree) | **28 / 28 PASS** |
 | **12** | Browser Dropdowns (Deduplicated 71) | `test_dropdowns_individual_browser.js` (**59/59** RC8 worktree) + `test_remaining_12_dropdowns_browser.js` (**23/24** RC8 worktree) + `test_inpatient_lifecycle_and_nat20.js` (**2** Transfer + `NAT-20`) | **71 / 71 Verified** |
-| **13** | Large Dataset Search & PDF Smoke | `test_large_dataset_dropdown.js` (`2.995ms`–`4.646ms`) & `test_pdf_smoke.js` (**13/13**) | **PASS** |
+| **13** | Large Dataset Search & PDF Smoke | `test_large_dataset_dropdown.js` (`2.995ms`â€“`4.646ms`) & `test_pdf_smoke.js` (**13/13**) | **PASS** |
 | **14** | Encrypted Backup & Clean Baseline | `backup_encrypted.js self-test` & `verify_zero_dollars.js` (`0` `$`) | **PASS** |
 | **15** | Workspace-Only Supplementary Checks | `verify_final_release_gate.js` (**42/42**, SHA-256 `e4e28b...`) & `verify_db_baseline_integrity.js` (**59 tbls, 66 FKs**, SHA-256 `e2b3eb...`) | **PASS** |
 

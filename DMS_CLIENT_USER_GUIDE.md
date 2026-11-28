@@ -3,7 +3,7 @@
 **Document ID:** DMS-DOC-USR-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
@@ -32,7 +32,7 @@ DMS (Dispensary Management System) is an enterprise healthcare management system
 - **Selector Infrastructure:** 81 audited dropdown selectors across 17 pages (52 dynamic searchable comboboxes + 29 static enumeration selectors, including 10 RC11 financial UI controls).
 - **Canonical Roles:** Exactly 15 system roles governing 400 granular RBAC permissions.
 - **Currency Standard:** Pakistani Rupee (`PKR`, `Rs.`, `en-PK`) formatted with 2 decimals (e.g. `Rs. 1,500.00`).
-- **Database Architecture:** 73 relational tables, 79 foreign key constraints, 31 Chart of Accounts ledger codes (22 base + 9 RC10 accrual/contra/revenue/expense accounts).
+- **Database Architecture:** 75 relational tables, 83 foreign key constraints, 31 Chart of Accounts ledger codes (22 base + 9 RC10 accrual/contra/revenue/expense accounts).
 
 ### 1.2. The 15 Canonical System Roles
 DMS recognizes exactly 15 canonical roles with strict separation of clinical, financial, diagnostic, and administrative responsibilities:

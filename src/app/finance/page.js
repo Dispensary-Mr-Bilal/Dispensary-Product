@@ -567,11 +567,24 @@ export default function FinancePage() {
           <div className="space-y-4">
             <Card noPadding>
               <div className="p-4 border-b border-slate-200 dark:border-navy-700 text-xs font-bold flex flex-wrap gap-2 justify-between items-center">
-                <span>11-Area Automated Subledger-to-GL Reconciliation</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>11-Area Automated Subledger-to-GL Reconciliation</span>
+                  {reconciliation.statusCounts && (
+                    <div className="flex flex-wrap gap-1 font-normal text-[11px]">
+                      <Badge variant="success">Reconciled: {reconciliation.statusCounts.reconciled}</Badge>
+                      <Badge variant={reconciliation.statusCounts.variance > 0 ? 'danger' : 'secondary'}>Variance: {reconciliation.statusCounts.variance}</Badge>
+                      <Badge variant={reconciliation.statusCounts.notConfigured > 0 ? 'warning' : 'secondary'}>Not Configured: {reconciliation.statusCounts.notConfigured}</Badge>
+                      <Badge variant={reconciliation.statusCounts.notReconciled > 0 ? 'warning' : 'secondary'}>Not Reconciled: {reconciliation.statusCounts.notReconciled}</Badge>
+                      {reconciliation.statusCounts.approvedNotApplicable > 0 && (
+                        <Badge variant="secondary">Approved N/A: {reconciliation.statusCounts.approvedNotApplicable}</Badge>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
                   <input type="date" value={reconAsOf} onChange={(e) => handleFilterReconciliation(e.target.value)} className="px-2 py-1 border rounded text-xs font-normal" />
                   <Button variant="outline" size="xs" onClick={() => { setError(''); setIsBankRecModalOpen(true); }}>+ Bank Reconciliation</Button>
-                  <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'ATTENTION / VARIANCE'}</Badge>
+                  <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'INCOMPLETE / ATTENTION'}</Badge>
                 </div>
               </div>
               <div className="overflow-x-auto">

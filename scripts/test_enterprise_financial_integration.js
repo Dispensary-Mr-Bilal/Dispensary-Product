@@ -39,6 +39,7 @@ async function main() {
     await root.query(`CREATE DATABASE \`${isoDb}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     await root.query(`USE \`${isoDb}\`; ${fs.readFileSync(path.join(__dirname, '..', 'backups', 'dms_clean_client_initialization_pkr_rc8_1795805353281.sql'), 'utf8')}`);
     await root.query(`USE \`${isoDb}\`; ${fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'migrations', '003_enterprise_financial_architecture.sql'), 'utf8')}`);
+    await root.query(`USE \`${isoDb}\`; ${fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'migrations', '004_patient_advance_refunds_and_reconciliation.sql'), 'utf8')}`);
     for (const h of ['localhost', '127.0.0.1']) {
       await root.query(`CREATE USER ?@? IDENTIFIED BY ?`, [dbUser, h, dbPass]);
       await root.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON \`${isoDb}\`.* TO ?@?`, [dbUser, h]);

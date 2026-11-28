@@ -1,9 +1,9 @@
-# DMS — FINANCIAL & INVENTORY RECONCILIATION & ACCOUNTANT POLICY REPORT
+# DMS â€” FINANCIAL & INVENTORY RECONCILIATION & ACCOUNTANT POLICY REPORT
 
 **Document ID:** `DMS-FIN-REC-2026-011-RC11`  
-**System:** DMS — Dispensary Management System  
-**Authoritative Release:** `dms-v1.0.0-rc.11` (Enterprise Financial UI, Reconciliation & Security Completion; preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)  
-**Clean Client Database:** `dispensary_erp_rc10_clean_client` (73 tables, 79 FKs, 31 COA accounts, 458 essential rows, 68 empty tables, 0 operational records; SQL artifact `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql`, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb`)  
+**System:** DMS â€” Dispensary Management System  
+**Authoritative Release:** `dms-v1.0.0-rc.12` (Enterprise Financial Integrity, Advance Refund Subledger & Reconciliation Closure; preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Clean Client Database:** `dispensary_erp_rc12_clean_client` (75 tables, 83 FKs, 31 COA accounts, 458 essential rows, 70 empty tables, 0 operational records; SQL artifact `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql`, SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1`)  
 **Currency Localization:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2-decimal precision)  
 **Accountant Gate 3 Status:** **PENDING AUTHORIZED ACCOUNTANT REVIEW & SIGN-OFF (UNSIGNED)**
 
@@ -59,10 +59,10 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 
 | Workflow | Source API & Function | Posting Timing | Debit Account | Credit Account | Atomicity & Controls | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **OPD / Lab / Procedure / Consolidated Invoices** | `POST /api/billing/invoices` (`postInvoiceAccrualJournal`) | At invoice finalization | `1030` Accounts Receivable | `4010`–`4060` (line-item proportional) + `2030` (active tax only) | `withTransaction`, `idempotency_key`, inactive `tax_codes` blocked (`400`) | **Automated & Verified** |
+| **OPD / Lab / Procedure / Consolidated Invoices** | `POST /api/billing/invoices` (`postInvoiceAccrualJournal`) | At invoice finalization | `1030` Accounts Receivable | `4010`â€“`4060` (line-item proportional) + `2030` (active tax only) | `withTransaction`, `idempotency_key`, inactive `tax_codes` blocked (`400`) | **Automated & Verified** |
 | **IPD Discharge Invoice** | `PATCH /api/operations/admissions` (`action='discharge'`) | At discharge | `1030` Accounts Receivable | `4050` IPD Room & Bed Revenue | `withTransaction`, `FOR UPDATE`, bed released | **Automated & Verified** |
 | **Partial & Full Payments** | `POST /api/billing/payments` (`postJournalEntry`) | At payment receipt | `1010` (Cash) or `1020` (Bank/Card) | `1030` (if accrued) / `40xx` (legacy unaccrued) | `FOR UPDATE`, overpayment blocked (`400`), `idempotency_key` | **Automated & Verified** |
-| **Credit Notes & Refunds** | `POST /api/billing/credit-notes`, `POST /api/billing/refunds` | At approval / issuance | `4010`–`4060` | `1030` (credit note) / `1010`\|`1020` (refund) | `FOR UPDATE`, Separation of Duties | **Automated & Verified** |
+| **Credit Notes & Refunds** | `POST /api/billing/credit-notes`, `POST /api/billing/refunds` | At approval / issuance | `4010`â€“`4060` | `1030` (credit note) / `1010`\|`1020` (refund) | `FOR UPDATE`, Separation of Duties | **Automated & Verified** |
 | **Goods Received Notes (GRN)** | `POST /api/procurement/grn` (`postJournalEntry`) | At GRN receipt | `1040` Pharmacy Inventory | `2010` Accounts Payable | `withTransaction`, increments `suppliers.balance` & `medicine_batches` | **Automated & Verified** |
 | **Supplier Payment Settlement** | `POST /api/procurement/suppliers/payments` | At settlement | `2010` Accounts Payable | `1010` or `1020` | `FOR UPDATE`, decrements `suppliers.balance`, overpayment blocked (`400`) | **Automated & Verified** |
 | **Pharmacy Dispensing & Perpetual COGS** | `POST /api/pharmacy/dispense` | At dispense | `5010` COGS (`purchase_rate * qty`) + `1030` (invoice) | `1040` Inventory + `4020` Sales | `FOR UPDATE`, FEFO, blocks expired batches, `stock_ledger` | **Automated & Verified** |
@@ -71,8 +71,8 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 | **Operating Expenses** | `POST /api/finance/expenses` | At expense entry | Selected `5xxx` account | `1010` or `1020` | `withTransaction` + balanced journal | **Automated & Verified** |
 | **Asset Capitalization & Depreciation** | `POST/PATCH /api/assets` | At acquisition / depreciation | `1510`\|`1520` (acq), `5050` (dep) | `1020` (acq), `1590` Accum. Depr. (dep) | Duplicate period depreciation blocked (`400`) | **Automated & Verified** |
 | **Payroll Accrual & Settlement** | `PATCH /api/hr/payroll` (`approve` / `pay`) | At approval & payout | `5020` (approve), `2020` (pay) | `2020` + `2050` (approve), `1020` (pay) | `hr:approve` RBAC, `withTransaction` | **Automated & Verified** |
-| **Manual Journals, Transfers & Opening Balances** | `POST/PATCH /api/finance/journals`, `/transfers`, `/periods` | At posting | User-specified / `1010`↔`1020` | User-specified / `1010`↔`1020` | Period lock enforced, `DELETE` returns `403`, reversal via `PATCH` | **Automated & Verified** |
-| **Statements & 11-Area Reconciliation** | `GET /api/finance/statements`, `GET /api/finance/reconciliation` | Read-only query | N/A | N/A | TB, P&L, Balance Sheet, Cash Flow, AR/AP aging, 11-area checks | **Implemented (See §4.5)** |
+| **Manual Journals, Transfers & Opening Balances** | `POST/PATCH /api/finance/journals`, `/transfers`, `/periods` | At posting | User-specified / `1010`â†”`1020` | User-specified / `1010`â†”`1020` | Period lock enforced, `DELETE` returns `403`, reversal via `PATCH` | **Automated & Verified** |
+| **Statements & 11-Area Reconciliation** | `GET /api/finance/statements`, `GET /api/finance/reconciliation` | Read-only query | N/A | N/A | TB, P&L, Balance Sheet, Cash Flow, AR/AP aging, 11-area checks | **Implemented (See Â§4.5)** |
 
 ---
 
@@ -92,13 +92,13 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 | **10** | **Payroll Accrual & Settlement (`2020`/`2050`)** | **Resolved & Verified** | `ENT-05`, `FIN-PAYROLL-ACCR` PASS | Approve accrues `2020`, Pay clears `2020` |
 | **11** | **Automated Financial Statements** | **Resolved & Verified** | `ENT-06`, `FIN-STATEMENTS` PASS | TB, P&L, BS, Cash Flow, AR/AP aging |
 | **12** | **11-Area Subledger Reconciliation** | **Resolved & Verified (Independent)** | `FIN-RECON-DETECT` (`AP` variance caught), `UI-FIN-RECON` | Area #4 (`1050`) `NOT_CONFIGURED`; Area #10 (`1010`) independent cash movements; Area #11 (`1020`) `bank_reconciliations` (`NOT_RECONCILED` until statement saved) |
-| **13** | **Consolidated Line-Item Allocation** | **Resolved & Verified** | `ENT-01`, `FIN-REV-AR` PASS | `allocateProportional()` across `4010`–`4060` |
+| **13** | **Consolidated Line-Item Allocation** | **Resolved & Verified** | `ENT-01`, `FIN-REV-AR` PASS | `allocateProportional()` across `4010`â€“`4060` |
 | **14** | **Tax Liability Treatment (`2030`)** | **Resolved & Verified (Inactive Default)** | `ENT-04`, `SEC-TAX-RBAC` PASS | `tax_codes` ships with `0` active rows pending Gate 3 |
 
 ### 3.1 Explicit 4-Way Scope Classification Summary
 - **Confirmed Reconciliation / Policy-Critical Items (Require Accountant Decision Before Go-Live):** Item **#4** (Supplier Payment Settlement vs. `2010` AP subledger), Item **#14** (Nonzero Tax Liability `2030` separation if tax > 0 is enabled), Item **#3** (Perpetual vs. Periodic Pharmacy COGS `5010`/`1040`), Item **#13** (Mixed-Service Consolidated Invoice line-item allocation).
 - **Accounting-Policy-Dependent Items:** Item **#1** (Cash vs. Accrual AR `1030`), Item **#2** (Dedicated IPD revenue head vs. `4010`), Item **#10** (Cash vs. `2020` Payroll Accrual).
-- **Optional Future Enhancements (If Manual GL Approved):** Items **#5** (Patient Advances), **#6–#7** (Expired/Damaged Write-Off & Adjustments UI), **#8–#9** (Automated Asset Capitalization & Depreciation `5050`), **#11–#12** (Automated Balance Sheet & Subledger Reconciliation UI).
+- **Optional Future Enhancements (If Manual GL Approved):** Items **#5** (Patient Advances), **#6â€“#7** (Expired/Damaged Write-Off & Adjustments UI), **#8â€“#9** (Automated Asset Capitalization & Depreciation `5050`), **#11â€“#12** (Automated Balance Sheet & Subledger Reconciliation UI).
 
 ### 3.2 Practical Manual Operating Procedure (Where Manual GL Is Approved)
 1. **Do Not Duplicate Automated Postings:** Never post manual journals in `/finance` for Patient Payments (`POST /api/billing/payments`), Refunds (`POST /api/billing/refunds`), GRNs (`POST /api/procurement/grn`), Expenses (`POST /api/finance/expenses`), or Payroll Payouts (`PATCH /api/hr/payroll`).
@@ -111,7 +111,7 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 | # | Policy Area | Current Implemented Behavior | Decision Options for Client Accountant |
 | :--- | :--- | :--- | :--- |
 | **1** | **Cash vs. Accrual Accounting** | Cash/collection-basis GL (`invoices` = memo receivable until paid) | `[ ] Approve Cash-Basis` / `[ ] Require Accrual-Basis` |
-| **2** | **Invoice-Time vs. Payment-Time Revenue** | Revenue (`4010`–`4040`) credited at `POST /api/billing/payments` | `[ ] Approve Payment-Time` / `[ ] Require Invoice-Time` |
+| **2** | **Invoice-Time vs. Payment-Time Revenue** | Revenue (`4010`â€“`4040`) credited at `POST /api/billing/payments` | `[ ] Approve Payment-Time` / `[ ] Require Invoice-Time` |
 | **3** | **Accounts Receivable (`1030`)** | Tracked on `invoices.balance_amount`; `1030` at `Rs. 0.00` | `[ ] Approve Subledger AR` / `[ ] Require GL 1030 Posting` |
 | **4** | **IPD Revenue Classification** | `'ipd'` payments credit `4010` | `[ ] Approve 4010` / `[ ] Add Dedicated IPD Account` |
 | **5** | **Periodic vs. Perpetual Inventory** | FEFO `stock_ledger` active; COGS (`5010`/`1040`) manual | `[ ] Approve Periodic Manual COGS` / `[ ] Require Perpetual Auto-COGS` |
@@ -125,7 +125,7 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 
 ## 4.5 Critical Operational Reconciliation & Duplicate-Posting Controls (Section 3 Focus)
 
-1. **Supplier Balance vs. GL Payable (`2010`):** `POST /api/procurement/grn` atomically increments `suppliers.balance` and posts `Dr 1040 / Cr 2010`. Because no dedicated supplier payment API exists yet, settling a supplier via manual journal (`Dr 2010 / Cr 1020`) updates GL `2010` without decrementing `suppliers.balance` — a dedicated settlement endpoint is required if subledger AP aging must stay synchronized automatically.
+1. **Supplier Balance vs. GL Payable (`2010`):** `POST /api/procurement/grn` atomically increments `suppliers.balance` and posts `Dr 1040 / Cr 2010`. Because no dedicated supplier payment API exists yet, settling a supplier via manual journal (`Dr 2010 / Cr 1020`) updates GL `2010` without decrementing `suppliers.balance` â€” a dedicated settlement endpoint is required if subledger AP aging must stay synchronized automatically.
 2. **Nonzero Tax Classification (`2030`):** When `tax_amount > 0` on an invoice, `POST /api/billing/payments` currently credits the full collected amount to `40xx` rather than splitting tax into `2030 Taxes Payable`.
 3. **Inventory Valuation (`1040` / `5010`):** `POST /api/pharmacy/dispense` updates `medicine_batches` and `stock_ledger` accurately via FEFO; periodic COGS/inventory write-off journals (`Dr 5010 / Cr 1040`) are required unless perpetual auto-COGS is authorized.
 4. **Mixed-Service Consolidated Invoices:** `POST /api/billing/payments` routes the entire payment by header `invoices.invoice_type`; proportional line-item allocation (`invoice_items.item_type`) is required if mixed-department invoices are billed together.
@@ -143,7 +143,7 @@ All **31 seeded accounts** (`22` base + `9` RC10 extensions) in `chart_of_accoun
 
 ## 6. RC10 Enterprise Financial Implementation Summary (All 12 Approved Requirements)
 
-Under `dms-v1.0.0-rc.10`, all 12 financial architecture requirements from `DMS_ENTERPRISE_FINANCIAL_ARCHITECTURE_SPEC.md` (`DMS-FIN-ARCH-2026-010-PROPOSED`) and Migration `003` (`src/lib/migrations/003_enterprise_financial_architecture.sql`) are implemented and verified in `dispensary_erp_rc10_clean_client` (73 tables, 79 FKs, 31 COA accounts):
+Under `dms-v1.0.0-rc.12`, all 12 financial architecture requirements from `DMS_ENTERPRISE_FINANCIAL_ARCHITECTURE_SPEC.md` (`DMS-FIN-ARCH-2026-010-PROPOSED`) and Migrations `003` & `004` (`src/lib/migrations/003_enterprise_financial_architecture.sql`, `src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql`) are implemented and verified in `dispensary_erp_rc12_clean_client` (75 tables, 83 FKs, 31 COA accounts):
 
 1. **9 COA Extensions Seeded (`Rs. 0.00`):** `1039` Allowance for Doubtful Accounts, `1590` Accumulated Depreciation, `2040` Patient Advances / Deposits, `2050` Payroll Tax & Deductions Payable, `3020` Opening Balance Equity, `4050` Inpatient (IPD) Revenue, `4060` Operation Theater (OT) & Surgery Revenue, `5080` Inventory Write-off & Shrinkage Expense, `5090` Bad Debt Expense.
 2. **Automated Accrual & Perpetual Accounting:**

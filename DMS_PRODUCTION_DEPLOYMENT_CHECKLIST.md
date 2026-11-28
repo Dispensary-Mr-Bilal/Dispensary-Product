@@ -1,18 +1,18 @@
-# PRE-PRODUCTION RUNBOOK — NOT AUTHORIZED FOR EXECUTION
+# PRE-PRODUCTION RUNBOOK â€” NOT AUTHORIZED FOR EXECUTION
 
 > [!WARNING]
-> **PRE-PRODUCTION STAGING REFERENCE ONLY — NOT AUTHORIZED FOR EXECUTION**
+> **PRE-PRODUCTION STAGING REFERENCE ONLY â€” NOT AUTHORIZED FOR EXECUTION**
 > This document is a technical runbook and pre-production staging reference for **Dispensary Management System (DMS)**.
 > Execution of production deployment commands against live environments is **STRICTLY PROHIBITED** until formal Client Acceptance Sign-Off has been executed and Gate 5 ("Authorization for Production Deployment") has been officially signed.
 
 ---
 
-# DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
+# DMS â€” PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
 **Document ID:** DMS-OPS-DEP-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
@@ -65,9 +65,9 @@ git status --short
 git rev-parse HEAD
 git rev-parse "dms-v1.0.0-rc.10^{commit}"
 
-# 3. Verify complete RC10 PKR initialization artifact checksum (73 tables, 79 FKs, 31 COA)
-sha256sum backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql
-# Expected: d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb
+# 3. Verify complete RC12 PKR initialization artifact checksum (75 tables, 83 FKs, 31 COA)
+sha256sum backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql
+# Expected: e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1
 ```
 
 ---
@@ -87,34 +87,36 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON dms_production.* TO 'dms_app_runtime'@'l
 FLUSH PRIVILEGES;
 EXIT;
 
-# 3. For FRESH RC10 installations ONLY (NEVER restore an empty initialization artifact over genuine operational records):
-mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql
-# Expected file size: 130498 bytes
-# Expected SHA-256: d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb
+# 3. For FRESH RC12 installations ONLY (NEVER restore an empty initialization artifact over genuine operational records):
+mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql
+# Expected file size: 134882 bytes
+# Expected SHA-256: e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1
 
 # ---------------------------------------------------------------------------
 # SEPARATE INSTALLATION & MIGRATION PATHS (VERIFY ACTUAL SCHEMA BEFORE RUNNING)
 # Do NOT rely solely on table counts; inspect existing columns, ENUMs, and migration state.
 # Always create an AES-256-GCM pre-migration backup first (`scripts/backup_encrypted.js`).
 # ---------------------------------------------------------------------------
-# Path 1 — Fresh RC10 Installation (0 existing tables):
-#   Restore `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` directly.
-#   Produces 73 tables, 79 FKs, 31 COA accounts (Rs. 0.00), 15 roles, 400 permissions,
-#   11 system_settings, 1 branch (458 essential rows; 68 empty tables; 0 users/sessions/tokens/tax_codes).
+# Path 1 â€” Fresh RC12 Installation (0 existing tables):
+#   Restore `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` directly.
+#   Produces 75 tables, 83 FKs, 31 COA accounts (Rs. 0.00), 15 roles, 400 permissions,
+#   11 system_settings, 1 branch (458 essential rows; 70 empty tables; 0 users/sessions/tokens/tax_codes).
 #
-# Path 2 — Existing Legacy 53-Table Installation (Approved Migration Required):
-#   Verify schema lacks inpatient & RC10 financial tables, take encrypted backup, then apply in exact order:
+# Path 2 â€” Existing Legacy 53-Table Installation (Approved Migration Required):
+#   Verify schema lacks inpatient & RC10/RC12 financial tables, take encrypted backup, then apply in exact order:
 #     mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
 #     mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
 #     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
+#     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
-# Path 3 — Existing RC8/RC9 59-Table Installation (Approved Financial Migration Required):
-#   Verify 59 tables + 'ipd' in invoices.invoice_type and absence of RC10 tables, take encrypted backup, then apply:
+# Path 3 â€” Existing RC8/RC9 59-Table Installation (Approved Financial Migration Required):
+#   Verify 59 tables + 'ipd' in invoices.invoice_type and absence of RC10/RC12 tables, take encrypted backup, then apply:
 #     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
-#   (Reproducibility verified: RC8 59-table SQL + Migration 003 produces exact 73-table / 79-FK / 0-col-diff schema.)
+#     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
-# Path 4 — Existing RC10 73-Table Installation:
-#   Verify 73 tables, 79 FKs, 31 COA accounts, and 'consolidated' in invoices.invoice_type; NO repeated migration needed.
+# Path 4 â€” Existing RC10/RC11 73-Table Installation (Additive RC12 Migration):
+#   Verify 73 tables, 79 FKs, 31 COA accounts, take encrypted backup, then apply:
+#     mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 #
 # Partial migration recovery: MySQL DDL commits implicitly; if a migration fails mid-way, restore from the
 # verified encrypted pre-migration backup rather than blindly rerunning (never run destructive rollback over posted GL data).
@@ -132,11 +134,11 @@ SELECT 'branches', COUNT(*) FROM branches UNION ALL
 SELECT 'users', COUNT(*) FROM users UNION ALL
 SELECT 'tax_codes', COUNT(*) FROM tax_codes;
 "
-# Expected Fresh RC10: 73 tables, 79 FKs, 'ipd' and 'consolidated' in invoice_type, role_permissions: 400, roles: 15, chart_of_accounts: 31 (all Rs. 0.00), system_settings: 11, branches: 1, users: 0, tax_codes: 0
+# Expected Fresh RC12: 75 tables, 83 FKs, 'ipd' and 'consolidated' in invoice_type, role_permissions: 400, roles: 15, chart_of_accounts: 31 (all Rs. 0.00), system_settings: 11, branches: 1, users: 0, tax_codes: 0
 ```
 
 > [!NOTE]
-> **Historical Artifacts (Do Not Use for Fresh RC10):** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, RC8/RC9) and `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (53 tables, RC3–RC7) are retained strictly as historical evidence.  
+> **Historical Artifacts (Do Not Use for Fresh RC10):** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, RC8/RC9) and `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (53 tables, RC3â€“RC7) are retained strictly as historical evidence.  
 > **External Infrastructure Disclaimer:** Linux host provisioning, Nginx TLS 1.3 certificates, firewall rules, authorized SMTP delivery, off-site encrypted backup replication, and live monitoring/alerting are external prerequisites not yet provisioned or verified in live production.
 
 ---
@@ -168,7 +170,7 @@ SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 # Optional alias also supported: INITIAL_SETUP_TOKEN
 # Optional isolated build dir (next.config.js): DMS_DIST_DIR=.next
 
-# SMTP Email Transport (src/lib/mailer.js — Nodemailer)
+# SMTP Email Transport (src/lib/mailer.js â€” Nodemailer)
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_SECURE=false

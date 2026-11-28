@@ -91,15 +91,21 @@ export async function GET(request) {
       `SELECT COALESCE(SUM(amount), 0) AS s FROM supplier_payments WHERE payment_method = 'cash' AND payment_date <= ?`,
       [effAsOf]
     );
-    const [cashAdv] = await query(
-      `SELECT COALESCE(SUM(original_amount - refunded_amount), 0) AS s FROM patient_advances WHERE payment_method = 'cash' AND collection_date <= ?`,
+    const [cashAdvCol] = await query(
+      `SELECT COALESCE(SUM(original_amount), 0) AS s FROM patient_advances WHERE payment_method = 'cash' AND collection_date <= ?`,
+      [effAsOf]
+    );
+    const [cashAdvRef] = await query(
+      `SELECT COALESCE(SUM(refund_amount), 0) AS s FROM patient_advance_refunds WHERE payment_method = 'cash' AND refund_date <= ?`,
       [effAsOf]
     );
     const [cashTrf] = await query(
       `SELECT
-         COALESCE(SUM(CASE WHEN to_account_code = '1010' THEN amount ELSE 0 END), 0) -
-         COALESCE(SUM(CASE WHEN from_account_code = '1010' THEN amount ELSE 0 END), 0) AS s
-       FROM fund_transfers WHERE transfer_date <= ?`,
+         COALESCE(SUM(CASE WHEN ft.to_account_code = '1010' THEN ft.amount ELSE 0 END), 0) -
+         COALESCE(SUM(CASE WHEN ft.from_account_code = '1010' THEN ft.amount ELSE 0 END), 0) AS s
+       FROM fund_transfers ft
+       LEFT JOIN journal_entries je ON ft.journal_entry_id = je.id
+       WHERE ft.transfer_date <= ? AND (ft.journal_entry_id IS NULL OR je.status = 'posted')`,
       [effAsOf]
     );
     const [openShiftCash] = await query(
@@ -108,8 +114,9 @@ export async function GET(request) {
     const independentCash = round2(
       Number(cashOB.s || 0) +
       Number(cashPay.s || 0) +
-      Number(cashAdv.s || 0) +
+      Number(cashAdvCol.s || 0) +
       Number(cashTrf.s || 0) -
+      Number(cashAdvRef.s || 0) -
       Number(cashExp.s || 0) -
       Number(cashSup.s || 0)
     );
@@ -138,6 +145,15 @@ export async function GET(request) {
        ORDER BY br.statement_date DESC, br.id DESC LIMIT 20`
     );
 
+    const approvalRows = await query(
+      `SELECT ra.*, u.full_name AS approved_by_name
+       FROM reconciliation_approvals ra
+       LEFT JOIN users u ON ra.approved_by = u.id
+       WHERE ra.is_active = 1`
+    );
+    const approvalMap = new Map(approvalRows.map((r) => [r.account_code, r]));
+    const consumablesApproval = approvalMap.get('1050');
+
     let areas = [
       { id: 1, area: 'Patient Receivables', accountCode: '1030', subledgerBalance: round2(arSub.s), glBalance: gl.get('1030') || 0 },
       { id: 2, area: 'Supplier Payables', accountCode: '2010', subledgerBalance: round2(apSub.s), glBalance: gl.get('2010') || 0 },
@@ -148,8 +164,10 @@ export async function GET(request) {
         accountCode: '1050',
         subledgerBalance: null,
         glBalance: gl.get('1050') || 0,
-        note: 'Independent general consumables subledger not configured',
-        forcedStatus: 'NOT_CONFIGURED',
+        note: consumablesApproval
+          ? `Approved N/A by ${consumablesApproval.approved_by_name || 'Accountant'}: ${consumablesApproval.reason}`
+          : 'Independent general consumables subledger not configured',
+        forcedStatus: consumablesApproval ? 'APPROVED_NOT_APPLICABLE' : 'NOT_CONFIGURED',
       },
       { id: 5, area: 'Patient Advances', accountCode: '2040', subledgerBalance: round2(advSub.s), glBalance: gl.get('2040') || 0 },
       { id: 6, area: 'Outstanding Payroll', accountCode: '2020', subledgerBalance: round2(paySub.s), glBalance: gl.get('2020') || 0 },
@@ -185,13 +203,22 @@ export async function GET(request) {
       areas = areas.filter((a) => a.accountCode.includes(accountFilter));
     }
 
+    const statusCounts = {
+      reconciled: areas.filter((a) => a.status === 'RECONCILED').length,
+      variance: areas.filter((a) => a.status === 'VARIANCE').length,
+      notConfigured: areas.filter((a) => a.status === 'NOT_CONFIGURED').length,
+      notReconciled: areas.filter((a) => a.status === 'NOT_RECONCILED').length,
+      approvedNotApplicable: areas.filter((a) => a.status === 'APPROVED_NOT_APPLICABLE').length,
+    };
+
     return apiSuccess({
       reconciliationDate: new Date().toISOString(),
       asOfDate: effAsOf,
       branchId,
       areas,
       bankReconciliations,
-      allReconciled: areas.every((a) => a.status === 'RECONCILED' || a.status === 'NOT_CONFIGURED'),
+      statusCounts,
+      allReconciled: areas.length > 0 && areas.every((a) => a.status === 'RECONCILED' || a.status === 'APPROVED_NOT_APPLICABLE'),
     });
   } catch (err) {
     return apiError('Failed to run 11-area reconciliation: ' + err.message, 500);
@@ -259,6 +286,47 @@ export async function PATCH(request) {
     await query(`UPDATE bank_reconciliations SET status = 'reconciled', reconciled_by = ? WHERE id = ?`, [user.id, id]);
     await logAudit({ userId: user.id, userName: user.username, action: 'BANK_RECONCILIATION_APPROVED', module: 'finance', recordId: id });
     return apiSuccess({ id, status: 'reconciled' }, 'Bank reconciliation finalized');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function PUT(request) {
+  const { authorized, user } = await authorize('finance', 'approve');
+  if (!authorized) return apiError(user ? 'Accountant approval permission required' : 'Unauthorized', user ? 403 : 401);
+
+  try {
+    const { account_code, area_name, reason, revoke = false } = await request.json();
+    if (!account_code) return apiError('account_code is required', 400);
+
+    if (revoke) {
+      await query(
+        `UPDATE reconciliation_approvals SET is_active = 0, revoked_at = CURRENT_TIMESTAMP WHERE account_code = ?`,
+        [account_code]
+      );
+      await logAudit({ userId: user.id, userName: user.username, action: 'RECONCILIATION_NA_REVOKED', module: 'finance', details: { account_code } });
+      return apiSuccess({ account_code, is_active: 0 }, 'Reconciliation N/A approval revoked');
+    }
+
+    if (!reason || String(reason).trim().length < 5) {
+      return apiError('A documented reason (at least 5 characters) is required to approve a reconciliation area as not applicable', 400);
+    }
+
+    await query(
+      `INSERT INTO reconciliation_approvals (account_code, area_name, status, reason, approved_by, is_active, revoked_at)
+       VALUES (?, ?, 'APPROVED_NOT_APPLICABLE', ?, ?, 1, NULL)
+       ON DUPLICATE KEY UPDATE
+         area_name = VALUES(area_name),
+         status = 'APPROVED_NOT_APPLICABLE',
+         reason = VALUES(reason),
+         approved_by = VALUES(approved_by),
+         approved_at = CURRENT_TIMESTAMP,
+         revoked_at = NULL,
+         is_active = 1`,
+      [account_code, area_name || account_code, String(reason).trim(), user.id]
+    );
+    await logAudit({ userId: user.id, userName: user.username, action: 'RECONCILIATION_NA_APPROVED', module: 'finance', details: { account_code, reason } });
+    return apiSuccess({ account_code, status: 'APPROVED_NOT_APPLICABLE' }, 'Reconciliation area approved as not applicable');
   } catch (err) {
     return apiError(err.message, 400);
   }

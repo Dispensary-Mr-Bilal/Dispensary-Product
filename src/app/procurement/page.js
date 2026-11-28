@@ -94,7 +94,7 @@ export default function ProcurementPage() {
       const [supJson, poJson, grnJson, strJson, medJson, spJson] = await Promise.all([
         supRes.json(),
         poRes.json(),
-        grnJson.json(),
+        grnRes.json(),
         strRes.json(),
         medRes.json(),
         spRes.json(),

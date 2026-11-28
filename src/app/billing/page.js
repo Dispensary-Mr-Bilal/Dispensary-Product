@@ -52,9 +52,11 @@ export default function BillingPage() {
   const [patientsList, setPatientsList] = useState([]);
   const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
   const [isApplyAdvModalOpen, setIsApplyAdvModalOpen] = useState(false);
+  const [isRefundAdvModalOpen, setIsRefundAdvModalOpen] = useState(false);
   const [isCreditNoteModalOpen, setIsCreditNoteModalOpen] = useState(false);
   const [advForm, setAdvForm] = useState({ patient_id: '', amount: '', payment_method: 'cash', notes: '' });
   const [applyAdvForm, setApplyAdvForm] = useState({ advance_id: '', invoice_id: '', amount: '' });
+  const [refundAdvForm, setRefundAdvForm] = useState({ advance_id: '', advance_number: '', max_amount: 0, amount: '', payment_method: 'cash', reference_number: '', notes: '' });
   const [cnForm, setCnForm] = useState({ invoice_id: '', reason: '', amount: '' });
   const [rc11Error, setRc11Error] = useState('');
   const [rc11Success, setRc11Success] = useState('');
@@ -142,17 +144,46 @@ export default function BillingPage() {
     } catch (err) { setRc11Error(err.message); }
   };
 
-  const handleRefundAdvance = async (adv) => {
+  const handleRefundAdvance = (adv) => {
     setRc11Error('');
-    const r = await fetch('/api/billing/advances', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'refund', advance_id: adv.id, amount: parseFloat(adv.remaining_amount), payment_method: 'cash' }),
+    setRefundAdvForm({
+      advance_id: adv.id,
+      advance_number: adv.advance_number,
+      max_amount: parseFloat(adv.remaining_amount || 0),
+      amount: parseFloat(adv.remaining_amount || 0).toFixed(2),
+      payment_method: adv.payment_method || 'cash',
+      reference_number: '',
+      notes: '',
     });
-    const j = await r.json();
-    if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance refund failed');
-    setRc11Success(`Refunded Rs. ${parseFloat(adv.remaining_amount).toFixed(2)} from ${adv.advance_number}`);
-    fetchBillingExtras();
+    setIsRefundAdvModalOpen(true);
+  };
+
+  const handleSubmitAdvanceRefund = async (e) => {
+    e.preventDefault();
+    setRc11Error('');
+    try {
+      const amt = parseFloat(refundAdvForm.amount);
+      if (!amt || amt <= 0) return setRc11Error('Enter a positive refund amount');
+      const r = await fetch('/api/billing/advances', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'refund',
+          advance_id: refundAdvForm.advance_id,
+          amount: amt,
+          payment_method: refundAdvForm.payment_method,
+          reference_number: refundAdvForm.reference_number || null,
+          notes: refundAdvForm.notes || null,
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance refund failed');
+      setRc11Success(`Refund ${j.data?.refundNumber || ''} (Rs. ${amt.toFixed(2)} via ${refundAdvForm.payment_method}) posted!`);
+      setIsRefundAdvModalOpen(false);
+      fetchBillingExtras();
+    } catch (err) {
+      setRc11Error(err.message);
+    }
   };
 
   const handleCreateCreditNote = async (e) => {
@@ -728,8 +759,15 @@ export default function BillingPage() {
                       <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.advance_number}</td>
                       <td className="py-2.5 px-4 font-semibold">{a.patient_name || a.patient_id}</td>
                       <td className="py-2.5 px-4">{a.payment_method}</td>
-                      <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(a.amount || 0).toFixed(2)}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(a.remaining_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(a.original_amount ?? a.amount ?? 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold">
+                        Rs. {parseFloat(a.remaining_amount || 0).toFixed(2)}
+                        {a.refunds && a.refunds.length > 0 && (
+                          <div className="text-[10px] font-normal text-slate-500 mt-0.5">
+                            Refunded: {a.refunds.map((rf) => `${rf.refund_number} (Rs. ${parseFloat(rf.refund_amount).toFixed(2)} ${rf.payment_method})`).join(', ')}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-2.5 px-4"><Badge variant={a.status === 'active' ? 'success' : 'secondary'}>{a.status}</Badge></td>
                       <td className="py-2.5 px-4 text-right space-x-1">
                         {parseFloat(a.remaining_amount || 0) > 0 && (
@@ -838,6 +876,42 @@ export default function BillingPage() {
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsApplyAdvModalOpen(false)}>Cancel</Button>
               <Button variant="primary" size="sm" type="submit">Apply Advance</Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Refund Advance Modal */}
+        <Modal isOpen={isRefundAdvModalOpen} onClose={() => setIsRefundAdvModalOpen(false)} title={`Refund Patient Advance — ${refundAdvForm.advance_number}`} subtitle="Debits 2040 Patient Advances and credits selected Cash/Bank account" size="md">
+          {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
+          <form onSubmit={handleSubmitAdvanceRefund} className="space-y-4 text-xs">
+            <div className="p-2.5 rounded bg-slate-50 dark:bg-navy-900 border border-slate-200 dark:border-navy-700 flex justify-between">
+              <span className="text-slate-500">Available Remaining Balance</span>
+              <span className="font-mono font-bold text-teal-700">Rs. {Number(refundAdvForm.max_amount || 0).toFixed(2)}</span>
+            </div>
+            <div>
+              <label className={labelCls}>Refund Amount (Rs.) *</label>
+              <input type="number" step="0.01" min="0.01" max={refundAdvForm.max_amount || undefined} required value={refundAdvForm.amount} onChange={(e) => setRefundAdvForm({ ...refundAdvForm, amount: e.target.value })} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Refund Payment Method *</label>
+              <select value={refundAdvForm.payment_method} onChange={(e) => setRefundAdvForm({ ...refundAdvForm, payment_method: e.target.value })} className={inputCls}>
+                <option value="cash">Cash (1010)</option>
+                <option value="bank_transfer">Bank Transfer (1020)</option>
+                <option value="card">Card (1020)</option>
+                <option value="cheque">Cheque (1020)</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Reference / Cheque #</label>
+              <input type="text" value={refundAdvForm.reference_number} onChange={(e) => setRefundAdvForm({ ...refundAdvForm, reference_number: e.target.value })} placeholder="Optional bank ref or cheque #" className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Notes</label>
+              <input type="text" value={refundAdvForm.notes} onChange={(e) => setRefundAdvForm({ ...refundAdvForm, notes: e.target.value })} placeholder="Reason for advance refund" className={inputCls} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsRefundAdvModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="sm" type="submit">Confirm Advance Refund</Button>
             </div>
           </form>
         </Modal>

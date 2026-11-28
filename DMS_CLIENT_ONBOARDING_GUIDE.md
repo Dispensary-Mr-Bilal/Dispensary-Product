@@ -1,9 +1,9 @@
-# DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
+# DMS â€” CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
 **Document ID:** DMS-DOC-ONB-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
@@ -39,23 +39,23 @@ This guide defines the authoritative **12-Stage Onboarding Roadmap** for transit
 To safeguard patient privacy and audit integrity, DMS strictly delineates four operational environments:
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│ DMS OPERATING ENVIRONMENTS DISTINCTION MATRIX                          │
-├──────────────────────────┬─────────────────────────┬───────────────────┤
-│ Environment Scope        │ Database Target         │ Purpose & Rules   │
-├──────────────────────────┼─────────────────────────┼───────────────────┤
-│ 1. Local Development /   │ `dispensary_erp`        │ Technical         │
-│    Vendor Evaluation     │ (Retained eval admin)   │ verification only │
-├──────────────────────────┼─────────────────────────┼───────────────────┤
-│ 2. Isolated Training &   │ Dedicated temporary UAT │ Staff practice &  │
-│    Client UAT            │ instance (isolated DB)  │ synthetic testing │
-├──────────────────────────┼─────────────────────────┼───────────────────┤
-│ 3. Genuine Client        │ Restored from clean PKR │ Clean slate:      │
-│    Initialization        │ SQL artifact (458 rows) │ zero users/data   │
-├──────────────────────────┼─────────────────────────┼───────────────────┤
-│ 4. Authorized Production │ Client production host  │ Genuine live      │
-│    Operation             │ (Restricted access)     │ healthcare care   │
-└──────────────────────────┴─────────────────────────┴───────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ DMS OPERATING ENVIRONMENTS DISTINCTION MATRIX                          â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ Environment Scope        â”‚ Database Target         â”‚ Purpose & Rules   â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ 1. Local Development /   â”‚ `dispensary_erp`        â”‚ Technical         â”‚
+â”‚    Vendor Evaluation     â”‚ (Retained eval admin)   â”‚ verification only â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ 2. Isolated Training &   â”‚ Dedicated temporary UAT â”‚ Staff practice &  â”‚
+â”‚    Client UAT            â”‚ instance (isolated DB)  â”‚ synthetic testing â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ 3. Genuine Client        â”‚ Restored from clean PKR â”‚ Clean slate:      â”‚
+â”‚    Initialization        â”‚ SQL artifact (458 rows) â”‚ zero users/data   â”‚
+â”œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¤
+â”‚ 4. Authorized Production â”‚ Client production host  â”‚ Genuine live      â”‚
+â”‚    Operation             â”‚ (Restricted access)     â”‚ healthcare care   â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 > [!CRITICAL]
@@ -71,7 +71,7 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 
 | System Parameter | Authoritative Value | Verification Reference |
 | :--- | :--- | :--- |
-| **Clean Database Artifact (RC10 Enterprise Financial)** | `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` | 130,498 bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb` |
+| **Clean Database Artifact (RC12 Enterprise Financial)** | `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` | 134,882 bytes, SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1` |
 | **Preserved RC8 Baseline Artifact (59 Tables)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
 | **Total Database Tables** | 73 Schema Tables (59 RC9 + 14 RC10 Financial) | MySQL 8.0 / 8.4 LTS InnoDB |
 | **Foreign Key Constraints** | 79 Relational Constraints | Enforced Referential Integrity |
@@ -116,7 +116,7 @@ flowchart TD
 
 ### Stages 3 to 12: Authorized Master Data & Infrastructure Onboarding
 Configure genuine facility data sequentially (never insert mock/synthetic records into production):
-- **Org & Staff (Stages 3–5):** Branches, Departments, Job Designations (`/administration`), and Staff Accounts assigned to the 15 canonical roles.
-- **Clinical & Diagnostic Catalogs (Stages 6–8):** Doctor profiles & consultation fees (`/doctors`), Clinical Services (`/operations`), Laboratory Test Catalog & reference ranges (`/laboratory`), Pharmacy Medicine Formulary (`/pharmacy`), and Suppliers (`/procurement`).
+- **Org & Staff (Stages 3â€“5):** Branches, Departments, Job Designations (`/administration`), and Staff Accounts assigned to the 15 canonical roles.
+- **Clinical & Diagnostic Catalogs (Stages 6â€“8):** Doctor profiles & consultation fees (`/doctors`), Clinical Services (`/operations`), Laboratory Test Catalog & reference ranges (`/laboratory`), Pharmacy Medicine Formulary (`/pharmacy`), and Suppliers (`/procurement`).
 - **Physical Inpatient Infrastructure (Stage 9):** Hospital Rooms/Wards, Beds & daily tariffs, and Operation Theaters (`/operations`).
-- **Accounting & Opening Stock (Stages 10–12):** Opening General Ledger balances (`/finance`, balanced debits = credits), initial FEFO medicine batches (`/pharmacy`), and controlled end-to-end clinical/IPD/billing verification.
+- **Accounting & Opening Stock (Stages 10â€“12):** Opening General Ledger balances (`/finance`, balanced debits = credits), initial FEFO medicine batches (`/pharmacy`), and controlled end-to-end clinical/IPD/billing verification.

@@ -26,7 +26,24 @@ export async function GET(request) {
       params.push(patientId);
     }
     sql += ` ORDER BY pa.id DESC LIMIT 100`;
-    return apiSuccess(await query(sql, params));
+    const advances = await query(sql, params);
+    const ids = advances.map((a) => a.id);
+    let refundsByAdv = new Map();
+    if (ids.length > 0) {
+      const refunds = await query(
+        `SELECT r.*, u.full_name AS refunded_by_name
+         FROM patient_advance_refunds r
+         LEFT JOIN users u ON r.refunded_by = u.id
+         WHERE r.advance_id IN (${ids.map(() => '?').join(',')})
+         ORDER BY r.id DESC`,
+        ids
+      );
+      for (const rf of refunds) {
+        if (!refundsByAdv.has(rf.advance_id)) refundsByAdv.set(rf.advance_id, []);
+        refundsByAdv.get(rf.advance_id).push(rf);
+      }
+    }
+    return apiSuccess(advances.map((a) => ({ ...a, refunds: refundsByAdv.get(a.id) || [] })));
   } catch (err) {
     return apiError('Failed to fetch patient advances: ' + err.message, 500);
   }
@@ -131,23 +148,54 @@ export async function POST(request) {
       const { authorized, user } = await authorize('billing', 'approve');
       if (!authorized) return apiError('Approval permission required to refund patient advances', 403);
       const amt = round2(body.amount);
-      if (!body.advance_id || amt <= 0) return apiError('advance_id and positive amount required', 400);
+      if (!body.advance_id || !Number.isFinite(amt) || amt <= 0) {
+        return apiError('advance_id and positive amount required', 400);
+      }
+      const method = body.payment_method || 'cash';
+      if (!['cash', 'bank_transfer', 'card', 'cheque'].includes(method)) {
+        return apiError('Invalid payment_method for advance refund', 400);
+      }
+      const refundDate = body.refund_date || today;
 
       const res = await withTransaction(async (conn) => {
+        if (body.idempotency_key) {
+          const [existing] = await conn.query(
+            `SELECT r.id, r.refund_number, r.journal_entry_id, a.remaining_amount, a.refunded_amount, j.entry_number
+             FROM patient_advance_refunds r
+             JOIN patient_advances a ON r.advance_id = a.id
+             LEFT JOIN journal_entries j ON r.journal_entry_id = j.id
+             WHERE r.idempotency_key = ? LIMIT 1`,
+            [body.idempotency_key]
+          );
+          if (existing.length > 0) {
+            return {
+              id: existing[0].id,
+              refundNumber: existing[0].refund_number,
+              remainingAmount: round2(existing[0].remaining_amount),
+              refundedAmount: round2(existing[0].refunded_amount),
+              journalEntry: existing[0].entry_number,
+              idempotent: true,
+            };
+          }
+        }
+
         const [advRows] = await conn.query(`SELECT * FROM patient_advances WHERE id = ? FOR UPDATE`, [body.advance_id]);
         if (!advRows.length) throw new Error('Advance record not found');
         const adv = advRows[0];
-        if (amt > round2(adv.remaining_amount) + 0.01) throw new Error('Refund exceeds remaining advance balance');
-        const method = body.payment_method || 'cash';
+        if (amt > round2(adv.remaining_amount) + 0.001) {
+          throw new Error('Refund exceeds remaining advance balance');
+        }
         const creditAcc = mapPaymentMethodToAssetAccount(method);
+        const refundNum = `AREF-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
 
         const jRes = await postJournalEntry(conn, {
-          entryDate: today,
+          entryDate: refundDate,
           referenceType: 'advance_refund',
           sourceModule: 'billing',
           sourceEvent: 'ADVANCE_REFUNDED',
-          referenceId: adv.advance_number,
-          narration: `Refund unused patient advance ${adv.advance_number}`,
+          referenceId: refundNum,
+          idempotencyKey: body.idempotency_key || `aref_${refundNum}`,
+          narration: `Refund unused patient advance ${adv.advance_number} (${refundNum}, ${method})`,
           createdBy: user.id,
           approvedBy: user.id,
           lines: [
@@ -156,13 +204,38 @@ export async function POST(request) {
           ],
         });
 
+        const [refIns] = await conn.query(
+          `INSERT INTO patient_advance_refunds
+             (refund_number, advance_id, refund_amount, payment_method, refund_date, reference_number, idempotency_key, journal_entry_id, refunded_by, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            refundNum,
+            adv.id,
+            amt,
+            method,
+            refundDate,
+            body.reference_number || null,
+            body.idempotency_key || null,
+            jRes.journalEntryId,
+            user.id,
+            body.notes || null,
+          ]
+        );
+
         const newRem = round2(Math.max(0, round2(adv.remaining_amount) - amt));
         const newRef = round2(round2(adv.refunded_amount) + amt);
         await conn.query(
           `UPDATE patient_advances SET remaining_amount = ?, refunded_amount = ?, status = ? WHERE id = ?`,
           [newRem, newRef, newRem <= 0.01 ? 'refunded' : 'active', adv.id]
         );
-        return { remainingAmount: newRem, refundedAmount: newRef, journalEntry: jRes.entryNumber };
+        return {
+          id: refIns.insertId,
+          refundNumber: refundNum,
+          paymentMethod: method,
+          remainingAmount: newRem,
+          refundedAmount: newRef,
+          journalEntry: jRes.entryNumber,
+        };
       });
       await logAudit({ userId: user.id, userName: user.username, action: 'PATIENT_ADVANCE_REFUNDED', module: 'billing', recordId: body.advance_id, details: res });
       return apiSuccess(res, 'Patient advance refunded');

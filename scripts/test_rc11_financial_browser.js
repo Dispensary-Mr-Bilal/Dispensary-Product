@@ -73,9 +73,11 @@ async function launchChrome() {
   const { adminConn } = require('./isolated_test_env');
   const migConn = await adminConn();
   await migConn.query(`USE \`${iso.dbName}\``);
-  const migSql = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'migrations', '003_enterprise_financial_architecture.sql'), 'utf8');
-  for (const stmt of migSql.split(/;\s*\r?\n/).map((s) => s.trim()).filter(Boolean)) {
-    await migConn.query(stmt);
+  for (const mf of ['003_enterprise_financial_architecture.sql', '004_patient_advance_refunds_and_reconciliation.sql']) {
+    const migSql = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'migrations', mf), 'utf8');
+    for (const stmt of migSql.split(/;\s*\r?\n/).map((s) => s.trim()).filter(Boolean)) {
+      await migConn.query(stmt);
+    }
   }
   await migConn.end();
   const results = [];

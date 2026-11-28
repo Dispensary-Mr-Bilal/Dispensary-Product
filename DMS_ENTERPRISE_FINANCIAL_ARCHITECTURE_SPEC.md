@@ -1,11 +1,11 @@
-# DMS — ENTERPRISE FINANCIAL ARCHITECTURE, MIGRATION & POLICY SPECIFICATION (IMPLEMENTED IN RC10 — PENDING ACCOUNTANT SIGN-OFF)
+# DMS â€” ENTERPRISE FINANCIAL ARCHITECTURE, MIGRATION & POLICY SPECIFICATION (IMPLEMENTED IN RC10 â€” PENDING ACCOUNTANT SIGN-OFF)
 
-**Document ID:** `DMS-FIN-ARCH-2026-011-RC11`  
-**Authoritative Release:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Document ID:** `DMS-FIN-ARCH-2026-012-RC12`  
+**Authoritative Release:** `dms-v1.0.0-rc.12` (Preserved RC11: `26cba66f2aeec35c1b16c45bdc022ad66fa64057`, RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)  
 **Preserved Prior Release:** `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)  
-**Clean RC10 Initialization Artifact:** `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` (73 tables, 79 FKs, 31 COA accounts, 0 users, 0 operational records; 130,498 bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb`)  
-**Target Clean RC10 Database:** `dispensary_erp_rc10_clean_client` (Note: historical `dispensary_erp_clean_client` contains 70 synthetic rows across 19 operational tables and must not be delivered)  
-**Status:** **IMPLEMENTED & VERIFIED IN RC10 — PENDING FORMAL ACCOUNTANT & CLIENT ACCEPTANCE (0/5 GATES SIGNED)**
+**Clean RC12 Initialization Artifact:** `backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql` (75 tables, 83 FKs, 31 COA accounts, 0 users, 0 operational records; 134,882 bytes, SHA-256 `e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1`)  
+**Target Clean RC12 Database:** `dispensary_erp_rc12_clean_client` (Note: historical `dispensary_erp_clean_client` contains 70 synthetic rows across 19 operational tables and `dispensary_erp_rc10_clean_client` is preserved as RC10 evidence; neither should be delivered)  
+**Status:** **IMPLEMENTED & VERIFIED IN RC10 â€” PENDING FORMAL ACCOUNTANT & CLIENT ACCEPTANCE (0/5 GATES SIGNED)**
 
 ---
 
@@ -31,14 +31,14 @@ Per DMS release governance, **no accounting behavior, Chart of Accounts rows, pe
 | **8** | **Patient Advances** | Not implemented | **Advance Liability (`2040`):** Collect deposit, apply to posted invoice, refund unused | Collect: `Dr 1010\|1020 / Cr 2040`<br>Apply: `Dr 2040 / Cr 1030` |
 | **9** | **Fixed Assets & Depreciation** | Subledger `assets` only; no GL | **Capitalization & Depreciation:** Acquisition GL + monthly `5050` / `1590` + disposal gain/loss | Acq: `Dr 1510\|1520 / Cr 1020\|2010`<br>Depr: `Dr 5050 / Cr 1590` |
 | **10** | **Payroll Accrual** | Posts `Dr 5020 / Cr 1020` on `pay` only | **Accrual & Settlement:** Accrue on `approve`; settle `2020` on `pay` (no double expense) | Approve: `Dr 5020 / Cr 2020 (+2050)`<br>Pay: `Dr 2020 / Cr 1020` |
-| **11** | **Cash/Bank & Transfers** | Shift tracking + payments/expenses | **Internal Transfers:** Cash↔Bank transfers without revenue/expense distortion + bank rec | `Dr 1020 / Cr 1010` (or vice versa) |
+| **11** | **Cash/Bank & Transfers** | Shift tracking + payments/expenses | **Internal Transfers:** Cashâ†”Bank transfers without revenue/expense distortion + bank rec | `Dr 1020 / Cr 1010` (or vice versa) |
 | **12** | **Financial Statements & Periods** | Cash summary in `/api/reports` + COA list | **Full Statements & Period Lock:** GL, Trial Balance, P&L, Balance Sheet, Cash Flow, 11-Subledger Rec | Enforces `Assets = Liabilities + Equity` |
 
 ---
 
 ## 3. Proposed Chart of Accounts Extension (Preserving All 22 Existing Accounts)
 
-All 22 existing accounts (`1010`–`5070`) remain **unchanged**. Proposed additive accounts (subject to accountant approval):
+All 22 existing accounts (`1010`â€“`5070`) remain **unchanged**. Proposed additive accounts (subject to accountant approval):
 
 | Code | Proposed Account Name | Type | Normal Balance | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
@@ -67,7 +67,7 @@ Before any migration executes, an AES-256-GCM pre-migration backup (`scripts/bac
    - `inventory_adjustments` (type, batch_id, qty, unit_cost, total_cost, reason, approver, journal_id).
    - `credit_notes` (linked to `invoices`, line-item tax/revenue reversal).
    - `assets` additive columns (`in_service_date`, `salvage_value`, `depreciation_method`, `accumulated_depreciation`) + `asset_depreciation_runs` (unique `(asset_id, period_id)` preventing duplicate depreciation).
-   - `fund_transfers` (cash↔bank internal transfers).
+   - `fund_transfers` (cashâ†”bank internal transfers).
 
 ---
 
@@ -81,11 +81,11 @@ Before any migration executes, an AES-256-GCM pre-migration backup (`scripts/bac
 ## 6. Isolated Financial Integration Test Matrix (Post-Approval Execution)
 
 Upon approval and implementation, an isolated suite (`scripts/test_enterprise_financial_integration.js`) will verify against a freshly migrated sandbox DB (`0` diffs on `dispensary_erp_clean_client` & `dispensary_erp`):
-1. **AR & Accrual:** Finalize invoice (`Dr 1030 / Cr 40xx`) → partial payment (`Dr 1010 / Cr 1030`) → full payment (`1030 = 0`, no duplicate revenue) → credit note → bad debt write-off.
-2. **Supplier AP:** GRN (`Dr 1040 / Cr 2010`) → concurrent partial/full settlement (`Dr 2010 / Cr 1020`, `suppliers.balance = 0`) → duplicate rejection → reversal.
-3. **Perpetual COGS & Adjustments:** Multi-batch FEFO dispense using `purchase_price` (`Dr 5010 / Cr 1040`) → expired write-off (`Dr 5080 / Cr 1040`) → supplier return → negative stock blocked.
-4. **IPD, Tax & Consolidated:** Mixed invoice line-item split (`4010`+`4020`+`4050`+`2030`) → rounding reconciliation → advance collection (`2040`) & application.
-5. **Fixed Assets, Payroll & Statements:** Capitalization → period depreciation (`Dr 5050 / Cr 1590`, duplicate blocked) → disposal gain/loss → payroll accrual (`Dr 5020 / Cr 2020`) & payout (`Dr 2020 / Cr 1020`) → Trial Balance, Income Statement, Balance Sheet (`A = L + E`), Cash Flow, 11-subledger reconciliation, and closed-period rejection.
+1. **AR & Accrual:** Finalize invoice (`Dr 1030 / Cr 40xx`) â†’ partial payment (`Dr 1010 / Cr 1030`) â†’ full payment (`1030 = 0`, no duplicate revenue) â†’ credit note â†’ bad debt write-off.
+2. **Supplier AP:** GRN (`Dr 1040 / Cr 2010`) â†’ concurrent partial/full settlement (`Dr 2010 / Cr 1020`, `suppliers.balance = 0`) â†’ duplicate rejection â†’ reversal.
+3. **Perpetual COGS & Adjustments:** Multi-batch FEFO dispense using `purchase_price` (`Dr 5010 / Cr 1040`) â†’ expired write-off (`Dr 5080 / Cr 1040`) â†’ supplier return â†’ negative stock blocked.
+4. **IPD, Tax & Consolidated:** Mixed invoice line-item split (`4010`+`4020`+`4050`+`2030`) â†’ rounding reconciliation â†’ advance collection (`2040`) & application.
+5. **Fixed Assets, Payroll & Statements:** Capitalization â†’ period depreciation (`Dr 5050 / Cr 1590`, duplicate blocked) â†’ disposal gain/loss â†’ payroll accrual (`Dr 5020 / Cr 2020`) & payout (`Dr 2020 / Cr 1020`) â†’ Trial Balance, Income Statement, Balance Sheet (`A = L + E`), Cash Flow, 11-subledger reconciliation, and closed-period rejection.
 
 ---
 

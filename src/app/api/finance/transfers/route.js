@@ -44,22 +44,61 @@ export async function POST(request) {
       return apiSuccess({ id: ins.insertId, reconciliationNumber: recNum, bookBalance: bookBal, statementBalance: stmtBal, difference: diff }, 'Bank reconciliation recorded', 201);
     }
 
-    const { from_account_code, to_account_code, amount, transfer_date, reference_number, notes } = body;
+    const { from_account_code, to_account_code, amount, transfer_date, reference_number, notes, idempotency_key } = body;
     const amt = round2(amount);
-    if (!from_account_code || !to_account_code || from_account_code === to_account_code || amt <= 0) {
+    if (!from_account_code || !to_account_code || from_account_code === to_account_code || !Number.isFinite(amt) || amt <= 0) {
       return apiError('Distinct from_account_code, to_account_code, and positive amount required', 400);
     }
 
     const res = await withTransaction(async (conn) => {
-      const [cnt] = await conn.query(`SELECT COUNT(*) AS c FROM fund_transfers`);
-      const trfNum = `TRF-${new Date().getFullYear()}${String((cnt[0]?.c || 0) + 1).padStart(4, '0')}`;
+      if (idempotency_key) {
+        const [existingJe] = await conn.query(
+          `SELECT je.id AS journal_entry_id, je.entry_number, ft.id AS transfer_id, ft.transfer_number
+           FROM journal_entries je
+           LEFT JOIN fund_transfers ft ON ft.journal_entry_id = je.id
+           WHERE je.idempotency_key = ? LIMIT 1`,
+          [idempotency_key]
+        );
+        if (existingJe.length > 0 && existingJe[0].transfer_id) {
+          return {
+            id: existingJe[0].transfer_id,
+            transferNumber: existingJe[0].transfer_number,
+            journalEntry: existingJe[0].entry_number,
+            idempotent: true,
+          };
+        }
+      }
+
+      // Deterministic lock ordering by account_code ASC prevents deadlocks on concurrent opposing transfers
+      const [lockedAccounts] = await conn.query(
+        `SELECT id, account_code, account_name, account_type, current_balance, is_active
+         FROM chart_of_accounts
+         WHERE account_code IN (?, ?)
+         ORDER BY account_code ASC FOR UPDATE`,
+        [from_account_code, to_account_code]
+      );
+      const srcAcc = lockedAccounts.find((a) => a.account_code === from_account_code);
+      const dstAcc = lockedAccounts.find((a) => a.account_code === to_account_code);
+      if (!srcAcc || !srcAcc.is_active) {
+        throw new Error(`Source account ${from_account_code} is invalid or inactive`);
+      }
+      if (!dstAcc || !dstAcc.is_active) {
+        throw new Error(`Destination account ${to_account_code} is invalid or inactive`);
+      }
+
+      const sourceAvailable = round2(srcAcc.current_balance);
+      if (sourceAvailable < amt) {
+        throw new Error(`Insufficient funds in ${srcAcc.account_code} (${srcAcc.account_name}): available Rs. ${sourceAvailable.toFixed(2)}, requested Rs. ${amt.toFixed(2)}`);
+      }
+
+      const trfNum = `TRF-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
       const jRes = await postJournalEntry(conn, {
         entryDate: transfer_date || today,
         referenceType: 'fund_transfer',
         sourceModule: 'finance',
         sourceEvent: 'INTERNAL_TRANSFER',
         referenceId: trfNum,
-        idempotencyKey: `trf_${trfNum}`,
+        idempotencyKey: idempotency_key || `trf_${trfNum}`,
         narration: `Internal transfer ${trfNum}: ${from_account_code} -> ${to_account_code}`,
         createdBy: user.id,
         lines: [
