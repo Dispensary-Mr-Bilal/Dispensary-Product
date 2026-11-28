@@ -250,7 +250,7 @@ async function inspectAndExerciseDropdowns(chrome, scopeSelector = 'body') {
     dev: await fingerprint('dispensary_erp'),
   };
 
-  const iso = await createIsolatedEnv({ name: 'drop12', port: 3199 });
+  const iso = await createIsolatedEnv({ name: 'drop12', port: 3199, useRc8Artifact: true });
   const results = [];
   const rec = (id, page, control, kind, pass, detail) => {
     results.push({ id, page, control, kind, pass, detail });
@@ -524,12 +524,28 @@ async function inspectAndExerciseDropdowns(chrome, scopeSelector = 'body') {
     await clickByText(chrome, 'Cancel', true);
     await waitMs(300);
 
-    // Check NAT-20 (Discharge & Bill) reachability in clean 53-table schema
-    await clickByText(chrome, 'Admissions');
-    await waitMs(400);
-    const [admTableRows] = await iso.db.query("SELECT COUNT(*) AS c FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'admissions'");
+    // Check NAT-20 (Discharge & Bill) in complete 59-table RC8 schema
+    const rmRes = await httpReq(iso.port, 'POST', '/api/operations/rooms', {
+      cookie,
+      body: { room_number: 'W-DROP12', room_name: 'General Ward A', department: 'General Ward', floor: '1st Floor', room_type: 'general', charge_per_day: 2500, capacity: 2 },
+    });
+    const roomId = rmRes.json?.data?.id;
+    const bedRes = await httpReq(iso.port, 'POST', '/api/operations/beds', {
+      cookie,
+      body: { room_id: roomId, bed_number: 'B-DROP12-1', bed_type: 'standard', daily_charge: 500 },
+    });
+    const bedId = bedRes.json?.data?.id;
+    await httpReq(iso.port, 'POST', '/api/operations/admissions', {
+      cookie,
+      body: { patient_id: patientId, room_id: roomId, bed_id: bedId, reason: 'NAT-20 dropdown verification' },
+    });
+    await chrome.navigate(`${baseUrl}/operations`);
+    await waitMs(800);
+    await clickByText(chrome, 'Inpatient (IPD)');
+    await waitMs(600);
+    const [admTableRows] = await iso.db.query("SELECT COUNT(*) AS c FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'patient_admissions'");
     const hasAdmissionsTable = admTableRows[0].c > 0;
-    const dischargeBtn = await clickByText(chrome, 'Discharge & Bill');
+    const dischargeBtn = await clickByText(chrome, 'Discharge');
     if (dischargeBtn.clicked) {
       await waitMs(400);
       const disRep = await inspectAndExerciseDropdowns(chrome, '[role="dialog"], .fixed.inset-0');

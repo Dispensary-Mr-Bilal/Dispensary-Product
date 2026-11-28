@@ -3,7 +3,7 @@
 **Document ID:** DMS-DOC-USR-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8`
+**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
@@ -44,7 +44,7 @@ DMS recognizes exactly 15 canonical roles with strict separation of clinical, fi
 8. `Receptionist` — Patient Registration, Appointments & Queue Tokens
 9. `Nurse` — Patient Triage, Vitals Intake & Care Coordination
 10. `InventoryManager` — Warehouse Stock, Assets & Procurement Requests
-11. `HRManager` — Employee Directory, Biometric Attendance & Payroll
+11. `HRManager` — Employee Directory, Staff Attendance & Payroll
 12. `Cashier` — POS Counter Invoicing, Shift Settlement & Payment Intake
 13. `MedicalDirector` — Clinical Governance & Department Policy Oversight
 14. `Auditor` — Strictly Read-Only Compliance & System Inspection
@@ -64,7 +64,7 @@ DMS recognizes exactly 15 canonical roles with strict separation of clinical, fi
 ### 2.2. Currency Display Across Operational Modules
 1. **Billing & Invoices (`/billing`):**
    - Consultation fees, lab charges, pharmacy line items, and invoice totals displayed in `Rs.`.
-   - Payment method intake (Cash, Bank Transfer, JazzCash/EasyPaisa) reconciled in `Rs.`.
+   - Payment method recording (Cash, Bank Transfer, Card / Manual Mobile Wallet reference) reconciled in `Rs.` (manual payment method recording only; DMS does not integrate with live external payment gateways).
 2. **Pharmacy (`/pharmacy`):**
    - Medicine purchase prices, unit retail prices, and dispensed item subtotals formatted in `Rs.`.
 3. **Finance & General Ledger (`/finance`):**
@@ -80,14 +80,26 @@ DMS recognizes exactly 15 canonical roles with strict separation of clinical, fi
 
 ## 3. Dropdown Selector Usage & Keyboard Navigation
 
-DMS utilizes modern **Searchable Comboboxes** (`SearchableSelect.js`) across 43 operational relationship selectors:
+DMS utilizes modern **Searchable Comboboxes** (`SearchableSelect.js`) across 45 operational relationship selectors (71 total dropdown controls including 26 static native `<select>` selectors):
 
 1. **Instant Opening:** Clicking the selector opens the dropdown immediately without animations, transitions, or delays.
 2. **Top Search Input:** A dedicated search input box is pinned at the top and auto-focused immediately.
 3. **Immediate Visibility:** Available options are listed immediately upon opening; typing is only needed to filter large catalogs.
-4. **Sub-4ms Filtering:** Fast client-side partial string matching across large lists (patients, medicines, accounts).
+4. **Measured Client Filtering:** Fast client-side partial string matching across large lists (measured `2.995ms`–`4.646ms` in an isolated 1,000-record dataset benchmark).
 5. **Keyboard Support:**
    - `ArrowDown` / `ArrowUp`: Navigate through options.
    - `Enter`: Select the highlighted item.
    - `Escape`: Close the dropdown without selection.
 6. **Portal Architecture:** Rendered directly to `document.body` at `z-index: 100005`, preventing clipping inside modal dialogs or overflow containers.
+
+---
+
+## 4. Inpatient (IPD) & Hospital Operations (`/operations`)
+
+Authorized roles (`operations` module permissions: `SuperAdmin`, `Admin`, `Doctor`, `Nurse`, `MedicalDirector`, `Receptionist` view/create as configured in `role_permissions`; `Auditor` strictly read-only) manage inpatient care via `/operations`:
+
+1. **Room & Bed Configuration (`Rooms & Beds` tab):** Create rooms with daily room tariff and bed capacity, then add beds (`standard`, `electric`, `fowler`, `icu`, `pediatric`) enforcing room capacity limits.
+2. **Patient Admission (`Admit Patient`):** Select an active registered patient, attending doctor, room, available bed, and clinical reason. Generates sequential `ADM-YYYYMM-XXXX`, marks the bed `occupied`, and logs an initial `bed_assignments` entry (prevents duplicate active admissions for the same patient).
+3. **Patient Transfer & History (`Inpatient (IPD)` tab -> `Transfer`):** Select a destination room and available destination bed plus transfer reason. Atomically closes the prior `bed_assignments` entry, releases the previous bed to `available`, occupies the destination bed, and records `PATIENT_TRANSFERRED` in `audit_logs`. Bed transfer history is displayed in the transfer modal.
+4. **Patient Discharge & IPD Billing (`Inpatient (IPD)` tab -> `Discharge & Bill`):** Select **Discharge Condition** (`Stable`, `Recovered`, `Transferred`, `LAMA`) and enter the **Discharge Clinical Summary**. Atomically updates admission status to `discharged`, releases the bed, closes `bed_assignments`, generates an itemized `'ipd'` invoice (`room_charge` + `bed_charge` in `Rs.`), and logs `PATIENT_DISCHARGED`. Payment is then collected in `/billing` (`Cashier` / `Accountant`).
+5. **Operation Theater Scheduling (`Operation Theaters` tab):** Register surgical suites (`Add Theater`) and schedule procedures (`Schedule Procedure`) with automatic overlap conflict detection (`HTTP 409`).

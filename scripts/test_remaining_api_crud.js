@@ -233,8 +233,6 @@ function rec(name, cond, detail = '') {
     rec('GET /api/operations/theaters/bookings', r.status === 200, `status=${r.status}`);
     r = await req('GET', '/api/procurement/stores');
     rec('GET /api/procurement/stores', r.status === 200, `status=${r.status}`);
-    r = await req('POST', '/api/auth/logout');
-    rec('POST /api/auth/logout', r.status === 200, `status=${r.status}`);
     if (doctorId) {
       r = await req('DELETE', `/api/doctors/${doctorId}`);
       rec('DELETE /api/doctors/[id]', [200, 400, 403].includes(r.status), `status=${r.status}`);
@@ -243,6 +241,8 @@ function rec(name, cond, detail = '') {
       r = await req('POST', '/api/patients/merge', { primary_patient_id: patientId, duplicate_patient_id: dupId });
       rec('POST /api/patients/merge', [200, 201].includes(r.status), `status=${r.status}`);
     }
+    r = await req('POST', '/api/auth/logout');
+    rec('POST /api/auth/logout', r.status === 200, `status=${r.status}`);
 
     // 10. Financial GL Balance Reconciliation
     const [[glSum]] = await iso.db.query('SELECT COALESCE(SUM(total_debit),0) AS td, COALESCE(SUM(total_credit),0) AS tc FROM journal_entries');

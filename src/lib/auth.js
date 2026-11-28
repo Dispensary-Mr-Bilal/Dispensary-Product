@@ -188,6 +188,14 @@ export async function getSessionUser() {
     const payload = await verifySessionToken(token);
     if (!payload || !payload.id) return null;
 
+    // Verify active session exists in MySQL (enforces logout & password-reset session invalidation)
+    const tokenHash = hashToken(token);
+    const activeSessions = await query(
+      `SELECT id FROM user_sessions WHERE user_id = ? AND session_token_hash = ? AND expires_at > NOW() LIMIT 1`,
+      [payload.id, tokenHash]
+    );
+    if (!activeSessions || activeSessions.length === 0) return null;
+
     // Verify user still exists and account is active in MySQL
     const users = await query(
       `SELECT u.id, u.username, u.email, u.full_name, u.role, u.status, u.employee_id,

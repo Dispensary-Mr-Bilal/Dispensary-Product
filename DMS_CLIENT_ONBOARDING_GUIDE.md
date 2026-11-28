@@ -3,7 +3,7 @@
 **Document ID:** DMS-DOC-ONB-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8`
+**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
@@ -70,13 +70,13 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 | System Parameter | Authoritative Value | Verification Reference |
 | :--- | :--- | :--- |
 | **Clean Database Artifact (RC8 Complete)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
-| **Historical 53-Table PKR Artifact** | `backups/dms_clean_client_initialization_pkr_1795762141688.sql` | 76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877` |
+| **Historical 53-Table PKR Artifact (Do Not Use for Fresh RC8)** | `backups/dms_clean_client_initialization_pkr_1795762141688.sql` | 76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877` |
 | **Total Database Tables** | 59 Schema Tables (53 base + 6 inpatient) | MySQL 8.0 / 8.4 LTS InnoDB |
 | **Foreign Key Constraints** | 66 Relational Constraints | Enforced Referential Integrity |
 | **Populated Baseline Rows** | Exactly 449 Rows | 400 Perms, 15 Roles, 22 Accounts, 11 Settings, 1 Branch |
 | **Operational Table Rows** | Exactly 0 Rows | 54 Tables (0 Users, 0 Logs, 0 Clinical/IPD Records) |
 | **Authoritative Currency** | Pakistani Rupee (`PKR` / `Rs.`) | `en-PK`, 2 decimal places |
-| **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and application middleware |
+| **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and `src/proxy.js` / API authorization |
 
 ---
 
@@ -98,16 +98,23 @@ flowchart TD
 ```
 
 ### Stage 1: Clean Restoration & Mutex-Locked Root Provisioning
-1. Restore `backups/dms_clean_client_initialization_pkr_1795762141688.sql` into the empty production database.
-2. Ensure `SETUP_SECRET` is defined in `.env.production`.
-3. Navigate to `https://dms.facility.com/setup`.
+1. **Installation Path Selection (Never restore a clean artifact over genuine existing data):**
+   - **Fresh RC8 Installation (Empty DB):** Restore `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, 66 FKs, 449 baseline rows, 0 users; SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`). Do NOT use the historical 53-table artifact (`dms_clean_client_initialization_pkr_1795762141688.sql`) for a fresh RC8 installation.
+   - **Legacy 53-Table Installation:** Take an encrypted pre-migration backup first, then apply `001_inpatient_hospital_operations.sql` followed by `002_inpatient_invoice_type.sql`.
+   - **Already-Migrated 59-Table Installation:** Requires no migration; do not rerun already applied DDL.
+2. Ensure `SETUP_SECRET` (or `INITIAL_SETUP_TOKEN`) is defined in `.env.production`.
+3. Navigate to `https://dms.facility.com/setup` (`GET /api/setup` reports `{ needsSetup: true, hasSuperAdmin: false, tokenRequired: true, setupConfigured: true }`).
 4. Supply the `SETUP_SECRET` and register the designated Hospital Director / Executive SuperAdmin account.
-5. The setup endpoint acquires MySQL named lock `GET_LOCK('dms_setup_lock_<db>', 10)`, creates the user atomically, and permanently locks `/setup` with `403 Forbidden`.
+5. `POST /api/setup` acquires MySQL named lock `GET_LOCK('dms_setup_lock_<db>', 10)`, creates the SuperAdmin atomically, and permanently locks `POST /api/setup` (`HTTP 403 Forbidden` on all future setup requests, while `GET /api/setup` reports `{ needsSetup: false, hasSuperAdmin: true }`).
 
 ### Stage 2: Facility Profile & Currency Verification
 1. Log in as SuperAdmin and navigate to **Administration -> Settings** (`/administration`).
 2. Verify **Facility Name**, **Tax ID**, **Address**, and **Contact Numbers**.
 3. Confirm **Base Currency** is set to `PKR` and **Currency Symbol** is `Rs.`. All financial calculations, fee schedules, and invoices will display `Rs. 0.00`.
 
-### Stages 3 to 12: Data Onboarding
-Follow the systematic sequential entry of departments, designations, staff, doctor tariffs, lab tests, pharmacy formulary, beds, opening ledger balances, and physical inventory as documented.
+### Stages 3 to 12: Authorized Master Data & Infrastructure Onboarding
+Configure genuine facility data sequentially (never insert mock/synthetic records into production):
+- **Org & Staff (Stages 3–5):** Branches, Departments, Job Designations (`/administration`), and Staff Accounts assigned to the 15 canonical roles.
+- **Clinical & Diagnostic Catalogs (Stages 6–8):** Doctor profiles & consultation fees (`/doctors`), Clinical Services (`/operations`), Laboratory Test Catalog & reference ranges (`/laboratory`), Pharmacy Medicine Formulary (`/pharmacy`), and Suppliers (`/procurement`).
+- **Physical Inpatient Infrastructure (Stage 9):** Hospital Rooms/Wards, Beds & daily tariffs, and Operation Theaters (`/operations`).
+- **Accounting & Opening Stock (Stages 10–12):** Opening General Ledger balances (`/finance`, balanced debits = credits), initial FEFO medicine batches (`/pharmacy`), and controlled end-to-end clinical/IPD/billing verification.

@@ -22,6 +22,8 @@ const { SignJWT } = require('jose');
 const PROJECT_ROOT = path.join(__dirname, '..');
 const ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_1795762141688.sql');
 const ARTIFACT_SHA256 = '03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877';
+const RC8_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_rc8_1795805353281.sql');
+const RC8_ARTIFACT_SHA256 = '30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb';
 const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client'];
 const SYNTH_PASSWORD = 'Iso!Test#2026pw';
 
@@ -98,9 +100,11 @@ function httpReq(port, method, urlPath, { body, cookie, headers = {}, timeout = 
   });
 }
 
-async function createIsolatedEnv({ name = 'run', port, startServer = true, setupSecret = null } = {}) {
+async function createIsolatedEnv({ name = 'run', port, startServer = true, setupSecret = null, useRc8Artifact = false } = {}) {
   if (!port) throw new Error('port is required');
-  if (sha256File(ARTIFACT) !== ARTIFACT_SHA256) throw new Error('PKR artifact checksum mismatch - refusing to restore');
+  const artifactFile = useRc8Artifact ? RC8_ARTIFACT : ARTIFACT;
+  const artifactHash = useRc8Artifact ? RC8_ARTIFACT_SHA256 : ARTIFACT_SHA256;
+  if (sha256File(artifactFile) !== artifactHash) throw new Error('PKR artifact checksum mismatch - refusing to restore');
 
   const uid = `${name}_${Date.now().toString(36)}`.replace(/[^a-zA-Z0-9_]/g, '_');
   const dbName = `dms_iso_${uid}`;
@@ -120,7 +124,7 @@ async function createIsolatedEnv({ name = 'run', port, startServer = true, setup
     await root.query(`CREATE DATABASE \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     await root.query(`USE \`${dbName}\``);
     await root.query('SET FOREIGN_KEY_CHECKS = 0');
-    await root.query(fs.readFileSync(ARTIFACT, 'utf8'));
+    await root.query(fs.readFileSync(artifactFile, 'utf8'));
     await root.query('SET FOREIGN_KEY_CHECKS = 1');
     for (const host of ['localhost', '127.0.0.1']) {
       await root.query(`CREATE USER ?@? IDENTIFIED BY ?`, [dbUser, host, dbPass]);
@@ -170,6 +174,11 @@ async function createIsolatedEnv({ name = 'run', port, startServer = true, setup
   ctx.cookieFor = async (user) => {
     const t = await new SignJWT({ id: user.id, username: user.username, email: `${user.username}@iso.test`, role: user.role })
       .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('2h').sign(new TextEncoder().encode(jwtSecret));
+    const tokenHash = crypto.createHash('sha256').update(t).digest('hex');
+    await ctx.db.query(
+      `INSERT INTO user_sessions (user_id, session_token_hash, ip_address, user_agent, expires_at) VALUES (?, ?, '127.0.0.1', 'IsoTestHarness', DATE_ADD(NOW(), INTERVAL 2 HOUR))`,
+      [user.id, tokenHash]
+    );
     return `dispensary_session=${t}`;
   };
 
@@ -182,9 +191,8 @@ async function createIsolatedEnv({ name = 'run', port, startServer = true, setup
       NEXT_PUBLIC_APP_URL: `http://localhost:${port}`,
       MYSQL_HOST: env.MYSQL_HOST || '127.0.0.1', MYSQL_PORT: env.MYSQL_PORT || '3306',
       MYSQL_USER: dbUser, MYSQL_PASSWORD: dbPass, MYSQL_DATABASE: dbName,
-      JWT_SECRET: jwtSecret, SETUP_SECRET: secret, DMS_DIST_DIR: distDir,
+      JWT_SECRET: jwtSecret, SETUP_SECRET: secret, INITIAL_SETUP_TOKEN: secret, DMS_DIST_DIR: distDir,
     };
-    if (secret === '') { delete childEnv.SETUP_SECRET; delete childEnv.INITIAL_SETUP_TOKEN; }
     ctx.proc = spawn(process.execPath, [nextBin, 'dev', '-p', String(port)], { cwd: PROJECT_ROOT, env: childEnv, stdio: 'ignore', windowsHide: true });
     let ready = false;
     for (let i = 0; i < 90 && !ready; i++) {

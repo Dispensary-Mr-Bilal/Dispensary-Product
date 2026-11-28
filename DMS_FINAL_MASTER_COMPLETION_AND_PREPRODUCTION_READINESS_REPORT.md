@@ -2,7 +2,7 @@
 
 **Document Code:** DMS-RPT-MASTER-2026-FINAL-RC8  
 **System Name:** Dispensary Management System (DMS)  
-**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.8` (Successor to `dms-v1.0.0-rc.7` `454483de2457e6bd6ee0a24b1ec46329b1b08e36`)  
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`, successor to `dms-v1.0.0-rc.7` `454483de2457e6bd6ee0a24b1ec46329b1b08e36`)  
 **Application Release State:** Release Candidate 8 Preserved / Frozen for Controlled Client Onboarding & UAT
 **Preserved Historical Releases:**
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
@@ -22,16 +22,16 @@
 ### 1.1. Project Status Overview (Current Authoritative RC8 Baseline)
 This master report documents the completed **RC8** (`dms-v1.0.0-rc.8`) inpatient lifecycle completion (bed creation lock, atomic patient transfer, `'ipd'` discharge billing, `NAT-20` end-to-end verification, theater booking fix, `dispensary_erp_clean_client` migration to 59 tables / 66 FKs), React 19 & `src/proxy.js` & Turbopack compatibility, responsive Setup/Login pages, PKR currency localization, and pre-production readiness of the **Dispensary Management System (DMS)** connected to `dispensary_erp_clean_client`. *(Historical RC3/RC4/RC6/RC7 notes below are preserved strictly as historical baseline evidence.)*
 
-All authorized RC7 technical work and verifications have been executed:
+All authorized RC8 technical work and verifications have been executed:
 
-1. **Dependency Security & Framework Migration (`0` Vulnerabilities)**:
-   - Upgraded to `next@16.4.6`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
-   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities** across 488 packages.
-2. **Complete API, Regression & Password Recovery Verification (Clean RC7 Worktree Verified)**:
-   - **143/143** unique API endpoint-methods covered across isolated suites (`53/53` core CRUD, `38/38` remaining CRUD & 2-worker setup throttling, `17/17` password recovery, `12/12` extended concurrency).
-   - Original regression suites reproduced in clean RC7 worktree isolation: **81/81** RBAC matrix, **28/28** workflows, plus **62/62** role-wise security (100% `LIVE-01..18` equivalence) and **27/27** setup security (`42/42` release gate also verified in workspace).
-   - Browser dropdown suites: `test_dropdowns_individual_browser.js` (**59/59** passed in clean RC7 worktree: **57** UI checks + 2 DB) + `test_remaining_12_dropdowns_browser.js` (**23/24** passed: **21/21** reachable UI checks + 2 DB). Deduplicated total: **68/69** unique inventoried dropdown controls verified (`scripts/dropdown_69_deduplicated_inventory.json`), with `NAT-20` verified at UI level in isolated DB (`001_inpatient_hospital_operations.sql` applied) and blocked at DB persistence by 2 confirmed inpatient backend defects (`beds/route.js` `currentBeds[0].c` and `admissions/route.js` `invoice_type='ipd'`).
-   - AES-256-GCM encrypted backup & isolated restore (`scripts/backup_encrypted.js self-test`): **PASS**.
+1. **Dependency Security & Framework Compatibility (`0` Vulnerabilities)**:
+   - Running on `next@16.4.6` (`src/proxy.js` + `turbopack.root`), `react@^19`, `react-dom@^19`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
+   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities**.
+2. **Complete API, Inpatient, Regression & Password Recovery Verification (Exact-RC8 Clean Worktree Verified)**:
+   - **60 API route files / 143 unique endpoint-methods** (`54` GET, `46` POST, `28` PATCH, `13` DELETE, `2` PUT; inpatient `transfer` & `discharge` actions within `PATCH /api/operations/admissions`).
+   - Exact-RC8 clean worktree suites (`9c8aff9724fe53406c6f3df832a39ba5324103f0`): **28/28** Inpatient Lifecycle + Transfer + Theater + `NAT-20` + Setup/Login Responsive Fit (`test_inpatient_lifecycle_and_nat20.js`), **53/53** Core CRUD (`test_positive_crud_lifecycles.js`), **62/62** Role-Wise Security (`test_role_wise_security.js`), **81/81** RBAC Matrix (`test_complete_rbac_permissions.js`), **27/27** Setup Security (`test_setup_security_real.js`), **17/17** Password Recovery (`test_password_recovery_isolated.js`), **12/12** Extended Concurrency (`test_concurrency_extended.js`), **38/38** Remaining CRUD & Multi-Worker Setup (`test_remaining_api_crud.js`), **28/28** Workflows (`test-workflows.js`), **13/13** PDF Smoke (`test_pdf_smoke.js`), **0** unintended `$` (`verify_zero_dollars.js`), and **PASS** on AES-256-GCM encrypted backup (`backup_encrypted.js self-test`).
+   - Workspace-only supplementary checks: `verify_final_release_gate.js` (**42/42**, SHA-256 `e4e28bf689a65507e0ed2d75a77834189f1c8167713c3f623b30c2ec96147af2`) and `verify_db_baseline_integrity.js` (**59 tables, 66 FKs**, SHA-256 `e2b3ebd14bff414301400e6dcb332e8ef531c9e012dbdb094fc1a8c4300f2495`).
+   - Deduplicated browser dropdown inventory (`scripts/dropdown_69_deduplicated_inventory.json`): **71/71 unique controls verified** (`45` `SearchableSelect` + `26` native `<select>`, including `NAT-20` end-to-end and `2` new Transfer `SearchableSelect`s).
 3. **Mandatory PKR Currency Localization**:
    - Established **PKR** as the authoritative base currency across the entire ERP, with display symbol **`Rs.`**, standard locale **`en-PK`**, and standard financial precision of 2 decimal places (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
    - Authored centralized pure client/server-safe currency formatting utility `src/lib/currency.js` exporting `DEFAULT_CURRENCY`, `formatCurrency()`, and `formatPKR()`. Re-exported safely via `@/lib/utilities` and `@/components/ui/UiElements`.
@@ -108,18 +108,22 @@ INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 | **ISS-05** | Database Artifacts | Operational database backup contained developer administrator account `zaini` (450 rows total), requiring post-install cleanup. | Initial database backup included developer testing user account. | Authored and verified `dms_clean_client_initialization_pkr_1795762141688.sql` containing exactly 449 rows across 5 tables, with 0 users. | Restored in isolated sandbox `dms_exact_artifact_verification`: exactly 449 rows, 5 populated tables, 48 empty tables. | **RESOLVED** |
 | **ISS-06** | Browser Test Suite (`test_searchable_dropdowns_browser.js`) | Fixed delays (`delay(5000)`) caused race conditions on first compilation of `/administration` and `/finance`. | Next.js cold route compilation during automated test runs exceeded 5-second fixed delay. | Replaced fixed delays with dynamic `waitForSelector('button')` and `waitForSelector('[role="combobox"]')` with 15s timeout. | Browser test suite executed: 6/6 scenarios passed (100%). | **RESOLVED** |
 | **ISS-07** | Currency Localization (`src/`) | Hardcoded US Dollar symbols (`$`) existed across frontend pages, billing, pharmacy, and reports. | Incomplete currency localization from initial prototype. | Established centralized `src/lib/currency.js` defaulting to PKR (`Rs.`), replaced all hardcoded `$` across 13 module pages with `Rs.`, updated active DB setting. | Ran `scripts/verify_zero_dollars.js`: 0 remaining unintended dollar symbols found across `src/`. | **RESOLVED** |
+| **ISS-08** | Inpatient Beds API (`beds/route.js`) | `POST /api/operations/beds` threw `Cannot read properties of undefined (reading 'c')` and lacked capacity lock. | Destructured `const [currentBeds] = await query(...)` and accessed `currentBeds[0].c`. | Wrapped in `withTransaction` with `SELECT ... FOR UPDATE` on room row and `Number(countRows[0]?.c || 0)`. | `test_inpatient_lifecycle_and_nat20.js` (`IPD-BEDS-API` + `IPD-BED-CONC-CAP` `[201,400]`). | **RESOLVED** |
+| **ISS-09** | Inpatient Transfer & Discharge (`admissions/route.js`, `002_inpatient_invoice_type.sql`) | Missing atomic transfer; discharge failed with `Data truncated` on `invoice_type='ipd'` and `item_type`. | `action === 'transfer'` unimplemented; base ENUMs lacked `'ipd'`, `'room_charge'`, `'bed_charge'`. | Added atomic `transfer` with deterministic `FOR UPDATE` bed locking, discharge `FOR UPDATE`, `002_inpatient_invoice_type.sql`, and `/operations` Transfer UI. | `test_inpatient_lifecycle_and_nat20.js` (`IPD-TRANSFER`, `NAT-20-UI`, `IPD-DISCHARGE-DB`, `IPD-PAYMENT`). | **RESOLVED** |
+| **ISS-10** | Theater Bookings (`theaters/bookings/route.js`) | Sequential booking counter repeated `OTB-YYYYMM-0001`. | Destructured `const [countRows] = await query(...)` and read `countRows[0]?.cnt`. | Fixed to `const countRows = await query(...)`. | `test_inpatient_lifecycle_and_nat20.js` (`IPD-THEATER` 201, 409 conflict, 201). | **RESOLVED** |
+| **ISS-11** | Framework & Responsive Auth (`next.config.js`, `package.json`, `src/proxy.js`, `setup/page.js`, `login/page.js`) | Parent lockfile warning, React 18, deprecated `middleware.js`, and mobile/desktop clipping on `/setup` & `/login`. | Missing `turbopack.root`, React 18, `middleware.js` convention, tall auth card spacing. | Set `turbopack.root`, upgraded `react`/`react-dom` to `^19`, migrated to `src/proxy.js`, tightened `/setup` & `/login` responsive layout. | `npm run build` (`Proxy`), `test_role_wise_security.js` (`62/62`), `UI-FIT` (`375x667`, `768x1024`, `1280x800`). | **RESOLVED** |
 
 ---
 
-## 3. Authoritative Dropdown Inventory (69 Selectors Across 17 Pages)
+## 3. Authoritative Dropdown Inventory (71 Selectors Across 17 Pages)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│ DROPDOWN SELECTOR ARCHITECTURAL INVENTORY                              │
+│ DROPDOWN SELECTOR ARCHITECTURAL INVENTORY (RC8 DEDUPLICATED)           │
 ├────────────────────────────────┬───────────────┬───────────────────────┤
 │ Selector Classification        │ Count         │ Technical Properties  │
 ├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Dynamic Searchable Comboboxes  │      43       │ `SearchableSelect.js` │
+│ Dynamic Searchable Comboboxes  │      45       │ `SearchableSelect.js` │
 │                                │               │ - Non-animated        │
 │                                │               │ - Instant opening     │
 │                                │               │ - Downward default    │
@@ -131,12 +135,12 @@ INFRASTRUCTURE, CLIENT CONFIGURATION OR AUTHORIZATION REQUIREMENTS.
 │                                │               │ - 2 to 5 options      │
 │                                │               │ - Non-relational      │
 ├────────────────────────────────┼───────────────┼───────────────────────┤
-│ Total Dropdown Selectors       │      69       │ 100% Verified         │
+│ Total Dropdown Selectors       │      71       │ 71/71 Browser Verified│
 └────────────────────────────────┴───────────────┴───────────────────────┘
 ```
 
-The exhaustive field-by-field verification register is persisted in:
-`scripts/all_69_dropdowns_verification_results.json`
+The exhaustive deduplicated field-by-field verification register is persisted in:
+`scripts/dropdown_69_deduplicated_inventory.json` (71/71 verified: 57 primary UI checks + 21 supplemental UI checks + `NAT-20` end-to-end + 2 Transfer `SearchableSelect`s).
 
 ---
 
@@ -145,33 +149,29 @@ The exhaustive field-by-field verification register is persisted in:
 ### 4.1. Identification & Distinction of Database Environments
 1. **Authoritative Active Local Client Database (`dispensary_erp_clean_client`):**
    - Active database configured in `.env.local`.
-   - Provisioned from the clean PKR SQL artifact (`backups/dms_clean_client_initialization_pkr_1795762141688.sql`).
-   - Verified 53 tables, 54 foreign keys, **449 configuration records**, **0 users**, **0 fake operational records**, and `currency_symbol = 'Rs.'`.
-   - Note: `src/lib/migrations/001_inpatient_hospital_operations.sql` (which adds the 6 inpatient tables `rooms`, `beds`, `patient_admissions`, `bed_assignments`, `operation_theaters`, `theater_bookings`) is currently **unapplied** on this 53-table baseline pending separate authorization.
+   - Intentionally migrated from 53 to **59 tables** and **66 foreign keys** via `src/lib/migrations/001_inpatient_hospital_operations.sql` and `src/lib/migrations/002_inpatient_invoice_type.sql` after creating an encrypted pre-migration backup (`backups/pre_rc8_migration_clean_client_1795805353281.sql.enc`).
+   - Verified **449 configuration records** across 5 populated tables, **54 empty operational tables**, **0 users**, **0 fake operational records**, and `currency_symbol = 'Rs.'`.
 2. **Original Development/Evaluation Database (`dispensary_erp` — Retained Separately):**
-   - Retained separately and untouched by clean-client verification (`468` baseline/eval rows).
-   - Currency symbol updated to `Rs.`. Preserved intact for historical/local evaluation reference only.
-3. **Credential-Free PKR Clean Client Initialization Artifact:**
-   - Path: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
-   - Populates exactly 5 baseline tables (449 records: `role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and leaves 48 operational tables completely empty.
-   - Zero credentials, zero users, zero sessions, zero logs.
-4. **Preserved Historical RC3 SQL Initialization Artifact:**
-   - Path: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
-   - Preserved as immutable historical artifact.
+   - Retained separately and untouched (`dispensary_erp` preserved intact for historical/local evaluation reference only).
+3. **Complete RC8 Credential-Free PKR Clean Client Initialization Artifact:**
+   - Path: `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (**112,392 bytes**, SHA-256: `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`).
+   - Restores all **59 MySQL tables** and **66 foreign keys** with **exactly 449 baseline rows** (`role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and **54 empty operational tables** (0 users, 0 sessions, 0 logs, 0 clinical/IPD records).
+4. **Historical 53-Table PKR & RC3 SQL Artifacts (Historical Only — Do Not Use for Fresh RC8):**
+   - RC4/RC7 53-table artifact: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
+   - RC3 artifact: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
 5. **Isolated Automated Test Databases (`dms_iso_*`):**
-   - Dynamically provisioned and dropped by `scripts/isolated_test_env.js` with least-privilege database users.
-   - Completely isolated from `dispensary_erp_clean_client` and `dispensary_erp`.
+   - Dynamically provisioned and dropped by `scripts/isolated_test_env.js` with least-privilege database users. Completely isolated from `dispensary_erp_clean_client` and `dispensary_erp`.
 6. **Future Production Database:**
-   - Target database on client production server, restored from the verified artifact and configured with production secrets.
+   - Target database on client production server, restored from the complete RC8 artifact (`dms_clean_client_initialization_pkr_rc8_1795805353281.sql`) and configured with production secrets.
 
-### 4.2. Clean Client Initialization Artifact Specification
-- **Artifact File:** `backups/dms_clean_client_initialization_pkr_1795762141688.sql`
-- **File Size:** **76,501 bytes**
-- **SHA-256 Checksum:** `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`
-- **Total Tables Restored:** 53 schema tables
-- **Total Foreign Key Constraints:** 54 constraints
+### 4.2. Complete RC8 Clean Client Initialization Artifact Specification
+- **Artifact File:** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql`
+- **File Size:** **112,392 bytes**
+- **SHA-256 Checksum:** `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`
+- **Total Tables Restored:** 59 schema tables
+- **Total Foreign Key Constraints:** 66 constraints
 - **Total Populated Tables:** 5 tables
-- **Total Empty Tables:** 48 tables
+- **Total Empty Tables:** 54 tables
 - **Total Baseline Rows:** **Exactly 449 rows**
 
 ```
@@ -194,7 +194,7 @@ The exhaustive field-by-field verification register is persisted in:
 │ `audit_logs`                   │        0      │ Zero Prior Audits     │
 │ `departments`                  │        0      │ Awaiting Onboarding   │
 │ `designations`                 │        0      │ Awaiting Onboarding   │
-│ Operational Tables (42)        │        0      │ Zero Mock Records     │
+│ Operational Tables (48)        │        0      │ Zero Mock Records     │
 └────────────────────────────────┴───────────────┴───────────────────────┘
 ```
 
@@ -246,25 +246,27 @@ The frozen RBAC baseline (`dms-rbac-v1.0.0`, commit `4d265328cebe760aff408759f22
 
 ---
 
-## 6. Authoritative Verification Inventory (RC7 Isolated Worktree & Browser Evidence)
+## 6. Authoritative Verification Inventory (RC8 Exact-Commit Worktree & Supplementary Evidence)
 
-To eliminate reporting conflation between regression suite assertions, static inventories, and browser tests, the following authoritative, non-overlapping RC7 verification metrics are established:
+To eliminate reporting conflation between regression suite assertions, static inventories, and browser tests, the following authoritative, non-overlapping RC8 (`9c8aff9724fe53406c6f3df832a39ba5324103f0`) verification metrics are established:
 
 | # | Verification Category | Script / Command | Result |
 | :-: | :--- | :--- | :---: |
-| **1** | Security & Dependency Audit | `npm audit --json` & `npm audit --omit=dev --json` | **0 Vulnerabilities** |
-| **2** | Clean Production Build & Lint | `npm run lint` (0 errors) & `npm run build` (25 static + 60 API) & `next start` | **PASS (HTTP 200)** |
-| **3** | Password Recovery Security | `scripts/test_password_recovery_isolated.js` | **17 / 17 PASS** |
-| **4** | Role-Wise Security & `LIVE-01..18` | `scripts/test_role_wise_security.js` | **62 / 62 PASS** |
-| **5** | RBAC Baseline Matrix | `scripts/test_complete_rbac_permissions.js` | **81 / 81 PASS** |
-| **6** | First-Time Setup Mutex & Throttling | `scripts/test_setup_security_real.js` | **27 / 27 PASS** |
-| **7** | Core Positive CRUD & Concurrency | `scripts/test_positive_crud_lifecycles.js` | **53 / 53 PASS** |
-| **8** | Extended Concurrency & GL Balance | `scripts/test_concurrency_extended.js` | **12 / 12 PASS** |
-| **9** | Secondary CRUD & Multi-Worker Setup | `scripts/test_remaining_api_crud.js` | **38 / 38 PASS** |
-| **10** | End-to-End Workflows (Isolated DB) | `scripts/test-workflows.js` | **28 / 28 PASS** |
-| **11** | Browser Dropdowns (Primary + Remaining) | `test_dropdowns_individual_browser.js` (**59/59**) + `test_remaining_12_dropdowns_browser.js` (**23/24**) | **68 / 69 Verified** (`NAT-20` gated on optional `admissions` table) |
-| **12** | Large Dataset Search & PDF Smoke | `test_large_dataset_dropdown.js` (`2.767ms`) & `test_pdf_smoke.js` (**13/13**) | **PASS** |
-| **13** | Encrypted Backup & Clean Baseline | `backup_encrypted.js self-test` & `verify_zero_dollars.js` (`0` `$`) | **PASS** |
+| **1** | Security & Dependency Audit | `npm audit --json` & `npm audit --omit=dev --json` (RC8 worktree) | **0 Vulnerabilities** |
+| **2** | Clean Production Build & Lint | `npm run lint` (0 errors) & `npm run build` (25 static + 60 API + Proxy) & `next start` | **PASS (HTTP 200)** |
+| **3** | Inpatient Lifecycle, Transfer, Theater & `NAT-20` + Setup/Login UI | `scripts/test_inpatient_lifecycle_and_nat20.js` (RC8 worktree) | **28 / 28 PASS** |
+| **4** | Password Recovery Security | `scripts/test_password_recovery_isolated.js` (RC8 worktree) | **17 / 17 PASS** |
+| **5** | Role-Wise Security & `LIVE-01..18` | `scripts/test_role_wise_security.js` (RC8 worktree) | **62 / 62 PASS** |
+| **6** | RBAC Baseline Matrix | `scripts/test_complete_rbac_permissions.js` (RC8 worktree) | **81 / 81 PASS** |
+| **7** | First-Time Setup Mutex & Throttling | `scripts/test_setup_security_real.js` (RC8 worktree) | **27 / 27 PASS** |
+| **8** | Core Positive CRUD & Concurrency | `scripts/test_positive_crud_lifecycles.js` (RC8 worktree) | **53 / 53 PASS** |
+| **9** | Extended Concurrency & GL Balance | `scripts/test_concurrency_extended.js` (RC8 worktree) | **12 / 12 PASS** |
+| **10** | Secondary CRUD & Multi-Worker Setup | `scripts/test_remaining_api_crud.js` (RC8 worktree) | **38 / 38 PASS** |
+| **11** | End-to-End Workflows (Isolated DB) | `scripts/test-workflows.js` (RC8 worktree) | **28 / 28 PASS** |
+| **12** | Browser Dropdowns (Deduplicated 71) | `test_dropdowns_individual_browser.js` (**59/59** RC8 worktree) + `test_remaining_12_dropdowns_browser.js` (**23/24** RC8 worktree) + `test_inpatient_lifecycle_and_nat20.js` (**2** Transfer + `NAT-20`) | **71 / 71 Verified** |
+| **13** | Large Dataset Search & PDF Smoke | `test_large_dataset_dropdown.js` (`2.995ms`–`4.646ms`) & `test_pdf_smoke.js` (**13/13**) | **PASS** |
+| **14** | Encrypted Backup & Clean Baseline | `backup_encrypted.js self-test` & `verify_zero_dollars.js` (`0` `$`) | **PASS** |
+| **15** | Workspace-Only Supplementary Checks | `verify_final_release_gate.js` (**42/42**, SHA-256 `e4e28b...`) & `verify_db_baseline_integrity.js` (**59 tbls, 66 FKs**, SHA-256 `e2b3eb...`) | **PASS** |
 
 ---
 
@@ -274,7 +276,7 @@ To eliminate reporting conflation between regression suite assertions, static in
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | Production Host Infrastructure | Infrastructure | Provision production Linux server (Ubuntu 22.04 LTS), public IP, and DNS | `[ ] PENDING` |
 | 2 | Commercial SSL/TLS Certificate | Security | Obtain CA-signed TLS 1.3 certificate for production domain | `[ ] PENDING` |
-| 3 | Clean Initialization Artifact Restoration | DBA | Restore `dms_clean_client_initialization_pkr_1795762141688.sql` to empty DB | `[ ] PENDING` |
+| 3 | Clean Initialization Artifact Restoration | DBA | Restore `dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, 66 FKs) to empty DB | `[ ] PENDING` |
 | 4 | First-Time SuperAdmin Setup | Operations | Authorized client owner sets root credentials via `/setup` with `SETUP_SECRET` | `[ ] PENDING` |
 | 5 | Master Data Tariff Configuration | Clinical / Finance | Populate authentic doctor fees, lab tariffs, and formulary | `[ ] PENDING` |
 | 6 | Formal Acceptance Gates 1-4 | Governance | Hospital Director signs functional, clinical, and financial gates | `[ ] PENDING` |
@@ -282,7 +284,7 @@ To eliminate reporting conflation between regression suite assertions, static in
 
 ---
 
-## 8. Preserved Git Release Manifest (RC7 Freeze)
+## 8. Preserved Git Release Manifest (RC8 Freeze)
 
 In accordance with strict Git preservation guidelines:
 - **Historical Releases Preserved:**
@@ -293,11 +295,12 @@ In accordance with strict Git preservation guidelines:
   - `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)
   - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
   - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
+  - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - **Authoritative Preserved Local Release (RC8):**
   - **Tag:** `dms-v1.0.0-rc.8`
-  - **Previous RC7 Baseline:** `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
+  - **Verified Commit:** `9c8aff9724fe53406c6f3df832a39ba5324103f0`
   - **Commit Message:** `fix(dms): complete inpatient lifecycle, database initialization and framework compatibility`
-  - **Remote Push & Deployment:** Withheld (`local repository only`); all 5 client acceptance gates remain unsigned.
+  - **Remote Push & Deployment:** Withheld (`local repository only`); all 5 client acceptance gates remain unsigned; no RC9 created.
 
 > [!IMPORTANT]
 > **LOCAL VERSION CONTROL PRESERVATION NOTICE.**

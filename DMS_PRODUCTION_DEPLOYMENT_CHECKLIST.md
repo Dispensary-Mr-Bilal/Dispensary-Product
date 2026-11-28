@@ -12,7 +12,7 @@
 **Document ID:** DMS-OPS-DEP-2026-008-RC8
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8`
+**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
@@ -62,6 +62,7 @@ git status --short
 # 2. Verify exact commit hash matches RC8 tag
 git rev-parse HEAD
 git rev-parse "dms-v1.0.0-rc.8^{commit}"
+# Expected: 9c8aff9724fe53406c6f3df832a39ba5324103f0
 
 # 3. Verify complete RC8 PKR initialization artifact checksum (59 tables, 66 FKs)
 sha256sum backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
@@ -89,13 +90,19 @@ EXIT;
 mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
 
 # Note for EXISTING 53-table installations only (do NOT rerun on databases that already have 59 tables):
-# 1) Create encrypted pre-migration backup first
-# 2) Apply migrations in exact order:
+# 1) Create encrypted pre-migration backup first (scripts/backup_encrypted.js)
+# 2) Inspect existing tables & invoices.invoice_type / invoice_items.item_type ENUMs before migrating
+# 3) Apply migrations in exact order:
 #    mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
 #    mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
+# 4) Verify post-migration schema (59 tables, 66 FKs, 'ipd' in invoices.invoice_type, 'room_charge'/'bed_charge' in invoice_items.item_type)
+# 5) Partial migration recovery: MySQL DDL commits implicitly; if 001/002 fails mid-way, restore from the verified encrypted pre-migration backup (or run 001_inpatient_hospital_operations_rollback.sql ONLY on a failed unpopulated 001 run) rather than blindly rerunning.
 
-# 4. Verify baseline record counts
+# 4. Verify baseline record counts & schema integrity
 mysql -u root -p dms_production -e "
+SELECT COUNT(*) AS tables_cnt FROM information_schema.tables WHERE table_schema='dms_production';
+SELECT COUNT(*) AS fks_cnt FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='dms_production';
+SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='dms_production' AND TABLE_NAME='invoices' AND COLUMN_NAME='invoice_type';
 SELECT 'role_permissions' AS tbl, COUNT(*) AS cnt FROM role_permissions UNION ALL
 SELECT 'roles', COUNT(*) FROM roles UNION ALL
 SELECT 'chart_of_accounts', COUNT(*) FROM chart_of_accounts UNION ALL
@@ -103,8 +110,12 @@ SELECT 'system_settings', COUNT(*) FROM system_settings UNION ALL
 SELECT 'branches', COUNT(*) FROM branches UNION ALL
 SELECT 'users', COUNT(*) FROM users;
 "
-# Expected: role_permissions: 400, roles: 15, chart_of_accounts: 22, system_settings: 11, branches: 1, users: 0
+# Expected: 59 tables, 66 FKs, 'ipd' in invoice_type, role_permissions: 400, roles: 15, chart_of_accounts: 22, system_settings: 11, branches: 1, users: 0
 ```
+
+> [!NOTE]
+> **Historical 53-Table Artifact:** `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (SHA-256 `03e96190...`) is retained strictly as historical RC3–RC7 evidence and must NOT be used for fresh RC8 installations.  
+> **External Infrastructure Disclaimer:** Linux host provisioning, Nginx TLS 1.3 certificates, firewall rules, authorized SMTP delivery, off-site encrypted backup replication, and live monitoring/alerting are external prerequisites not yet provisioned or verified in live production.
 
 ---
 

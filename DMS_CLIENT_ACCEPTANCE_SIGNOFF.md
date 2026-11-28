@@ -4,7 +4,7 @@
 **Application Name:** Dispensary Management System (DMS)
 **Client Organization:** `[ CLIENT HEALTHCARE FACILITY / HOSPITAL NAME ]`
 **Vendor Organization:** `[ VENDOR SOFTWARE ENGINEERING & ARCHITECTURE TEAM ]`
-**Deliverable Version:** `dms-v1.0.0-rc.8` (Annotated Tag Verified in Clean Worktree)
+**Deliverable Version:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`) + Authorized SMTP Password Recovery Patch (`src/lib/mailer.js`, `src/app/api/auth/forgot-password/route.js`, `src/lib/auth.js`, `package.json`/`package-lock.json` adding `nodemailer`)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.7` (Commit: `454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (Commit: `87af043ebe5f5842cf42678f3f921615963cee8b`)
@@ -33,7 +33,7 @@ The vendor engineering team has completed functional development, portaled searc
 | **Operational Modules** | **24 Integrated Modules**: Administration, Appointments, Assets, Billing, Consultations, CRM, Dashboard, Doctors, Finance, HR, Inpatient Admissions, Laboratory, Operations, Patients, Pharmacy, Procurement, Reception, Reports, Wards/Rooms, Beds, Operation Theaters, Clinical Services, Master Catalogs, Audit Trail. | Core workflows verified in isolated sandboxes; subject to Client UAT | `[ PENDING REVIEW ]` |
 | **Frontend Architecture** | **25 Application Pages / 27 Compiled Route Segments**: Built on **Next.js 16.4.6 (Turbopack)** with `src/proxy.js`, **React 19**, **Zod 4.6.7**, **ESLint 9.39.5**, Tailwind CSS, Montserrat & Inter typography. | 25/25 Static + 60 API Routes + Proxy Built (0 Lint Errors) | `[ PENDING REVIEW ]` |
 | **Currency Localization** | **Pakistani Rupee (PKR / Rs.)**: Centralized client/server formatter `src/lib/currency.js`. Standard `en-PK` formatting, 2-decimal financial precision. Zero hardcoded `$` symbols in `src/`. | `verify_zero_dollars.js`: 0 Unintended USD; `test_pdf_smoke.js`: **13/13** (incl. `%PDF-` buffer) | `[ PENDING REVIEW ]` |
-| **Backend REST API** | **60 Route Files / 143+ Inventoried Endpoint-Methods**: Covers outpatient, clinical, pharmacy, lab, billing, finance, HR, procurement, assets, and complete inpatient (rooms, beds, admissions, transfers, discharge, theaters). | **143/143** covered + **28/28** inpatient/transfer/theater/NAT-20 suite | `[ PENDING REVIEW ]` |
+| **Backend REST API** | **60 Route Files / 143 Unique Endpoint-Methods**: `54` GET, `46` POST, `28` PATCH, `13` DELETE, `2` PUT (including inpatient `transfer` & `discharge` actions within `PATCH /api/operations/admissions`). | **143/143** covered + **28/28** inpatient/transfer/theater/NAT-20 suite | `[ PENDING REVIEW ]` |
 | **Searchable Dropdowns** | **71 Dropdown Instances across 17 Pages**: 45 non-animated searchable comboboxes (`SearchableSelect.js`, portaled at `z-index: 100005`, auto-focused search) and 26 native `<select>` selectors (incl. 2 new Transfer selectors). | **71/71** deduplicated controls verified end-to-end in headless Chrome (`NAT-20` UI→DB passed) | `[ PENDING REVIEW ]` |
 | **RBAC Security Matrix** | **15 Canonical Roles & 400 Authoritative Permission Records**: Server-authoritative clinical, laboratory, and financial duty segregation (`ONLY_FULL_GROUP_BY`-safe `MAX()` per single canonical role, Pharmacist financial report 403 isolation). | **81/81** RBAC Matrix + **62/62** Role-Wise Security (incl. 18/18 `LIVE-01..18` equivalence) Passed | `[ PENDING REVIEW ]` |
 | **Original Regression & Workflows** | Original isolated suites: RBAC (`81/81`), Workflows (`28/28`), Role-Wise HTTP (`62/62`), Setup (`27/27`), Password Recovery (`17/17`), Extended Concurrency (`12/12`), Remaining CRUD (`38/38`). | **100% Passed** in isolated sandboxes | `[ PENDING REVIEW ]` |
@@ -47,7 +47,7 @@ The vendor engineering team has completed functional development, portaled searc
 
 ## 2. Documented Verification Scope & Technical Limitations
 
-1. **Automated Regression Isolation**: All automated test suites executed exclusively against dynamically created and destroyed isolated MySQL sandbox databases (`dms_iso_*`) restored from the verified PKR artifact. Both `dispensary_erp_clean_client` (449 rows, 0 users) and `dispensary_erp` remained untouched.
+1. **Automated Regression Isolation & Intentional DB Migration**: All automated test suites executed exclusively against dynamically created and destroyed isolated MySQL sandbox databases (`dms_iso_*`). Separately, the active clean client database `dispensary_erp_clean_client` was intentionally migrated from 53 to 59 tables (66 FKs) via `001_inpatient_hospital_operations.sql` and `002_inpatient_invoice_type.sql` after an encrypted pre-migration backup (`449` baseline rows, `0` users, `0` fake operational records preserved); `dispensary_erp` remained untouched.
 2. **API Verification Coverage**: **143/143** inventoried endpoint-methods are covered across isolated verification suites (`53/53` core CRUD + `38/38` remaining CRUD/multi-worker + `17/17` password recovery + `12/12` extended concurrency).
 3. **Browser Automation Scope**: Headless Chrome CDP verified **71/71** deduplicated dropdown controls across all 17 routes (`test_dropdowns_individual_browser.js` **57** UI checks + `test_remaining_12_dropdowns_browser.js` **21** UI checks + `test_inpatient_lifecycle_and_nat20.js` **2** Transfer `SearchableSelect`s + `NAT-20` end-to-end discharge, deduplicated in `scripts/dropdown_69_deduplicated_inventory.json`), plus zero-scrollbar responsive layout of `/login` and `/setup` across mobile, tablet, and desktop. Large-dataset dropdown search (`1,000` in-memory + `500` DB records) also passed (`4.646ms`).
 4. **Clean Master Data Status**: Clinical service catalogs, laboratory test definitions, pharmaceutical formularies, staff designations, and departments are currently unpopulated (clean state), awaiting genuine client clinical and organizational data onboarding.
@@ -61,22 +61,23 @@ The vendor engineering team has completed functional development, portaled searc
 In accordance with enterprise governance, the Client Organization maintains **five separate, independent approval gates**. Approval of functional modules does NOT automatically authorize clinical operations or production deployment.
 
 ### Gate 1: Functional & Technical ERP Acceptance
-- **Scope:** 24 Modules, 27 Routes, 143 API Endpoints, 69 Dropdowns (68/69 browser-verified, 1 optional-table-gated), Isolated Regression Suites, PKR Currency Localization.
+- **Scope:** 24 Modules, 27 Routes, 143 Unique Endpoint-Methods (60 Route Files), 71 Deduplicated Dropdowns (45 `SearchableSelect` + 26 native `<select>`), Inpatient Admission, Room & Bed Management, Patient Transfer, Discharge & `NAT-20`, Operation Theater Scheduling, Isolated Regression Suites, PKR Currency Localization.
 - **Decision:** `[ ] ACCEPTED` | `[ ] REJECTED` | `[X] PENDING REVIEW`
 - **Authorized Signatory:** _______________________ Date: ______________
 
 ### Gate 2: Clinical EMR & Patient Safety Acceptance
-- **Scope:** Consultation workflows, prescription safety, allergy visibility, diagnostic ordering, clinical record immutability.
+- **Scope:** Consultation workflows, prescription safety, allergy visibility, diagnostic ordering, clinical record immutability, authorized inpatient clinical workflows, transfer safety, and discharge safety.
 - **Decision:** `[ ] ACCEPTED` | `[ ] REJECTED` | `[X] PENDING REVIEW`
 - **Authorized Signatory:** _______________________ Date: ______________
 
 ### Gate 3: Financial Accounting & Billing Acceptance
-- **Scope:** Double-entry journal balance (Rs. 0.00 variance), FEFO inventory deduction, cashier shifts, invoice settlements, refund concurrency safeguards.
+- **Scope:** Double-entry journal balance (Rs. 0.00 variance), FEFO inventory deduction, cashier shifts, invoice settlements, `'ipd'` invoice classification with `room_charge`/`bed_charge` itemization, payment & GL reconciliation, refund concurrency safeguards, financial separation of duties.
+- **IPD Financial Acceptance Note (Client Accountant Validation Required):** At inpatient discharge (`PATCH /api/operations/admissions`), DMS creates an unpaid `'ipd'` receivable invoice (`room_charge` + `bed_charge`) without posting a journal entry (account `4010` is **not** credited at invoice creation). At payment collection (`POST /api/billing/payments`), DMS inserts the `payments` record, updates `paid_amount`/`balance_amount`, and posts one balanced journal entry (Debit `1010` Cash or `1020` Bank; Credit `4010` default revenue account for `'ipd'`). The authorized client accountant must validate revenue recognition timing, receivable settlement, room/bed revenue classification, payment journal account selection, duplicate revenue prevention, and GL reconciliation before signing Gate 3.
 - **Decision:** `[ ] ACCEPTED` | `[ ] REJECTED` | `[X] PENDING REVIEW`
 - **Authorized Signatory:** _______________________ Date: ______________
 
 ### Gate 4: Security, RBAC & Data Privacy Acceptance
-- **Scope:** 15 canonical roles, 400 permissions, named mutex setup locking, token protection, masked clinical views, zero mock credentials.
+- **Scope:** 15 canonical roles, 400 permissions, `src/proxy.js` route protection, named mutex setup locking, setup token protection, password recovery security, encrypted backups, masked clinical views, zero mock credentials.
 - **Decision:** `[ ] ACCEPTED` | `[ ] REJECTED` | `[X] PENDING REVIEW`
 - **Authorized Signatory:** _______________________ Date: ______________
 

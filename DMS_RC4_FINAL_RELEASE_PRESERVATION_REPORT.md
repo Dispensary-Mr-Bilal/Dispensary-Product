@@ -1,136 +1,84 @@
-# DMS — RC4 FINAL RELEASE PRESERVATION & OPERATIONAL READINESS REPORT
+# DMS — RC4 Final Functional Closure, Security Remediation & Verification Report
 
-**Document Identifier:** `DMS-RPT-RC4-PRESERVE-2026-FINAL`  
-**System Name:** Dispensary Management System (DMS)  
-**Release Tag:** `dms-v1.0.0-rc.4`  
-**Application Release State:** Release Candidate 4 (Authoritative Local Git Preservation)  
-**Date:** November 27, 2026  
-**Preserved Historical Releases:**
-- `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
-- `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
-- `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
-- `dms-v1.0.0-rc.3` (`f724f5f7199c31cf80f4735453524cb941e3b716`)
-**Final Readiness Classification:** **Classification B — Conditional Readiness**  
+**Release Baseline Preserved:** `dms-v1.0.0-rc.4` (`4353959f0266ebf2c47c238bc99018be4474b751`)  
+**Historical Tags Preserved:** `dms-rbac-v1.0.0`, `dms-v1.0.0-rc.1`, `dms-v1.0.0-rc.2`, `dms-v1.0.0-rc.3`, `dms-v1.0.0-rc.4`  
+**Active Clean Database:** `dispensary_erp_clean_client` (53 tables, 54 FKs, 449 rows, 0 users, `Rs.` / PKR currency — untouched)  
+**Git Status:** Uncommitted working-tree changes preserved without creating any unauthorized commit or tag.
 
 ---
 
-## 1. Executive Summary & Verification Evidence
+## 1. SuperAdmin Setup Page (`/setup`) UI Refinement
 
-This authoritative preservation report documents the completion, reconciliation, and local Git preservation of **Dispensary Management System (DMS)** Release Candidate 4 (`dms-v1.0.0-rc.4`).
-
-### Key Accomplishments & Verified Evidence:
-1. **Mandatory PKR Currency Localization**:
-   - Authorized Base Currency: **Pakistani Rupee (`PKR`)**, Display Symbol: **`Rs.`**, Standard Locale: **`en-PK`**, Standard Financial Precision: **2 decimal places** (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
-   - Centralized pure client/server formatter [src/lib/currency.js](file:///c:/Users/DELL/Desktop/Dispensary-erp-system/src/lib/currency.js) exporting `DEFAULT_CURRENCY`, `formatCurrency()`, and `formatPKR()`.
-   - Replaced all hardcoded `$` and `($)` occurrences across 13 core module pages, print/PDF templates, and system settings.
-   - Zero unintended dollar currency symbols confirmed via `scripts/verify_zero_dollars.js` (0 occurrences in `src/`).
-   - Active database `dispensary_erp.system_settings` updated to `currency_symbol = 'Rs.'`.
-
-2. **Fresh Active Local Client Installation (`dispensary_erp_clean_client`)**:
-   - Switched `.env.local` to `MYSQL_DATABASE=dispensary_erp_clean_client`.
-   - Provisioned cleanly from `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
-   - Restores exactly 53 tables, 54 foreign keys, **5 populated tables (449 baseline configuration rows)**:
-     - `role_permissions`: 400
-     - `roles`: 15
-     - `chart_of_accounts`: 22
-     - `system_settings`: 11 (with `currency_symbol = 'Rs.'`)
-     - `branches`: 1
-   - Exactly **48 empty operational tables** (0 users, 0 sessions, 0 login attempts, 0 audit logs, 0 clinical transactions, 0 departments, 0 designations).
-   - Preserved original development database `dispensary_erp` safely intact (53 tables, 492 records).
-
-3. **Complete Dynamic API Coverage (All 143 Endpoint-Methods)**:
-   - All 143 endpoint-methods across 60 API route files dynamically executed and tested.
-   - Unauthenticated requests verified against authentication gates (returning 401/403/400).
-   - Authenticated requests verified with valid responses (200, 201, 400 input validation, 404 resource lookup).
-   - Results persisted in `scripts/comprehensive_dynamic_api_test_results.json`.
-
-4. **Dropdown Architecture & Interactive Browser Verification**:
-   - 69 total dropdowns cataloged (43 dynamic SearchableSelect + 26 static native selects).
-   - Interactive headless Chrome automation suite (`scripts/test_searchable_dropdowns_browser.js`): **7 / 7 scenarios passed (100%)**:
-     - SuperAdmin authentication and navigation to `/dashboard`.
-     - Administration role combobox opening with zero animation, portal rendering to `document.body` at `z-index: 100005`, and immediate option visibility.
-     - Dedicated top search input partial filtering (`"nurse"` -> `["Nurse"]`).
-     - Selection and label update.
-     - Modal overflow safety and high z-index rendering (modal z: 99999, dropdown z: 100005).
-     - Finance Chart of Accounts code (`1010`) and name (`Cash`) searching with no-results state handling.
-     - Appointments patient and doctor comboboxes inside booking modal.
-   - Clean database restoration verified following browser test execution.
-
-5. **Security Remediation & Dependency Upgrades**:
-   - Direct SheetJS `xlsx` dependency removed; direct prototype pollution and ReDoS eliminated.
-   - Added npm `overrides` for `dompurify` (`^3.2.4`) and updated `postcss` to `^8.5.33`. Vulnerabilities reduced from 11 to 9.
-   - Comprehensive locked dependency audit documented for all 9 remaining advisories (`next`, `zod`, `jspdf`, `jspdf-autotable`, `postcss`, `glob`, `minimatch`, `eslint-config-next`, `@next/eslint-plugin-next`).
-
-6. **Automated Regression & Safety Assertions (100% Pass Rate)**:
-   - `scripts/test_complete_rbac_permissions.js`: **81 / 81 PASSED (100%)**
-   - `scripts/test_live_api_rbac.js`: **18 / 18 PASSED (100%)**
-   - `scripts/test-workflows.js`: **28 / 28 PASSED (100%)**
-   - `scripts/verify_final_release_gate.js`: **42 / 42 PASSED (100%)**
-   - Total Core Assertions: **169 / 169 PASSED (100%)**
-   - Section 10 Named Mutex Lock Tests: **8 / 8 PASSED (100%)**
-   - Concurrency Stress & Large Dataset Tests: **7 / 7 PASSED (100%)**
-
-7. **Production Build & Lint Validation**:
-   - `npm run lint`: `✔ No ESLint warnings or errors` (Exit code 0).
-   - `git diff --check`: 0 formatting or whitespace errors.
-   - `npm run build`: Exit code 0, all 27 application pages and 60 backend API routes compiled cleanly.
+- **File Modified:** `src/app/setup/page.js` (scoped exclusively to `/setup`)
+- **Applied Dimensions & Spacing:**
+  - Desktop input height: `36px` (`h-[40px] md:h-[36px]`), Mobile input height: `40px`
+  - Input & label font size: `14px` (`text-[14px]`), label medium weight (`font-medium`)
+  - Label-to-input spacing: `6px` (`mb-[6px]`)
+  - Row vertical spacing: `16px` (`space-y-[16px]`, `gap-[16px]`)
+  - Input border radius: `8px` (`rounded-[8px]`)
+  - Icons & password visibility toggles: `18px` (`w-[18px] h-[18px]`), vertically centered (`flex items-center justify-center p-1`)
+  - Submit button height: `44px` (`h-[44px]`)
+  - Token field always rendered (`status?.tokenRequired ?? true`) with `setupConfigured` indicator
+- **Browser Verification:** 7/7 assertions passed across desktop, tablet, and mobile viewports (no horizontal overflow, `iconCenterDiff = 0`, `eyeCenterDiff = 0`).
 
 ---
 
-## 2. Authoritative Release Baselines
+## 2. Security Remediation & Runtime Defect Fixes
 
-| Baseline Tag | Commit Hash | Description | Status |
-| :--- | :--- | :--- | :--- |
-| `dms-rbac-v1.0.0` | `4d265328cebe760aff408759f225f3051ae5e439` | Frozen RBAC Baseline (15 roles, 400 permissions) | IMMUTABLE / PRESERVED |
-| `dms-v1.0.0-rc.1` | `ed4e4706eff2309522c7e03d92939466aa44400b` | Release Candidate 1 | IMMUTABLE / PRESERVED |
-| `dms-v1.0.0-rc.2` | `495bd0c695d52b0fe7fe7fda1fe846890f4c6f01` | Release Candidate 2 | IMMUTABLE / PRESERVED |
-| `dms-v1.0.0-rc.3` | `f724f5f7199c31cf80f4735453524cb941e3b716` | Release Candidate 3 | IMMUTABLE / PRESERVED |
-| `dms-v1.0.0-rc.4` | *(Assigned at Commit)* | Release Candidate 4 (PKR localization, clean fresh installation, complete dynamic API coverage) | AUTHORITATIVE LOCAL RELEASE |
-
----
-
-## 3. Authoritative 10-Category Verification Inventory
-
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ AUTHORITATIVE NON-OVERLAPPING VERIFICATION BREAKDOWN                                   │
-├────┬────────────────────────────────────────────┬───────────────┬──────────────┬───────┤
-│ #  │ Verification Category                      │ Tested Qty    │ Passed Qty   │ Status│
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 1  │ Executed Automated Regression Assertions   │     169       │     169      │ PASS  │
-│    │ - RBAC Logic Suite                         │      81       │      81      │ PASS  │
-│    │ - Live HTTP API RBAC Suite                 │      18       │      18      │ PASS  │
-│    │ - End-to-End Workflow Suite (Sandbox)      │      28       │      28      │ PASS  │
-│    │ - Release Gate & Deletion Safety Suite     │      42       │      42      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 2  │ Executed Live HTTP Assertions              │      18       │      18      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 3  │ Unique Endpoint-Methods Dynamically Tested │     143       │     143      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 4  │ Static API Inventory Route-Methods Mapped  │     143       │     143      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 5  │ Executed Chrome Browser Scenarios          │       7       │       7      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 6  │ Individually Browser-Tested Dropdowns      │       7       │       7      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 7  │ Static Dropdown Architectural Checks       │      69       │      69      │ PASS  │
-│    │ - Dynamic Searchable Comboboxes            │      43       │      43      │ PASS  │
-│    │ - Static Fixed Enumerations                │      26       │      26      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 8  │ Concurrent-Operation Tests                 │       8       │       8      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 9  │ Database Restoration & Schema Checks       │       6       │       6      │ PASS  │
-├────┼────────────────────────────────────────────┼───────────────┼──────────────┼───────┤
-│ 10 │ Independent Security Verification Checks   │       8       │       8      │ PASS  │
-└────┴────────────────────────────────────────────┴───────────────┴──────────────┴───────┘
-```
+1. **Setup Endpoint Hardening (`src/app/api/setup/route.js`):**
+   - Fail-closed authorization: `POST /api/setup` rejects with `401` when `SETUP_SECRET` / `INITIAL_SETUP_TOKEN` is unset.
+   - Constant-time token comparison via `crypto.timingSafeEqual`.
+   - In-memory IP failure throttling (10 failed attempts / 15 min -> `429`).
+   - Database-scoped MySQL named mutex (`dms_setup_lock_<dbName>`) + `FOR UPDATE` transaction lock preventing concurrent SuperAdmin creation.
+2. **RBAC `ONLY_FULL_GROUP_BY` Fix (`src/lib/authorization.js`):**
+   - **Defect Found:** `getRolePermissions()` used `GROUP BY module` without aggregate functions on `can_view, can_create, can_edit, can_delete, can_approve`, causing `GET /api/auth/me` to return `500` on MySQL 8 for all 14 non-SuperAdmin canonical roles.
+   - **Fix Applied:** Wrapped permission columns in `MAX(...)` (`MAX(can_view) as can_view`, etc.). Verified `200 OK` across all 15 canonical roles.
+3. **Pharmacist Financial Ledger Isolation (`src/app/api/reports/route.js`):**
+   - Added `Pharmacist` to the clinical/operational role restriction blocking access to `type=financial` general accounting ledger reports (`403 Forbidden`).
 
 ---
 
-## 4. Governance & Final Sign-Off Status
+## 3. Isolated Test Harness & Verification Results
 
-In accordance with strict client protection guidelines:
-- All 5 formal Client Acceptance Gates in `DMS_CLIENT_ACCEPTANCE_SIGNOFF.md` remain **UNSIGNED**.
-- `DMS_PRODUCTION_DEPLOYMENT_CHECKLIST.md` remains strictly a pre-production runbook marked **NOT AUTHORIZED FOR EXECUTION**.
-- No git push, remote sync, or live server deployment has been performed.
-- Final Status: **Classification B — Conditional Readiness**.
+All state-changing tests ran via `scripts/isolated_test_env.js` against ephemeral `dms_iso_*` databases (restored from SHA-256-verified PKR artifact `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`), least-privilege MySQL users (`SELECT/INSERT/UPDATE/DELETE` on own DB only), and isolated Next.js instances (`.next-iso-*`). Both `dispensary_erp_clean_client` and `dispensary_erp` were fingerprinted before and after every suite and confirmed **0 changed tables**.
+
+| Verification Suite | Script | Result | Notes |
+|---|---|---|---|
+| Setup Security (Real HTTP + Fault Injection) | `scripts/test_setup_security_real.js` | **27/27 passed** | Fail-closed unset secret, timing-safe token checks, lock timeout (`429`), real DB `BEFORE INSERT` trigger rollback (`500`, 0 users, lock released), 5-way concurrency (`1x 201, 4x 403`), `audit_logs` entry, `429` throttling |
+| Positive CRUD & Concurrency Lifecycles | `scripts/test_positive_crud_lifecycles.js` | **53/53 POSITIVE_VERIFIED** | Departments, Doctors, Patients (POST/GET/PUT), Appointments (POST/GET/PATCH), Consultations (Doctor POST -> Rx & Invoice), Pharmacy (Medicine, Batch, Dispense + **2-way concurrent dispense with `FOR UPDATE` locking**), Lab (Catalog, Order, sample, results, LabVerifier verify), Billing (Invoice + Payment -> ledger), Finance, HR, Procurement, Operations, Reports, Dashboard |
+| Role-Wise Security (15 Canonical Roles) | `scripts/test_role_wise_security.js` | **56/56 passed** | Real `/api/auth/login` + `/api/auth/me` (`200`) for all 15 roles, inactive user rejection (`403`), rogue role (`403`), unauthenticated (`401`), clinical allergy masking for non-clinical roles, consultation write lock, financial/lab report isolation, Admin RBAC lock, HRManager escalation guard |
+| Individual Dropdown Browser Verification | `scripts/test_dropdowns_individual_browser.js` | **9/9 passed** (plus **7/7** RC4 modal/page scenarios) | Headless Chrome CDP verification on `/consultations`, `/patients`, `/pharmacy` confirming `z-index: 100005`, top search input, populated options, and click selection |
+
+---
+
+## 4. Dependency Security Audit
+
+- **Baseline (`scripts/baseline_audit_rc4.json`):** 9 vulnerabilities (2 critical, 6 high, 1 moderate).
+- **Safe Upgrades Applied (without `--force`):**
+  - `next`: `14.2.18` -> `14.2.35` (latest 14.x patch)
+  - `zod`: `^3.23.8` -> `^3.25.76` (latest 3.x)
+  - `jspdf`: `^2.5.2` -> `^4.2.1` (resolves all jsPDF advisories; confirmed unused in `src/` via `scripts/find_jspdf_usage.js`)
+  - `jspdf-autotable`: upgraded to `^5.0.9`
+- **Post-Upgrade Audit:** **6 remaining vulnerabilities** (1 moderate, 4 high, 1 critical), all blocked by breaking major-version migrations:
+  - `next <=16.3.0-preview.10` (critical/high — requires Next.js 16 major migration with async `cookies()`/`params` across all routes)
+  - `zod <4.6.6` (high — requires Zod v4 major migration)
+  - `glob` / `minimatch` via `eslint-config-next` (high/moderate — tied to Next 16 `eslint-config-next@16.4.6`)
+
+---
+
+## 5. Final Build, Lint & Diff Hygiene
+
+- `npm run lint`: **Passed** (`✔ No ESLint warnings or errors`, exit 0)
+- `npm run build`: **Passed** (`Next.js 14.2.35`, 27 pages + all API routes compiled, exit 0)
+- `git diff --check`: **Passed** (exit 0)
+
+---
+
+## 6. Modified Tracked Files
+
+- `next.config.js` (`DMS_DIST_DIR` override for isolated test builds)
+- `package.json` & `package-lock.json` (safe dependency upgrades)
+- `src/app/setup/page.js` (setup input field dimensions & spacing)
+- `src/app/api/setup/route.js` (fail-closed token check, `timingSafeEqual`, rate limiting)
+- `src/lib/authorization.js` (`MAX(...)` aggregates in `getRolePermissions` for MySQL 8 `ONLY_FULL_GROUP_BY`)
+- `src/app/api/reports/route.js` (Pharmacist blocked from `type=financial` reports)
