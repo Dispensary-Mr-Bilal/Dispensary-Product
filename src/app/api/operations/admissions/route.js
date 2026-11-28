@@ -3,6 +3,7 @@ import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { generateInvoiceNumber } from '@/lib/utilities';
+import { postInvoiceAccrualJournal } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
@@ -345,6 +346,19 @@ export async function PATCH(request) {
               [invoiceId, lockedAdm.bed_id, daysStayed, bedCharge, daysStayed * bedCharge]
             );
           }
+
+          // Post dedicated IPD accrual journal (Dr 1030 / Cr 4050)
+          const ipdItems = [];
+          if (roomCharge > 0) ipdItems.push({ item_type: 'room_charge', unit_price: roomCharge, quantity: daysStayed });
+          if (bedCharge > 0) ipdItems.push({ item_type: 'bed_charge', unit_price: bedCharge, quantity: daysStayed });
+          await postInvoiceAccrualJournal(conn, {
+            invoiceId,
+            invoiceNumber,
+            invoiceType: 'ipd',
+            items: ipdItems,
+            grandTotal: totalCharges,
+            createdBy: user.id,
+          });
         }
 
         // 4. Update admission record to discharged

@@ -1,11 +1,12 @@
 # DMS — CLIENT USER GUIDE & ROLE-WISE OPERATIONAL MANUAL
 
-**Document ID:** DMS-DOC-USR-2026-008-RC8
+**Document ID:** DMS-DOC-USR-2026-009-RC9
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
+**Applicable Baseline:** `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)

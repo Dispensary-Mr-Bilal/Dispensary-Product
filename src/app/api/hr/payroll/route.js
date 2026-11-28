@@ -111,31 +111,46 @@ export async function PATCH(request) {
 
     const result = await withTransaction(async (conn) => {
       const [rows] = await conn.query(
-        `SELECT SUM(net_salary) as total_payout, COUNT(*) as count 
+        `SELECT SUM(net_salary) as total_payout, SUM(deductions) as total_deductions, SUM(basic_salary + allowances) as total_gross, COUNT(*) as count 
          FROM payrolls WHERE month = ? AND year = ?`,
         [month, year]
       );
       const totalPayout = parseFloat(rows[0]?.total_payout || 0);
+      const totalDeductions = parseFloat(rows[0]?.total_deductions || 0);
+      const totalGross = parseFloat(rows[0]?.total_gross || totalPayout);
+      const refId = `PR-${year}${String(month).padStart(2, '0')}`;
 
       if (action === 'pay') {
-        await conn.query(
-          `UPDATE payrolls SET status = 'paid', approved_by = ?, paid_at = NOW() WHERE month = ? AND year = ?`,
-          [user.id, month, year]
+        const [paidCheck] = await conn.query(
+          `SELECT COUNT(*) AS cnt, MAX(accrual_journal_id) AS accJrn FROM payrolls WHERE month = ? AND year = ? AND status = 'paid'`,
+          [month, year]
         );
+        if ((paidCheck[0]?.cnt || 0) > 0) {
+          throw new Error(`Payroll for ${month}/${year} has already been paid`);
+        }
+        const [accCheck] = await conn.query(
+          `SELECT MAX(accrual_journal_id) AS accJrn FROM payrolls WHERE month = ? AND year = ?`,
+          [month, year]
+        );
+        const alreadyAccrued = Boolean(accCheck[0]?.accJrn);
 
-        // Accounting Journal Entry: Debit Salaries Expense (5020), Credit Operating Bank (1020)
+        // If accrued at approval: Debit 2020 (Accrued Payroll), Credit 1020 (Bank).
+        // Legacy unaccrued fallback: Debit 5020, Credit 1020.
         const journalRes = await postJournalEntry(conn, {
           entryDate: today,
-          referenceType: 'payroll',
-          referenceId: `PR-${year}${String(month).padStart(2, '0')}`,
+          referenceType: 'payroll_payment',
+          sourceModule: 'hr',
+          sourceEvent: 'PAYROLL_PAID',
+          referenceId: refId,
+          idempotencyKey: `payroll_pay_${refId}`,
           narration: `Payroll disbursement for period ${month}/${year} (${rows[0]?.count} employees)`,
           createdBy: user.id,
           lines: [
             {
-              accountCode: '5020',
+              accountCode: alreadyAccrued ? '2020' : '5020',
               debit: totalPayout,
               credit: 0,
-              description: `Staff salaries and payroll expense ${month}/${year}`,
+              description: alreadyAccrued ? `Settle accrued salaries ${month}/${year}` : `Staff salaries expense ${month}/${year}`,
             },
             {
               accountCode: '1020',
@@ -146,13 +161,39 @@ export async function PATCH(request) {
           ],
         });
 
+        await conn.query(
+          `UPDATE payrolls SET status = 'paid', approved_by = COALESCE(approved_by, ?), paid_at = NOW(), payment_journal_id = ? WHERE month = ? AND year = ?`,
+          [user.id, journalRes.journalEntryId, month, year]
+        );
+
         return { totalPayout, journalEntry: journalRes.entryNumber };
       } else {
+        // Approval posts Payroll Accrual: Debit 5020 (Gross), Credit 2020 (Net Payable), Credit 2050 (Deductions)
+        const lines = [
+          { accountCode: '5020', debit: totalGross, credit: 0, description: `Accrued salary expense ${month}/${year}` },
+          { accountCode: '2020', debit: 0, credit: totalPayout, description: `Accrued net salaries payable ${month}/${year}` },
+        ];
+        if (totalDeductions > 0) {
+          lines.push({ accountCode: '2050', debit: 0, credit: totalDeductions, description: `Payroll withholdings payable ${month}/${year}` });
+        }
+        const journalRes = totalGross > 0 ? await postJournalEntry(conn, {
+          entryDate: today,
+          referenceType: 'payroll_accrual',
+          sourceModule: 'hr',
+          sourceEvent: 'PAYROLL_APPROVED',
+          referenceId: refId,
+          idempotencyKey: `payroll_accrual_${refId}`,
+          narration: `Payroll accrual for period ${month}/${year} (${rows[0]?.count} employees)`,
+          createdBy: user.id,
+          approvedBy: user.id,
+          lines,
+        }) : null;
+
         await conn.query(
-          `UPDATE payrolls SET status = 'approved', approved_by = ? WHERE month = ? AND year = ?`,
-          [user.id, month, year]
+          `UPDATE payrolls SET status = 'approved', approved_by = ?, accrual_journal_id = ? WHERE month = ? AND year = ?`,
+          [user.id, journalRes?.journalEntryId || null, month, year]
         );
-        return { totalPayout };
+        return { totalPayout, totalDeductions, journalEntry: journalRes?.entryNumber || null };
       }
     });
 

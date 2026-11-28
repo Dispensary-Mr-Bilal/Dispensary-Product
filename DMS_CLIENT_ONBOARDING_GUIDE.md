@@ -1,11 +1,13 @@
 # DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
-**Document ID:** DMS-DOC-ONB-2026-008-RC8
+**Document ID:** DMS-DOC-ONB-2026-010-RC10
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
+**Applicable Baseline:** `dms-v1.0.0-rc.10` (Preserved RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
+- `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
@@ -21,7 +23,7 @@
 
 ## 1. Introduction & Onboarding Philosophy
 
-The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.8`**, running on Next.js `16.4.6`, React `19`, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. Production deployment remains subject to:
+The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.9`** (`8db7578c5f0083dc5476505a203be818ebda40f7`), running on Next.js `16.4.6`, React `19`, Nodemailer SMTP password recovery, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. The technical team handles all server, database, and SMTP configuration; the client only opens `/setup`, creates their genuine SuperAdmin account, and enters authorized business data. Production deployment remains subject to:
 1. Final Functional Acceptance (Gate 1)
 2. Clinical Configuration Approval (Gate 2)
 3. Financial & Chart of Accounts Approval (Gate 3)
@@ -69,11 +71,11 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 
 | System Parameter | Authoritative Value | Verification Reference |
 | :--- | :--- | :--- |
-| **Clean Database Artifact (RC8 Complete)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
-| **Historical 53-Table PKR Artifact (Do Not Use for Fresh RC8)** | `backups/dms_clean_client_initialization_pkr_1795762141688.sql` | 76,501 bytes, SHA-256 `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877` |
-| **Total Database Tables** | 59 Schema Tables (53 base + 6 inpatient) | MySQL 8.0 / 8.4 LTS InnoDB |
-| **Foreign Key Constraints** | 66 Relational Constraints | Enforced Referential Integrity |
-| **Populated Baseline Rows** | Exactly 449 Rows | 400 Perms, 15 Roles, 22 Accounts, 11 Settings, 1 Branch |
+| **Clean Database Artifact (RC10 Enterprise Financial)** | `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` | 130,498 bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb` |
+| **Preserved RC8 Baseline Artifact (59 Tables)** | `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` | 112,392 bytes, SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb` |
+| **Total Database Tables** | 73 Schema Tables (59 RC9 + 14 RC10 Financial) | MySQL 8.0 / 8.4 LTS InnoDB |
+| **Foreign Key Constraints** | 79 Relational Constraints | Enforced Referential Integrity |
+| **Populated Baseline Rows** | 458 Rows (400 Perms, 15 Roles, 31 Accounts, 11 Settings, 1 Branch) | Zero active `tax_codes` until accountant configures rates |
 | **Operational Table Rows** | Exactly 0 Rows | 54 Tables (0 Users, 0 Logs, 0 Clinical/IPD Records) |
 | **Authoritative Currency** | Pakistani Rupee (`PKR` / `Rs.`) | `en-PK`, 2 decimal places |
 | **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and `src/proxy.js` / API authorization |
@@ -102,10 +104,10 @@ flowchart TD
    - **Fresh RC8 Installation (Empty DB):** Restore `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, 66 FKs, 449 baseline rows, 0 users; SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`). Do NOT use the historical 53-table artifact (`dms_clean_client_initialization_pkr_1795762141688.sql`) for a fresh RC8 installation.
    - **Legacy 53-Table Installation:** Take an encrypted pre-migration backup first, then apply `001_inpatient_hospital_operations.sql` followed by `002_inpatient_invoice_type.sql`.
    - **Already-Migrated 59-Table Installation:** Requires no migration; do not rerun already applied DDL.
-2. Ensure `SETUP_SECRET` (or `INITIAL_SETUP_TOKEN`) is defined in `.env.production`.
-3. Navigate to `https://dms.facility.com/setup` (`GET /api/setup` reports `{ needsSetup: true, hasSuperAdmin: false, tokenRequired: true, setupConfigured: true }`).
+2. Ensure `SETUP_SECRET` (or `INITIAL_SETUP_TOKEN`) and `SMTP_*` / `APP_URL` are configured in `.env.production` by the technical team.
+3. Navigate to `https://dms.facility.com/setup` (`GET /api/setup` returns `{"success":true,"data":{"needsSetup":true,"hasSuperAdmin":false,"tokenRequired":true,"setupConfigured":true}}`).
 4. Supply the `SETUP_SECRET` and register the designated Hospital Director / Executive SuperAdmin account.
-5. `POST /api/setup` acquires MySQL named lock `GET_LOCK('dms_setup_lock_<db>', 10)`, creates the SuperAdmin atomically, and permanently locks `POST /api/setup` (`HTTP 403 Forbidden` on all future setup requests, while `GET /api/setup` reports `{ needsSetup: false, hasSuperAdmin: true }`).
+5. `POST /api/setup` acquires MySQL named lock `GET_LOCK('dms_setup_lock_<db>', 10)`, creates the SuperAdmin atomically, and permanently locks `POST /api/setup` (`HTTP 403 Forbidden` on all future setup requests, while `GET /api/setup` reports `{ needsSetup: false, hasSuperAdmin: true }`). Password recovery (`/forgot-password`) dispatches single-use 1-hour reset links via configured SMTP (`src/lib/mailer.js`) and invalidates all active sessions upon reset.
 
 ### Stage 2: Facility Profile & Currency Verification
 1. Log in as SuperAdmin and navigate to **Administration -> Settings** (`/administration`).

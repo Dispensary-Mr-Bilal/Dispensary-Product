@@ -105,24 +105,36 @@ export async function POST(request) {
         [newPaidAmount, newBalance, newStatus, validated.invoice_id]
       );
 
-      // 4. Double-Entry Accounting Posting (Workflow E)
-      // Debit: Cash (1010) or Bank (1020)
-      // Credit: Specific Revenue account based on invoice type
+      // 4. Double-Entry Accounting Posting
+      // Accrual invoices (accrual_journal_id IS NOT NULL or matching invoice_accrual journal): Debit Cash/Bank, Credit 1030 Accounts Receivable (no double revenue).
+      // Legacy unaccrued invoices: Debit Cash/Bank, Credit revenue account.
+      let hasAccrual = Boolean(invoice.accrual_journal_id);
+      if (!hasAccrual) {
+        const [accrRows] = await conn.query(
+          `SELECT id FROM journal_entries WHERE reference_type = 'invoice_accrual' AND reference_id = ? LIMIT 1`,
+          [invoice.invoice_number]
+        );
+        hasAccrual = accrRows && accrRows.length > 0;
+      }
       const debitAccount = validated.payment_method === 'cash' ? '1010' : '1020';
-      let creditAccount = '4010'; // Consultation fee revenue default
-
-      if (invoice.invoice_type === 'pharmacy') {
-        creditAccount = '4020'; // Medicine sales revenue
-      } else if (invoice.invoice_type === 'laboratory') {
-        creditAccount = '4030'; // Lab test revenue
-      } else if (invoice.invoice_type === 'procedure') {
-        creditAccount = '4040'; // Clinical procedure revenue
+      let creditAccount = hasAccrual ? '1030' : '4010';
+      if (!hasAccrual) {
+        if (invoice.invoice_type === 'pharmacy') creditAccount = '4020';
+        else if (invoice.invoice_type === 'laboratory') creditAccount = '4030';
+        else if (invoice.invoice_type === 'procedure') creditAccount = '4040';
+        else if (invoice.invoice_type === 'ipd') {
+          const [ipdCoa] = await conn.query(`SELECT account_code FROM chart_of_accounts WHERE account_code = '4050' AND is_active = 1 LIMIT 1`);
+          creditAccount = ipdCoa && ipdCoa.length > 0 ? '4050' : '4010';
+        }
       }
 
       const journalResult = await postJournalEntry(conn, {
         entryDate: today,
         referenceType: 'payment',
+        sourceModule: 'billing',
+        sourceEvent: 'PAYMENT_COLLECTED',
         referenceId: paymentNumber,
+        idempotencyKey: `pay_${paymentId}`,
         narration: `Payment received for ${invoice.invoice_number} via ${validated.payment_method}`,
         createdBy: user.id,
         lines: [
@@ -136,7 +148,9 @@ export async function POST(request) {
             accountCode: creditAccount,
             debit: 0,
             credit: payAmount,
-            description: `Revenue recognized for Invoice ${invoice.invoice_number}`,
+            description: hasAccrual
+              ? `AR settlement (1030) for Invoice ${invoice.invoice_number}`
+              : `Revenue recognized for Invoice ${invoice.invoice_number}`,
           },
         ],
       });

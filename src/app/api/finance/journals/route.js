@@ -2,7 +2,7 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
-import { postJournalEntry } from '@/lib/utilities';
+import { postJournalEntry, reverseJournalEntry } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 
 
@@ -93,4 +93,25 @@ export async function POST(request) {
     console.error('Journal entry error:', err);
     return apiError(err.message, 400);
   }
+}
+
+export async function PATCH(request) {
+  const { authorized, user } = await authorize('finance', 'approve');
+  if (!authorized) return apiError('Approval permission required to reverse posted journals', 403);
+
+  try {
+    const { id, action, reason } = await request.json();
+    if (action !== 'reverse' || !id) return apiError('Valid id and action=reverse required', 400);
+    const res = await withTransaction(async (conn) => {
+      return await reverseJournalEntry(conn, { journalEntryId: id, reason, reversedBy: user.id });
+    });
+    await logAudit({ userId: user.id, userName: user.username, action: 'JOURNAL_REVERSED', module: 'finance', recordId: id, details: res });
+    return apiSuccess(res, 'Journal entry reversed cleanly');
+  } catch (err) {
+    return apiError(err.message, 400);
+  }
+}
+
+export async function DELETE() {
+  return apiError('Posted financial journals are immutable and cannot be deleted. Use authorized reversal instead.', 403);
 }

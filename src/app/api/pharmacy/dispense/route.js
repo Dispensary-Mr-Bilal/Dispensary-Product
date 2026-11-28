@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { DispenseSchema } from '@/lib/validation';
 import { generateInvoiceNumber } from '@/lib/utilities';
+import { postJournalEntry, postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 
 
@@ -51,6 +52,7 @@ export async function POST(request) {
 
     const result = await withTransaction(async (conn) => {
       let grandTotal = 0;
+      let totalCogs = 0;
       const invoiceItemsToInsert = [];
 
       // 1. Verify batches and deduct stock safely
@@ -91,9 +93,11 @@ export async function POST(request) {
           [newBalance, newStatus, batch.id]
         );
 
-        // Record stock ledger entry
-        const itemTotal = item.quantity * item.unit_price;
-        grandTotal += itemTotal;
+        // Record stock ledger entry & accumulate actual batch acquisition cost for COGS
+        const itemTotal = round2(item.quantity * item.unit_price);
+        const batchCost = round2(item.quantity * Number(batch.purchase_rate || 0));
+        grandTotal = round2(grandTotal + itemTotal);
+        totalCogs = round2(totalCogs + batchCost);
 
         await conn.query(
           `INSERT INTO stock_ledger (
@@ -159,6 +163,39 @@ export async function POST(request) {
            VALUES (?, 'medicine', ?, ?, ?, ?, ?)`,
           [invoiceId, invItem.itemId, invItem.itemName, invItem.quantity, invItem.unitPrice, invItem.totalPrice]
         );
+      }
+
+      // 2b. Accrual Invoice Journal (Dr 1030 / Cr 4020) + Perpetual COGS Journal (Dr 5010 / Cr 1040)
+      if (grandTotal > 0) {
+        await postInvoiceAccrualJournal(conn, {
+          invoiceId,
+          invoiceNumber,
+          invoiceType: 'pharmacy',
+          items: invoiceItemsToInsert.map((x) => ({
+            item_type: 'medicine',
+            unit_price: x.unitPrice,
+            quantity: x.quantity,
+          })),
+          grandTotal,
+          createdBy: user.id,
+          entryDate: today,
+        });
+      }
+      if (totalCogs > 0) {
+        await postJournalEntry(conn, {
+          entryDate: today,
+          referenceType: 'pharmacy_cogs',
+          sourceModule: 'pharmacy',
+          sourceEvent: 'MEDICINE_DISPENSED',
+          referenceId: invoiceNumber,
+          idempotencyKey: `cogs_inv_${invoiceId}`,
+          narration: `Perpetual COGS for Pharmacy Dispense ${invoiceNumber}`,
+          createdBy: user.id,
+          lines: [
+            { accountCode: '5010', debit: totalCogs, credit: 0, description: `COGS (batch cost) for ${invoiceNumber}` },
+            { accountCode: '1040', debit: 0, credit: totalCogs, description: `Inventory asset reduction for ${invoiceNumber}` },
+          ],
+        });
       }
 
       // 3. Update prescription status

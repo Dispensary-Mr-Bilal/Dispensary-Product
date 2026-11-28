@@ -151,15 +151,12 @@ export async function POST(request) {
       );
 
       // Post reversing journal entry using standard double-entry engine
-      const creditAccount = (payment_method === 'bank' || payment_method === 'online' || payment_method === 'card') ? '1020' : '1010';
+      const creditAccount = (payment_method === 'bank' || payment_method === 'online' || payment_method === 'card' || payment_method === 'bank_transfer') ? '1020' : '1010';
       let debitAccount = '4010';
-      if (inv.invoice_type === 'pharmacy') {
-        debitAccount = '4020';
-      } else if (inv.invoice_type === 'laboratory') {
-        debitAccount = '4030';
-      } else if (inv.invoice_type === 'procedure') {
-        debitAccount = '4040';
-      }
+      if (inv.invoice_type === 'pharmacy') debitAccount = '4020';
+      else if (inv.invoice_type === 'laboratory') debitAccount = '4030';
+      else if (inv.invoice_type === 'procedure') debitAccount = '4040';
+      else if (inv.invoice_type === 'ipd') debitAccount = '4050';
 
       const journalRes = await postJournalEntry(conn, {
         entryDate: today,

@@ -9,11 +9,13 @@
 
 # DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-008-RC8
+**Document ID:** DMS-OPS-DEP-2026-010-RC10
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
+**Applicable Baseline:** `dms-v1.0.0-rc.10` (Preserved RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
+- `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
 - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
@@ -59,14 +61,13 @@ Before initiating any staging or deployment action, verify that the repository c
 # 1. Verify working directory status
 git status --short
 
-# 2. Verify exact commit hash matches RC8 tag
+# 2. Verify exact commit hash matches RC10 tag
 git rev-parse HEAD
-git rev-parse "dms-v1.0.0-rc.8^{commit}"
-# Expected: 9c8aff9724fe53406c6f3df832a39ba5324103f0
+git rev-parse "dms-v1.0.0-rc.10^{commit}"
 
-# 3. Verify complete RC8 PKR initialization artifact checksum (59 tables, 66 FKs)
-sha256sum backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
-# Expected: 30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb
+# 3. Verify complete RC10 PKR initialization artifact checksum (73 tables, 79 FKs, 31 COA)
+sha256sum backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql
+# Expected: d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb
 ```
 
 ---
@@ -127,7 +128,10 @@ Create `/opt/dms/current/.env.production` with strict file permissions (`chmod 6
 # Core Application Environment
 NODE_ENV=production
 PORT=3000
+APP_URL=https://your-dms-domain.com
+NEXT_PUBLIC_APP_NAME="Dispensary Management System"
 NEXT_PUBLIC_APP_URL=https://your-dms-domain.com
+TRUST_PROXY=true
 
 # Database Connectivity (src/lib/db.js)
 MYSQL_HOST=127.0.0.1
@@ -142,13 +146,24 @@ JWT_SECRET=GENERATED_64_CHAR_HEX_STRING_HERE
 SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 # Optional alias also supported: INITIAL_SETUP_TOKEN
 # Optional isolated build dir (next.config.js): DMS_DIST_DIR=.next
+
+# SMTP Email Transport (src/lib/mailer.js — Nodemailer)
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=REPLACE_WITH_SMTP_USERNAME
+SMTP_PASS=REPLACE_WITH_SMTP_PASSWORD
+SMTP_FROM="DMS Clinical Security <no-reply@your-dms-domain.com>"
+SMTP_TLS_REJECT_UNAUTHORIZED=true
+SMTP_CONNECTION_TIMEOUT_MS=10000
+SMTP_SOCKET_TIMEOUT_MS=15000
 ```
 
 > [!NOTE]
 > Currency (`PKR` / `Rs.`) is configured in the MySQL `system_settings` table (seeded by the clean PKR SQL artifact), not via environment variables.  
-> **Password Recovery Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`, and production email delivery requires an authorized SMTP/email transport).  
-> `/api/setup` uses shared MySQL `audit_logs` (`SETUP_AUTH_FAILURE`) throttling across workers (plus `TRUST_PROXY=true` / `x-real-ip` support) and should be fronted by `deploy/nginx-dms.conf` (`limit_req_zone`) in production.  
-> Local backup encryption uses AES-256-GCM via `scripts/backup_encrypted.js` with an external `DMS_BACKUP_KEY` (64-char hex); external off-site replication (`deploy/offsite-backup.conf.example`) requires separately authorized storage provisioning.
+> **Password Recovery & TLS Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`). `src/lib/mailer.js` enforces TLS certificate validation by default (`SMTP_TLS_REJECT_UNAUTHORIZED !== 'false'`) and uses runtime `APP_URL` for reset links.  
+> `/api/setup` and `/api/auth/forgot-password` use shared MySQL `audit_logs` throttling across PM2 workers (with `TRUST_PROXY=true` / `x-real-ip` support) and should be fronted by `deploy/nginx-dms.conf` (`limit_req_zone`).  
+> Automated backup, health-check, logrotate, and rollback templates are provided in `deploy/backup-cron.sh`, `deploy/dms-backup.cron`, `deploy/health-check.sh`, `deploy/logrotate-dms`, and `deploy/rollback.sh` (local `backup_encrypted.js self-test` verified; live VPS execution pending Gate 5).
 
 ---
 
@@ -156,7 +171,7 @@ SETUP_SECRET=GENERATED_64_CHAR_SETUP_TOKEN_HERE
 
 1. Start the application under PM2 in cluster mode:
    ```bash
-   pm2 start ecosystem.config.js --env production
+   pm2 start deploy/ecosystem.config.js --env production
    ```
 2. Navigate to `https://your-dms-domain.com/setup`.
 3. Provide the `SETUP_SECRET` token from `.env.production`.

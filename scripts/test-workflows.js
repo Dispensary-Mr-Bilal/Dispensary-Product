@@ -1,39 +1,17 @@
-// Dispensary ERP Automated End-to-End Workflow Verification Suite
-const fs = require('fs');
-const path = require('path');
-const mysql = require('mysql2/promise');
-
-// Load .env.local
-const envPath = path.join(__dirname, '..', '.env.local');
-if (fs.existsSync(envPath)) {
-  const envContent = fs.readFileSync(envPath, 'utf8');
-  envContent.split('\n').forEach(line => {
-    const trimmed = line.trim();
-    if (trimmed && !trimmed.startsWith('#')) {
-      const idx = trimmed.indexOf('=');
-      if (idx !== -1) {
-        const key = trimmed.substring(0, idx).trim();
-        let val = trimmed.substring(idx + 1).trim();
-        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-          val = val.substring(1, val.length - 1);
-        }
-        process.env[key] = val;
-      }
-    }
-  });
-}
-
-const config = {
-  host: process.env.MYSQL_HOST || '127.0.0.1',
-  port: parseInt(process.env.MYSQL_PORT || '3306', 10),
-  user: process.env.MYSQL_USER || 'root',
-  password: process.env.MYSQL_PASSWORD || '',
-  database: process.env.TEST_DB_NAME || process.env.MYSQL_DATABASE || 'dispensary_erp',
-};
+// Dispensary ERP Automated End-to-End Workflow Verification Suite (Isolated Sandbox Only)
+const { createIsolatedEnv, assertIsolatedDbName, fingerprint, diffFingerprints } = require('./isolated_test_env');
 
 async function runTests() {
-  console.log('=== DISPENSARY ERP END-TO-END WORKFLOW TEST SUITE ===');
-  let connection;
+  console.log('=== DISPENSARY ERP END-TO-END WORKFLOW TEST SUITE (ISOLATED) ===');
+  if (process.env.TEST_DB_NAME) {
+    assertIsolatedDbName(process.env.TEST_DB_NAME);
+  }
+  const before = {
+    clean: await fingerprint('dispensary_erp_clean_client'),
+    dev: await fingerprint('dispensary_erp'),
+  };
+  const iso = await createIsolatedEnv({ name: 'workflows', port: 3189, startServer: false, useRc8Artifact: true });
+  let connection = iso.db;
   let passed = 0;
   let failed = 0;
 
@@ -48,8 +26,8 @@ async function runTests() {
   }
 
   try {
-    connection = await mysql.createConnection(config);
-    console.log('Connected to MySQL successfully.\n');
+    assertIsolatedDbName(iso.dbName);
+    console.log(`Connected to isolated MySQL sandbox ${iso.dbName} successfully.\n`);
 
     // TEST 1: Database Connectivity & Core Tables
     console.log('1. Checking Database Tables Integrity:');
@@ -332,13 +310,22 @@ async function runTests() {
 
     console.log(`\n=== TEST SUITE COMPLETED: ${passed} PASSED, ${failed} FAILED ===`);
     if (failed > 0) {
-      process.exit(1);
+      process.exitCode = 1;
     }
   } catch (err) {
     console.error('Test execution error:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
-    if (connection) await connection.end();
+    await iso.destroy();
+    const after = {
+      clean: await fingerprint('dispensary_erp_clean_client'),
+      dev: await fingerprint('dispensary_erp'),
+    };
+    const c1 = diffFingerprints(before.clean, after.clean);
+    const c2 = diffFingerprints(before.dev, after.dev);
+    console.log('DB_CHECK clean_client unchanged:', JSON.stringify(c1));
+    console.log('DB_CHECK dispensary_erp unchanged:', JSON.stringify(c2));
+    if (c1.length > 0 || c2.length > 0) process.exitCode = 1;
   }
 }
 

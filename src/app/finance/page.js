@@ -15,6 +15,11 @@ export default function FinancePage() {
   const [accounts, setAccounts] = useState([]);
   const [journals, setJournals] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [statements, setStatements] = useState(null);
+  const [reconciliation, setReconciliation] = useState(null);
+  const [periodsData, setPeriodsData] = useState({ periods: [], openings: [] });
+  const [transfersData, setTransfersData] = useState({ transfers: [], reconciliations: [] });
+  const [taxCodes, setTaxCodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('accounts');
 
@@ -55,19 +60,34 @@ export default function FinancePage() {
   const fetchFinanceData = useCallback(async () => {
     try {
       setLoading(true);
-      const [accRes, jrnRes, expRes] = await Promise.all([
+      const [accRes, jrnRes, expRes, stmtRes, recRes, perRes, trfRes, taxRes] = await Promise.all([
         fetch('/api/finance/accounts'),
         fetch('/api/finance/journals'),
         fetch('/api/finance/expenses'),
+        fetch('/api/finance/statements'),
+        fetch('/api/finance/reconciliation'),
+        fetch('/api/finance/periods'),
+        fetch('/api/finance/transfers'),
+        fetch('/api/finance/taxes'),
       ]);
-      const [accJson, jrnJson, expJson] = await Promise.all([
+      const [accJson, jrnJson, expJson, stmtJson, recJson, perJson, trfJson, taxJson] = await Promise.all([
         accRes.json(),
         jrnRes.json(),
         expRes.json(),
+        stmtRes.json(),
+        recRes.json(),
+        perRes.json(),
+        trfRes.json(),
+        taxRes.json(),
       ]);
       if (accJson.success) setAccounts(accJson.data || []);
       if (jrnJson.success) setJournals(jrnJson.data || []);
       if (expJson.success) setExpenses(expJson.data || []);
+      if (stmtJson.success) setStatements(stmtJson.data || null);
+      if (recJson.success) setReconciliation(recJson.data || null);
+      if (perJson.success) setPeriodsData(perJson.data || { periods: [], openings: [] });
+      if (trfJson.success) setTransfersData(trfJson.data || { transfers: [], reconciliations: [] });
+      if (taxJson.success) setTaxCodes(taxJson.data || []);
     } catch (err) {
       console.error('Error fetching finance data:', err);
     } finally {
@@ -160,6 +180,9 @@ export default function FinancePage() {
     { id: 'accounts', label: 'Chart of Accounts', badge: accounts.length || undefined },
     { id: 'journals', label: 'Posted General Journals', badge: journals.length || undefined },
     { id: 'expenses', label: 'Expense Payouts', badge: expenses.length || undefined },
+    { id: 'statements', label: 'Financial Statements' },
+    { id: 'reconciliation', label: '11-Area Reconciliation', badge: reconciliation?.areas?.length || 11 },
+    { id: 'periods', label: 'Periods & Taxes' },
   ];
 
   return (
@@ -335,6 +358,80 @@ export default function FinancePage() {
               </table>
             </div>
           </Card>
+        )}
+
+        {/* 4. Integrated Financial Statements Tab */}
+        {activeTab === 'statements' && statements && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+              <Card><div className="p-4"><div className="text-slate-500">Total Revenue</div><div className="text-lg font-bold text-[#102746] dark:text-white">Rs. {Number(statements.incomeStatement?.totalRevenue || 0).toLocaleString('en-PK', { minimumFractionDigits: 2 })}</div></div></Card>
+              <Card><div className="p-4"><div className="text-slate-500">Gross Profit</div><div className="text-lg font-bold text-emerald-600">Rs. {Number(statements.incomeStatement?.grossProfit || 0).toLocaleString('en-PK', { minimumFractionDigits: 2 })}</div></div></Card>
+              <Card><div className="p-4"><div className="text-slate-500">Net Income</div><div className="text-lg font-bold text-[#087F8C]">Rs. {Number(statements.incomeStatement?.netIncome || 0).toLocaleString('en-PK', { minimumFractionDigits: 2 })}</div></div></Card>
+              <Card><div className="p-4"><div className="text-slate-500">Balance Sheet Equation</div><div className="text-sm font-bold">{statements.balanceSheet?.equationBalanced ? 'BALANCED (A = L + E)' : 'VARIANCE'}</div></div></Card>
+            </div>
+            <Card noPadding>
+              <div className="p-4 border-b border-slate-200 dark:border-navy-700 flex justify-between items-center text-xs font-bold">
+                <span>Trial Balance (Debits: Rs. {Number(statements.trialBalance?.totalDebit || 0).toFixed(2)} | Credits: Rs. {Number(statements.trialBalance?.totalCredit || 0).toFixed(2)})</span>
+                <Button variant="outline" size="sm" onClick={() => window.print()}>Print Statement</Button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
+                    <tr><th className="py-2.5 px-4">Code</th><th className="py-2.5 px-4">Account</th><th className="py-2.5 px-4">Type</th><th className="py-2.5 px-4 text-right">Period Debit</th><th className="py-2.5 px-4 text-right">Period Credit</th><th className="py-2.5 px-4 text-right">Closing Balance</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+                    {(statements.trialBalance?.accounts || []).map((a) => (
+                      <tr key={a.account_code}><td className="py-2 px-4 font-mono">{a.account_code}</td><td className="py-2 px-4">{a.account_name}</td><td className="py-2 px-4">{a.account_type}</td><td className="py-2 px-4 text-right">Rs. {Number(a.period_debit).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(a.period_credit).toFixed(2)}</td><td className="py-2 px-4 text-right font-semibold">Rs. {Number(a.closing_balance).toFixed(2)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* 5. 11-Area Subledger Reconciliation Tab */}
+        {activeTab === 'reconciliation' && reconciliation && (
+          <Card noPadding>
+            <div className="p-4 border-b border-slate-200 dark:border-navy-700 text-xs font-bold flex justify-between">
+              <span>11-Area Automated Subledger-to-GL Reconciliation</span>
+              <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'VARIANCES DETECTED'}</Badge>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
+                  <tr><th className="py-2.5 px-4">#</th><th className="py-2.5 px-4">Reconciliation Area</th><th className="py-2.5 px-4">GL Code</th><th className="py-2.5 px-4 text-right">Subledger</th><th className="py-2.5 px-4 text-right">GL Balance</th><th className="py-2.5 px-4 text-right">Difference</th><th className="py-2.5 px-4">Status</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+                  {(reconciliation.areas || []).map((r) => (
+                    <tr key={r.id}><td className="py-2 px-4">{r.id}</td><td className="py-2 px-4 font-semibold">{r.area}</td><td className="py-2 px-4 font-mono">{r.accountCode}</td><td className="py-2 px-4 text-right">Rs. {Number(r.subledgerBalance).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(r.glBalance).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(r.difference).toFixed(2)}</td><td className="py-2 px-4"><Badge variant={r.status === 'RECONCILED' ? 'success' : 'danger'}>{r.status}</Badge></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* 6. Periods, Transfers & Configurable Tax Codes Tab */}
+        {activeTab === 'periods' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <Card noPadding>
+              <div className="p-4 border-b font-bold">Financial Periods ({periodsData.periods?.length || 0})</div>
+              <div className="p-4 space-y-2">
+                {(periodsData.periods || []).length === 0 ? <div className="text-slate-400">No accounting periods configured yet.</div> : (periodsData.periods || []).map((p) => (
+                  <div key={p.id} className="flex justify-between items-center border-b pb-1.5"><span>{p.period_name} ({p.start_date} – {p.end_date})</span><Badge variant={p.status === 'open' ? 'success' : 'warning'}>{p.status}</Badge></div>
+                ))}
+              </div>
+            </Card>
+            <Card noPadding>
+              <div className="p-4 border-b font-bold">Configured Tax Codes ({taxCodes.length}) &amp; Fund Transfers ({transfersData.transfers?.length || 0})</div>
+              <div className="p-4 space-y-2">
+                {taxCodes.length === 0 ? <div className="text-slate-400">No tax codes configured (nonzero tax disabled pending accountant approval).</div> : taxCodes.map((tc) => (
+                  <div key={tc.id} className="flex justify-between items-center border-b pb-1.5"><span>{tc.tax_code} — {tc.tax_name} ({tc.rate_percent}%)</span><Badge variant={tc.is_active ? 'success' : 'secondary'}>{tc.is_active ? 'Active' : 'Inactive'}</Badge></div>
+                ))}
+              </div>
+            </Card>
+          </div>
         )}
 
         {/* 1. Record Expense Modal */}

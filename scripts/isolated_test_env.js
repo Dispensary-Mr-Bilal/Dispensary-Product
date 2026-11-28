@@ -24,7 +24,18 @@ const ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initializa
 const ARTIFACT_SHA256 = '03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877';
 const RC8_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_rc8_1795805353281.sql');
 const RC8_ARTIFACT_SHA256 = '30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb';
-const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client'];
+const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client'];
+
+function assertIsolatedDbName(dbName) {
+  if (!dbName || typeof dbName !== 'string') {
+    throw new Error('ISOLATION_GUARD: Explicit isolated database name is required.');
+  }
+  const normalized = dbName.trim().toLowerCase();
+  if (PROTECTED_DBS.includes(normalized) || !normalized.startsWith('dms_iso_')) {
+    throw new Error(`ISOLATION_GUARD: Refusing test execution against non-isolated or protected database '${dbName}'. Only 'dms_iso_*' databases are permitted.`);
+  }
+  return dbName;
+}
 const SYNTH_PASSWORD = 'Iso!Test#2026pw';
 
 function loadEnvFile() {
@@ -223,7 +234,7 @@ async function destroyIsolatedEnv(ctx) {
   try { fs.rmSync(path.join(PROJECT_ROOT, ctx.distDir), { recursive: true, force: true }); } catch (_) {}
 }
 
-module.exports = { createIsolatedEnv, destroyIsolatedEnv, fingerprint, diffFingerprints, httpReq, loadEnvFile, adminConn, PROTECTED_DBS, SYNTH_PASSWORD, ARTIFACT_SHA256 };
+module.exports = { createIsolatedEnv, destroyIsolatedEnv, fingerprint, diffFingerprints, httpReq, loadEnvFile, adminConn, assertIsolatedDbName, PROTECTED_DBS, SYNTH_PASSWORD, ARTIFACT_SHA256 };
 
 if (require.main === module) {
   (async () => {

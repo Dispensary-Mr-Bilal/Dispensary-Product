@@ -1,10 +1,13 @@
 # DMS — FINAL MASTER COMPLETION AND PRE-PRODUCTION READINESS REPORT
 
-**Document Code:** DMS-RPT-MASTER-2026-FINAL-RC8  
+**Document Code:** DMS-RPT-MASTER-2026-FINAL-RC10  
 **System Name:** Dispensary Management System (DMS)  
-**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`, successor to `dms-v1.0.0-rc.7` `454483de2457e6bd6ee0a24b1ec46329b1b08e36`)  
-**Application Release State:** Release Candidate 8 Preserved / Frozen for Controlled Client Onboarding & UAT
+**Authoritative Local Release Baseline:** `dms-v1.0.0-rc.10` (Enterprise Financial Architecture & Accrual Accounting; successor to `dms-v1.0.0-rc.9` `8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Application Release State:** Release Candidate 10 — Enterprise Financial Implementation Verified; **Pending Accountant Gate 3 & Client Acceptance Gates 1–5 (0/5 Signed)**; Clean RC10 SQL Artifact `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` (`130,498` bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb`)  
 **Preserved Historical Releases:**
+- `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
+- `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
+- `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-rbac-v1.0.0` (`4d265328cebe760aff408759f225f3051ae5e439`)
 - `dms-v1.0.0-rc.1` (`ed4e4706eff2309522c7e03d92939466aa44400b`)
 - `dms-v1.0.0-rc.2` (`495bd0c695d52b0fe7fe7fda1fe846890f4c6f01`)
@@ -19,19 +22,21 @@
 
 ## 1. Executive Summary
 
-### 1.1. Project Status Overview (Current Authoritative RC8 Baseline)
-This master report documents the completed **RC8** (`dms-v1.0.0-rc.8`) inpatient lifecycle completion (bed creation lock, atomic patient transfer, `'ipd'` discharge billing, `NAT-20` end-to-end verification, theater booking fix, `dispensary_erp_clean_client` migration to 59 tables / 66 FKs), React 19 & `src/proxy.js` & Turbopack compatibility, responsive Setup/Login pages, PKR currency localization, and pre-production readiness of the **Dispensary Management System (DMS)** connected to `dispensary_erp_clean_client`. *(Historical RC3/RC4/RC6/RC7 notes below are preserved strictly as historical baseline evidence.)*
+### 1.1. Project Status Overview (Current Authoritative RC9 Baseline)
+This master report documents the authoritative **`dms-v1.0.0-rc.9`** (`8db7578c5f0083dc5476505a203be818ebda40f7`) release, building upon the preserved **RC8** (`9c8aff9724fe53406c6f3df832a39ba5324103f0`) inpatient lifecycle completion (bed creation lock, atomic patient transfer, `'ipd'` discharge billing, `NAT-20` end-to-end verification, theater booking fix, `dispensary_erp_clean_client` migration to 59 tables / 66 FKs) and adding Nodemailer SMTP password recovery (`src/lib/mailer.js`), `user_sessions` session revocation enforcement (`src/lib/auth.js`), multi-worker IP rate limiting (`src/app/api/auth/forgot-password/route.js`), deployment automation (`deploy/`), and reconciled `24/24` supplemental dropdown verification. *(Historical RC3/RC4/RC6/RC7/RC8 notes below are preserved strictly as historical baseline evidence.)*
 
-All authorized RC8 technical work and verifications have been executed:
+All authorized RC9 technical work and verifications have been executed:
+
+> [!WARNING]
+> **Database Contamination & Remediation Notice (`dispensary_erp_clean_client`):** A post-RC9 read-only audit ([DMS_CLEAN_DB_CONTAMINATION_INVESTIGATION.md](DMS_CLEAN_DB_CONTAMINATION_INVESTIGATION.md)) discovered `70` synthetic records across `19` operational tables (including `4` `INV-TEST-*` invoices and `4` `JRN-TEST-*` journals; `users = 0`) in `dispensary_erp_clean_client` caused by legacy `scripts/test-workflows.js` reading `.env.local`. `scripts/test-workflows.js` is now permanently isolated via `scripts/isolated_test_env.js` (`dms_iso_*` + fail-closed `assertIsolatedDbName`), an encrypted evidence backup (`backups/clean_client_contamination_evidence_1795861048703.sql.enc`) is preserved, and `dispensary_erp_clean_client` must **not** be delivered to the client; use `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (`30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`) into a fresh DB (e.g., `dispensary_erp_rc10_clean_client` upon authorization).
 
 1. **Dependency Security & Framework Compatibility (`0` Vulnerabilities)**:
-   - Running on `next@16.4.6` (`src/proxy.js` + `turbopack.root`), `react@^19`, `react-dom@^19`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
-   - Both `npm audit --json` and `npm audit --omit=dev --json` report **0 vulnerabilities**.
-2. **Complete API, Inpatient, Regression & Password Recovery Verification (Exact-RC8 Clean Worktree Verified)**:
-   - **60 API route files / 143 unique endpoint-methods** (`54` GET, `46` POST, `28` PATCH, `13` DELETE, `2` PUT; inpatient `transfer` & `discharge` actions within `PATCH /api/operations/admissions`).
-   - Exact-RC8 clean worktree suites (`9c8aff9724fe53406c6f3df832a39ba5324103f0`): **28/28** Inpatient Lifecycle + Transfer + Theater + `NAT-20` + Setup/Login Responsive Fit (`test_inpatient_lifecycle_and_nat20.js`), **53/53** Core CRUD (`test_positive_crud_lifecycles.js`), **62/62** Role-Wise Security (`test_role_wise_security.js`), **81/81** RBAC Matrix (`test_complete_rbac_permissions.js`), **27/27** Setup Security (`test_setup_security_real.js`), **17/17** Password Recovery (`test_password_recovery_isolated.js`), **12/12** Extended Concurrency (`test_concurrency_extended.js`), **38/38** Remaining CRUD & Multi-Worker Setup (`test_remaining_api_crud.js`), **28/28** Workflows (`test-workflows.js`), **13/13** PDF Smoke (`test_pdf_smoke.js`), **0** unintended `$` (`verify_zero_dollars.js`), and **PASS** on AES-256-GCM encrypted backup (`backup_encrypted.js self-test`).
-   - Workspace-only supplementary checks: `verify_final_release_gate.js` (**42/42**, SHA-256 `e4e28bf689a65507e0ed2d75a77834189f1c8167713c3f623b30c2ec96147af2`) and `verify_db_baseline_integrity.js` (**59 tables, 66 FKs**, SHA-256 `e2b3ebd14bff414301400e6dcb332e8ef531c9e012dbdb094fc1a8c4300f2495`).
-   - Deduplicated browser dropdown inventory (`scripts/dropdown_69_deduplicated_inventory.json`): **71/71 unique controls verified** (`45` `SearchableSelect` + `26` native `<select>`, including `NAT-20` end-to-end and `2` new Transfer `SearchableSelect`s).
+   - Running on `next@16.4.6` (`src/proxy.js` + `turbopack.root`), `react@^19`, `react-dom@^19`, `nodemailer@^8`, `zod@4.6.7`, `eslint@9.39.5`, `eslint-config-next@16.4.6`, `jspdf@4.2.1`, and `jspdf-autotable@5.0.9`.
+   - Both `npm audit --json` (`{"info":0,"low":0,"moderate":0,"high":0,"critical":0,"total":0}`) and `npm audit --omit=dev --json` report **0 vulnerabilities**.
+   - `npm run lint`: **0 errors** (`35` harmless existing warnings across `25` files: `27` `react-hooks/set-state-in-effect`, `2` `react-hooks/preserve-manual-memoization`, `6` `@next/next/no-location-assign-relative-destination`; preserved without disabling rules).
+2. **Complete API, Inpatient, SMTP, Regression & Browser Verification (RC9 Verified)**:
+   - **60 API route files / 143 unique endpoint-methods** (`54` GET, `46` POST, `28` PATCH, `13` DELETE, `2` PUT).
+   - Post-SMTP RC9 suites: **12/12** Isolated SMTP + Financial (`test_smtp_and_financial_isolated.js`), **3/3** Multi-Worker Production Startup / SMTP Throttling / Trusted Proxy (`test_rc9_security_edge_cases.js`), **27/27** Setup Security (`test_setup_security_real.js`), **17/17** Password Recovery (`test_password_recovery_isolated.js`), **81/81** RBAC Matrix (`test_complete_rbac_permissions.js`), **62/62** Role-Wise Security (`test_role_wise_security.js`), **53/53** Core CRUD (`test_positive_crud_lifecycles.js`), **38/38** Remaining CRUD & Multi-Worker Setup (`test_remaining_api_crud.js`), **12/12** Extended Concurrency (`test_concurrency_extended.js`), **28/28** Workflows (`test-workflows.js`), **28/28** Inpatient Lifecycle + `NAT-20` (`test_inpatient_lifecycle_and_nat20.js`), **42/42** Release Gate (`verify_final_release_gate.js`), **13/13** PDF Smoke (`test_pdf_smoke.js`), **59/59** + **24/24** Dropdown Browser Suites (`NAT-20` verified on 59-table schema), **0** USD currency symbols (`verify_zero_dollars.js`), and **PASS** on AES-256-GCM encrypted backup (`backup_encrypted.js self-test`). *(Test assertion counts reflect scenario checks, not distinct workflow counts.)*
 3. **Mandatory PKR Currency Localization**:
    - Established **PKR** as the authoritative base currency across the entire ERP, with display symbol **`Rs.`**, standard locale **`en-PK`**, and standard financial precision of 2 decimal places (e.g., `Rs. 1,500.00`, `Rs. 25,000.00`, `Rs. 0.00`).
    - Authored centralized pure client/server-safe currency formatting utility `src/lib/currency.js` exporting `DEFAULT_CURRENCY`, `formatCurrency()`, and `formatPKR()`. Re-exported safely via `@/lib/utilities` and `@/components/ui/UiElements`.
@@ -147,22 +152,23 @@ The exhaustive deduplicated field-by-field verification register is persisted in
 ## 4. Database Environments & Clean Client Initialization
 
 ### 4.1. Identification & Distinction of Database Environments
-1. **Authoritative Active Local Client Database (`dispensary_erp_clean_client`):**
-   - Active database configured in `.env.local`.
-   - Intentionally migrated from 53 to **59 tables** and **66 foreign keys** via `src/lib/migrations/001_inpatient_hospital_operations.sql` and `src/lib/migrations/002_inpatient_invoice_type.sql` after creating an encrypted pre-migration backup (`backups/pre_rc8_migration_clean_client_1795805353281.sql.enc`).
-   - Verified **449 configuration records** across 5 populated tables, **54 empty operational tables**, **0 users**, **0 fake operational records**, and `currency_symbol = 'Rs.'`.
+1. **Historical Local Client Database (`dispensary_erp_clean_client` — Contaminated / Do Not Deliver):**
+   - Configured in local `.env.local`; migrated from 53 to **59 tables** and **66 foreign keys** (`backups/pre_rc8_migration_clean_client_1795805353281.sql.enc`).
+   - Preserves **449 baseline configuration rows** and **0 users**, **but** contains **70 synthetic records across 19 operational tables** (including `4` `INV-TEST-*` invoices and `4` `JRN-TEST-*` journals) introduced by legacy `scripts/test-workflows.js` before test-isolation hardening. Preserved untouched as evidence (`backups/clean_client_contamination_evidence_1795861048703.sql.enc`, SHA-256 `d15701ba...`); **must not be delivered to the client**.
 2. **Original Development/Evaluation Database (`dispensary_erp` — Retained Separately):**
    - Retained separately and untouched (`dispensary_erp` preserved intact for historical/local evaluation reference only).
-3. **Complete RC8 Credential-Free PKR Clean Client Initialization Artifact:**
+3. **Complete Verified Credential-Free PKR Clean Initialization Artifact (`backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql`):**
    - Path: `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (**112,392 bytes**, SHA-256: `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`).
    - Restores all **59 MySQL tables** and **66 foreign keys** with **exactly 449 baseline rows** (`role_permissions`: 400, `roles`: 15, `chart_of_accounts`: 22, `system_settings`: 11 with `currency_symbol='Rs.'`, `branches`: 1) and **54 empty operational tables** (0 users, 0 sessions, 0 logs, 0 clinical/IPD records).
-4. **Historical 53-Table PKR & RC3 SQL Artifacts (Historical Only — Do Not Use for Fresh RC8):**
+4. **Proposed Fresh Clean RC10 Client Database (`dispensary_erp_rc10_clean_client` — Pending Sponsor Authorization):**
+   - Dedicated fresh empty database to be provisioned from the verified clean artifact (`30bf46cb...`) and approved additive migration `003` upon explicit authorization.
+5. **Historical 53-Table PKR & RC3 SQL Artifacts (Historical Only — Do Not Use for Fresh RC9/RC10):**
    - RC4/RC7 53-table artifact: `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (76,501 bytes, SHA-256: `03e96190c2fd2e4635e47945c783963b827405393d557b66775c62f1d9745877`).
    - RC3 artifact: `backups/dms_clean_client_initialization_rc3_1795724364462.sql` (76,514 bytes, SHA-256: `1d8d5071e1e217e61e6d46aa5f0baa118c023a22bf10becd011b4c77d24b977d`).
-5. **Isolated Automated Test Databases (`dms_iso_*`):**
-   - Dynamically provisioned and dropped by `scripts/isolated_test_env.js` with least-privilege database users. Completely isolated from `dispensary_erp_clean_client` and `dispensary_erp`.
-6. **Future Production Database:**
-   - Target database on client production server, restored from the complete RC8 artifact (`dms_clean_client_initialization_pkr_rc8_1795805353281.sql`) and configured with production secrets.
+6. **Isolated Automated Test Databases (`dms_iso_*`):**
+   - Dynamically provisioned and dropped by `scripts/isolated_test_env.js` with least-privilege database users and fail-closed `assertIsolatedDbName()` denylist (`dispensary_erp`, `dispensary_erp_clean_client`, `dispensary_erp_rc10_clean_client`).
+7. **Future Production Database:**
+   - Target database on client production server, restored from a verified clean initialization artifact and configured with production secrets.
 
 ### 4.2. Complete RC8 Clean Client Initialization Artifact Specification
 - **Artifact File:** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql`
@@ -284,7 +290,7 @@ To eliminate reporting conflation between regression suite assertions, static in
 
 ---
 
-## 8. Preserved Git Release Manifest (RC8 Freeze)
+## 8. Preserved Git Release Manifest (RC9 Freeze)
 
 In accordance with strict Git preservation guidelines:
 - **Historical Releases Preserved:**
@@ -296,11 +302,12 @@ In accordance with strict Git preservation guidelines:
   - `dms-v1.0.0-rc.5` (`3f32c37341d1bc22e4c1ea097f485d5459e5aa68`)
   - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
   - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
-- **Authoritative Preserved Local Release (RC8):**
-  - **Tag:** `dms-v1.0.0-rc.8`
-  - **Verified Commit:** `9c8aff9724fe53406c6f3df832a39ba5324103f0`
-  - **Commit Message:** `fix(dms): complete inpatient lifecycle, database initialization and framework compatibility`
-  - **Remote Push & Deployment:** Withheld (`local repository only`); all 5 client acceptance gates remain unsigned; no RC9 created.
+  - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
+- **Authoritative Local Release (RC9):**
+  - **Tag:** `dms-v1.0.0-rc.9`
+  - **Verified Commit:** `8db7578c5f0083dc5476505a203be818ebda40f7`
+  - **Commit Message:** `fix(dms): complete secure SMTP recovery and final application regression verification`
+  - **Remote Push & Deployment:** Withheld (`local repository only`); all 5 client acceptance gates remain unsigned; no RC10 created.
 
 > [!IMPORTANT]
 > **LOCAL VERSION CONTROL PRESERVATION NOTICE.**

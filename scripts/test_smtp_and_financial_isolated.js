@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const mysql = require('mysql2/promise');
+const { assertIsolatedDbName } = require('./isolated_test_env');
 
 function loadEnvLocal() {
   const envPath = path.join(__dirname, '..', '.env.local');
@@ -100,7 +101,7 @@ async function main() {
   const dbPort = Number(baseEnv.MYSQL_PORT || 3306);
   const dbUser = baseEnv.MYSQL_USER || 'root';
   const dbPassword = baseEnv.MYSQL_PASSWORD || '';
-  const isoDb = `dms_iso_smtp_fin_${Date.now()}`;
+  const isoDb = assertIsolatedDbName(`dms_iso_smtp_fin_${Date.now()}`);
   const results = [];
   const pass = (name, detail) => { results.push({ name, status: 'PASS', detail }); console.log(`PASS: ${name} -> ${detail}`); };
   const fail = (name, detail) => { results.push({ name, status: 'FAIL', detail }); console.error(`FAIL: ${name} -> ${detail}`); };
