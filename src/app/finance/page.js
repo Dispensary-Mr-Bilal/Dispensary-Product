@@ -7,6 +7,7 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { formatPKR } from '@/lib/currency';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -27,6 +28,19 @@ export default function FinancePage() {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
+  const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
+  const [isOBModalOpen, setIsOBModalOpen] = useState(false);
+  const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isBankRecModalOpen, setIsBankRecModalOpen] = useState(false);
+
+  const [periodForm, setPeriodForm] = useState({ period_name: '', fiscal_year: String(new Date().getFullYear()), start_date: '', end_date: '' });
+  const [obForm, setObForm] = useState({ entry_date: new Date().toISOString().split('T')[0], lines: [{ accountCode: '1010', debit: '', credit: '' }, { accountCode: '3010', debit: '', credit: '' }] });
+  const [taxForm, setTaxForm] = useState({ tax_code: '', tax_name: '', tax_type: 'output', rate_percent: '0', effective_from: new Date().toISOString().split('T')[0] });
+  const [transferForm, setTransferForm] = useState({ from_account_code: '1010', to_account_code: '1020', amount: '', transfer_date: new Date().toISOString().split('T')[0], reference_number: '', description: '' });
+  const [bankRecForm, setBankRecForm] = useState({ account_code: '1020', statement_date: new Date().toISOString().split('T')[0], statement_balance: '' });
+  const [reconAsOf, setReconAsOf] = useState(new Date().toISOString().split('T')[0]);
+  const [finSuccess, setFinSuccess] = useState('');
 
   // New Account Form
   const [accountForm, setAccountForm] = useState({
@@ -176,6 +190,145 @@ export default function FinancePage() {
     }
   };
 
+  const handleReverseJournal = async (journalId) => {
+    setError('');
+    setFinSuccess('');
+    const res = await fetch('/api/finance/journals', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: journalId, action: 'reverse', reason: 'Authorized UI journal reversal' }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Journal reversal failed');
+    setFinSuccess(`Journal reversed cleanly via ${json.data?.entryNumber || 'reversing entry'}`);
+    fetchFinanceData();
+  };
+
+  const handleCreatePeriod = async (e) => {
+    e.preventDefault();
+    setError('');
+    const res = await fetch('/api/finance/periods', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...periodForm, fiscal_year: parseInt(periodForm.fiscal_year, 10) }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Period creation failed');
+    setFinSuccess(`Financial period ${periodForm.period_name} created`);
+    setIsPeriodModalOpen(false);
+    fetchFinanceData();
+  };
+
+  const handlePeriodAction = async (id, action) => {
+    setError('');
+    const res = await fetch('/api/finance/periods', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, action }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Period update failed');
+    setFinSuccess(`Period status updated (${action})`);
+    fetchFinanceData();
+  };
+
+  const handleCreateOpeningBalance = async (e) => {
+    e.preventDefault();
+    setError('');
+    const res = await fetch('/api/finance/periods', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'opening_balances',
+        entry_date: obForm.entry_date,
+        lines: obForm.lines.map((l) => ({ accountCode: l.accountCode, debit: parseFloat(l.debit || 0), credit: parseFloat(l.credit || 0) })),
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Opening balance posting failed');
+    setFinSuccess(`Opening balance posted (${json.data?.journalEntry || ''})`);
+    setIsOBModalOpen(false);
+    fetchFinanceData();
+  };
+
+  const handleCreateTax = async (e) => {
+    e.preventDefault();
+    setError('');
+    const res = await fetch('/api/finance/taxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...taxForm, rate_percent: parseFloat(taxForm.rate_percent || 0) }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Tax code creation failed');
+    setFinSuccess('Tax code created (inactive until approved)');
+    setIsTaxModalOpen(false);
+    fetchFinanceData();
+  };
+
+  const handleToggleTax = async (tc) => {
+    setError('');
+    const res = await fetch('/api/finance/taxes', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: tc.id, is_active: tc.is_active ? 0 : 1 }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Tax status update failed');
+    setFinSuccess(`Tax ${tc.tax_code} ${tc.is_active ? 'deactivated' : 'activated'}`);
+    fetchFinanceData();
+  };
+
+  const handleCreateTransfer = async (e) => {
+    e.preventDefault();
+    setError('');
+    const res = await fetch('/api/finance/transfers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...transferForm, amount: parseFloat(transferForm.amount) }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Fund transfer failed');
+    setFinSuccess(`Transfer ${json.data?.transferNumber || ''} posted!`);
+    setIsTransferModalOpen(false);
+    fetchFinanceData();
+  };
+
+  const handleCreateBankRec = async (e) => {
+    e.preventDefault();
+    setError('');
+    const res = await fetch('/api/finance/reconciliation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...bankRecForm, statement_balance: parseFloat(bankRecForm.statement_balance) }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Bank reconciliation failed');
+    setFinSuccess(`Bank reconciliation ${json.data?.reconciliationNumber || ''} saved (Diff: Rs. ${Number(json.data?.difference || 0).toFixed(2)})`);
+    setIsBankRecModalOpen(false);
+    fetchFinanceData();
+  };
+
+  const handleApproveBankRec = async (id) => {
+    setError('');
+    const res = await fetch('/api/finance/reconciliation', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) return setError(json.message || 'Bank reconciliation approval failed');
+    setFinSuccess('Bank reconciliation finalized');
+    fetchFinanceData();
+  };
+
+  const handleFilterReconciliation = async (asOf) => {
+    setReconAsOf(asOf);
+    const res = await fetch(`/api/finance/reconciliation?asOfDate=${encodeURIComponent(asOf)}`);
+    const json = await res.json();
+    if (json.success) setReconciliation(json.data);
+  };
+
   const tabs = [
     { id: 'accounts', label: 'Chart of Accounts', badge: accounts.length || undefined },
     { id: 'journals', label: 'Posted General Journals', badge: journals.length || undefined },
@@ -207,9 +360,19 @@ export default function FinancePage() {
               }}>
                 <TrendingDown className="w-4 h-4 mr-1.5 text-rose-500" /> Record Expense
               </Button>
+              <Button variant="outline" size="md" onClick={() => { setError(''); setIsTransferModalOpen(true); }}>
+                Fund Transfer
+              </Button>
             </div>
           }
         />
+
+        {finSuccess && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">{finSuccess}</div>
+        )}
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>
+        )}
 
         <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
@@ -284,7 +447,16 @@ export default function FinancePage() {
                       <span className="font-mono font-bold text-teal-700 dark:text-[#087F8C] text-sm">{j.entry_number}</span>
                       <span className="text-slate-500 dark:text-slate-400 text-xs ml-3 font-mono">{j.entry_date}</span>
                     </div>
-                    <Badge variant="success">Balanced & Posted</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={j.status === 'reversed' ? 'warning' : 'success'}>
+                        {j.status === 'reversed' ? 'Reversed' : 'Balanced & Posted'}
+                      </Badge>
+                      {j.status !== 'reversed' && (
+                        <Button variant="outline" size="xs" onClick={() => handleReverseJournal(j.id)}>
+                          Reverse
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <p className="text-xs text-slate-700 dark:text-slate-300 italic mb-3">{j.narration}</p>
                   <table className="w-full text-left text-xs bg-slate-50 dark:bg-[#0E1B33]/40 rounded border border-slate-200 dark:border-navy-700">
@@ -304,10 +476,10 @@ export default function FinancePage() {
                           </td>
                           <td className="py-1.5 px-3 text-slate-500 dark:text-slate-400">{l.description}</td>
                           <td className="py-1.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
-                            {parseFloat(l.debit) > 0 ? `$${parseFloat(l.debit).toFixed(2)}` : '-'}
+                            {parseFloat(l.debit) > 0 ? formatPKR(l.debit) : '-'}
                           </td>
                           <td className="py-1.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
-                            {parseFloat(l.credit) > 0 ? `$${parseFloat(l.credit).toFixed(2)}` : '-'}
+                            {parseFloat(l.credit) > 0 ? formatPKR(l.credit) : '-'}
                           </td>
                         </tr>
                       ))}
@@ -392,43 +564,107 @@ export default function FinancePage() {
 
         {/* 5. 11-Area Subledger Reconciliation Tab */}
         {activeTab === 'reconciliation' && reconciliation && (
-          <Card noPadding>
-            <div className="p-4 border-b border-slate-200 dark:border-navy-700 text-xs font-bold flex justify-between">
-              <span>11-Area Automated Subledger-to-GL Reconciliation</span>
-              <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'VARIANCES DETECTED'}</Badge>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
-                  <tr><th className="py-2.5 px-4">#</th><th className="py-2.5 px-4">Reconciliation Area</th><th className="py-2.5 px-4">GL Code</th><th className="py-2.5 px-4 text-right">Subledger</th><th className="py-2.5 px-4 text-right">GL Balance</th><th className="py-2.5 px-4 text-right">Difference</th><th className="py-2.5 px-4">Status</th></tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
-                  {(reconciliation.areas || []).map((r) => (
-                    <tr key={r.id}><td className="py-2 px-4">{r.id}</td><td className="py-2 px-4 font-semibold">{r.area}</td><td className="py-2 px-4 font-mono">{r.accountCode}</td><td className="py-2 px-4 text-right">Rs. {Number(r.subledgerBalance).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(r.glBalance).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(r.difference).toFixed(2)}</td><td className="py-2 px-4"><Badge variant={r.status === 'RECONCILED' ? 'success' : 'danger'}>{r.status}</Badge></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+          <div className="space-y-4">
+            <Card noPadding>
+              <div className="p-4 border-b border-slate-200 dark:border-navy-700 text-xs font-bold flex flex-wrap gap-2 justify-between items-center">
+                <span>11-Area Automated Subledger-to-GL Reconciliation</span>
+                <div className="flex items-center gap-2">
+                  <input type="date" value={reconAsOf} onChange={(e) => handleFilterReconciliation(e.target.value)} className="px-2 py-1 border rounded text-xs font-normal" />
+                  <Button variant="outline" size="xs" onClick={() => { setError(''); setIsBankRecModalOpen(true); }}>+ Bank Reconciliation</Button>
+                  <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'ATTENTION / VARIANCE'}</Badge>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
+                    <tr><th className="py-2.5 px-4">#</th><th className="py-2.5 px-4">Reconciliation Area</th><th className="py-2.5 px-4">GL Code</th><th className="py-2.5 px-4 text-right">Subledger</th><th className="py-2.5 px-4 text-right">GL Balance</th><th className="py-2.5 px-4 text-right">Difference</th><th className="py-2.5 px-4">Status</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
+                    {(reconciliation.areas || []).map((r) => (
+                      <tr key={r.id}>
+                        <td className="py-2 px-4">{r.id}</td>
+                        <td className="py-2 px-4 font-semibold">{r.area}{r.note ? <div className="text-[10px] text-slate-400 font-normal">{r.note}</div> : null}</td>
+                        <td className="py-2 px-4 font-mono">{r.accountCode}</td>
+                        <td className="py-2 px-4 text-right">{r.subledgerBalance === null ? 'N/A' : formatPKR(r.subledgerBalance)}</td>
+                        <td className="py-2 px-4 text-right">{formatPKR(r.glBalance)}</td>
+                        <td className="py-2 px-4 text-right">{r.difference === null ? 'N/A' : formatPKR(r.difference)}</td>
+                        <td className="py-2 px-4"><Badge variant={r.status === 'RECONCILED' ? 'success' : (r.status === 'VARIANCE' ? 'danger' : 'warning')}>{r.status}</Badge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+            <Card noPadding>
+              <div className="p-4 border-b font-bold text-xs flex justify-between items-center">
+                <span>Bank Statement Reconciliations ({reconciliation.bankReconciliations?.length || 0})</span>
+              </div>
+              <div className="p-4 space-y-2 text-xs">
+                {(reconciliation.bankReconciliations || []).length === 0 ? <div className="text-slate-400">No bank statement reconciliations recorded yet.</div> : (reconciliation.bankReconciliations || []).map((br) => (
+                  <div key={br.id} className="flex justify-between items-center border-b pb-2">
+                    <span>{br.reconciliation_number} — Stmt: {formatPKR(br.statement_balance)} vs Book: {formatPKR(br.book_balance)} (Diff: {formatPKR(br.difference)})</span>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={br.status === 'reconciled' ? 'success' : 'warning'}>{br.status}</Badge>
+                      {br.status === 'draft' && <Button variant="primary" size="xs" onClick={() => handleApproveBankRec(br.id)}>Finalize</Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
         )}
 
         {/* 6. Periods, Transfers & Configurable Tax Codes Tab */}
         {activeTab === 'periods' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <Card noPadding>
-              <div className="p-4 border-b font-bold">Financial Periods ({periodsData.periods?.length || 0})</div>
+              <div className="p-4 border-b font-bold flex justify-between items-center">
+                <span>Financial Periods ({periodsData.periods?.length || 0})</span>
+                <div className="flex gap-1.5">
+                  <Button variant="outline" size="xs" onClick={() => { setError(''); setIsOBModalOpen(true); }}>Opening Balances</Button>
+                  <Button variant="primary" size="xs" onClick={() => { setError(''); setIsPeriodModalOpen(true); }}>+ New Period</Button>
+                </div>
+              </div>
               <div className="p-4 space-y-2">
                 {(periodsData.periods || []).length === 0 ? <div className="text-slate-400">No accounting periods configured yet.</div> : (periodsData.periods || []).map((p) => (
-                  <div key={p.id} className="flex justify-between items-center border-b pb-1.5"><span>{p.period_name} ({p.start_date} – {p.end_date})</span><Badge variant={p.status === 'open' ? 'success' : 'warning'}>{p.status}</Badge></div>
+                  <div key={p.id} className="flex justify-between items-center border-b pb-1.5">
+                    <span>{p.period_name} ({String(p.start_date).slice(0, 10)} – {String(p.end_date).slice(0, 10)})</span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={p.status === 'open' ? 'success' : 'warning'}>{p.status}</Badge>
+                      {p.status === 'open' && <Button variant="outline" size="xs" onClick={() => handlePeriodAction(p.id, 'close')}>Close</Button>}
+                      {p.status === 'open' && <Button variant="outline" size="xs" onClick={() => handlePeriodAction(p.id, 'lock')}>Lock</Button>}
+                      {p.status !== 'open' && <Button variant="outline" size="xs" onClick={() => handlePeriodAction(p.id, 'reopen')}>Reopen</Button>}
+                    </div>
+                  </div>
                 ))}
               </div>
             </Card>
             <Card noPadding>
-              <div className="p-4 border-b font-bold">Configured Tax Codes ({taxCodes.length}) &amp; Fund Transfers ({transfersData.transfers?.length || 0})</div>
+              <div className="p-4 border-b font-bold flex justify-between items-center">
+                <span>Tax Codes ({taxCodes.length}) &amp; Fund Transfers ({transfersData.transfers?.length || 0})</span>
+                <Button variant="primary" size="xs" onClick={() => { setError(''); setIsTaxModalOpen(true); }}>+ New Tax Code</Button>
+              </div>
               <div className="p-4 space-y-2">
                 {taxCodes.length === 0 ? <div className="text-slate-400">No tax codes configured (nonzero tax disabled pending accountant approval).</div> : taxCodes.map((tc) => (
-                  <div key={tc.id} className="flex justify-between items-center border-b pb-1.5"><span>{tc.tax_code} — {tc.tax_name} ({tc.rate_percent}%)</span><Badge variant={tc.is_active ? 'success' : 'secondary'}>{tc.is_active ? 'Active' : 'Inactive'}</Badge></div>
+                  <div key={tc.id} className="flex justify-between items-center border-b pb-1.5">
+                    <span>{tc.tax_code} — {tc.tax_name} ({tc.rate_percent}%)</span>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={tc.is_active ? 'success' : 'secondary'}>{tc.is_active ? 'Active' : 'Inactive'}</Badge>
+                      <Button variant="outline" size="xs" onClick={() => handleToggleTax(tc)}>{tc.is_active ? 'Deactivate' : 'Activate'}</Button>
+                    </div>
+                  </div>
                 ))}
+                {(transfersData.transfers || []).length > 0 && (
+                  <div className="pt-2 border-t space-y-1">
+                    <div className="font-bold text-slate-600">Recent Fund Transfers</div>
+                    {transfersData.transfers.map((tr) => (
+                      <div key={tr.id} className="flex justify-between items-center text-[11px]">
+                        <span>{tr.transfer_number}: {tr.from_account_code} → {tr.to_account_code} ({formatPKR(tr.amount)})</span>
+                        <Button variant="outline" size="xs" onClick={() => window.print()}>Voucher</Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </Card>
           </div>
@@ -693,6 +929,94 @@ export default function FinancePage() {
                 Create Account
               </Button>
             </div>
+          </form>
+        </Modal>
+
+        {/* Create Financial Period Modal */}
+        <Modal isOpen={isPeriodModalOpen} onClose={() => setIsPeriodModalOpen(false)} title="Create Financial Period" subtitle="Enforces period-locked double-entry accounting" size="md">
+          <form onSubmit={handleCreatePeriod} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={labelCls}>Period Name *</label><input type="text" required value={periodForm.period_name} onChange={(e) => setPeriodForm({ ...periodForm, period_name: e.target.value })} placeholder="e.g. Nov 2026" className={inputCls} /></div>
+              <div><label className={labelCls}>Fiscal Year *</label><input type="number" required value={periodForm.fiscal_year} onChange={(e) => setPeriodForm({ ...periodForm, fiscal_year: e.target.value })} className={inputCls} /></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={labelCls}>Start Date *</label><input type="date" required value={periodForm.start_date} onChange={(e) => setPeriodForm({ ...periodForm, start_date: e.target.value })} className={inputCls} /></div>
+              <div><label className={labelCls}>End Date *</label><input type="date" required value={periodForm.end_date} onChange={(e) => setPeriodForm({ ...periodForm, end_date: e.target.value })} className={inputCls} /></div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsPeriodModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Create Period</Button></div>
+          </form>
+        </Modal>
+
+        {/* Opening Balances Modal */}
+        <Modal isOpen={isOBModalOpen} onClose={() => setIsOBModalOpen(false)} title="Post Opening Balances" subtitle="Initializes balanced opening ledger balances" size="md">
+          <form onSubmit={handleCreateOpeningBalance} className="space-y-3 text-xs">
+            <div><label className={labelCls}>Entry Date *</label><input type="date" required value={obForm.entry_date} onChange={(e) => setObForm({ ...obForm, entry_date: e.target.value })} className={inputCls} /></div>
+            {obForm.lines.map((l, idx) => (
+              <div key={idx} className="grid grid-cols-3 gap-2">
+                <SearchableSelect value={l.accountCode} onChange={(e) => { const n = [...obForm.lines]; n[idx].accountCode = e.target.value; setObForm({ ...obForm, lines: n }); }} placeholder="-- Account --">
+                  <option value="">-- Account --</option>
+                  {accounts.map((a) => <option key={a.id} value={a.account_code}>{a.account_code} - {a.account_name}</option>)}
+                </SearchableSelect>
+                <input type="number" step="0.01" placeholder="Debit" value={l.debit} onChange={(e) => { const n = [...obForm.lines]; n[idx].debit = e.target.value; setObForm({ ...obForm, lines: n }); }} className={inputCls} />
+                <input type="number" step="0.01" placeholder="Credit" value={l.credit} onChange={(e) => { const n = [...obForm.lines]; n[idx].credit = e.target.value; setObForm({ ...obForm, lines: n }); }} className={inputCls} />
+              </div>
+            ))}
+            <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsOBModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Post Opening Balances</Button></div>
+          </form>
+        </Modal>
+
+        {/* Create Tax Code Modal */}
+        <Modal isOpen={isTaxModalOpen} onClose={() => setIsTaxModalOpen(false)} title="Create Tax Code" subtitle="Created inactive by default; requires finance:approve to activate" size="md">
+          <form onSubmit={handleCreateTax} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={labelCls}>Tax Code *</label><input type="text" required value={taxForm.tax_code} onChange={(e) => setTaxForm({ ...taxForm, tax_code: e.target.value })} placeholder="e.g. GST10" className={inputCls} /></div>
+              <div><label className={labelCls}>Tax Name *</label><input type="text" required value={taxForm.tax_name} onChange={(e) => setTaxForm({ ...taxForm, tax_name: e.target.value })} placeholder="e.g. Sales Tax 10%" className={inputCls} /></div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div><label className={labelCls}>Type</label><select value={taxForm.tax_type} onChange={(e) => setTaxForm({ ...taxForm, tax_type: e.target.value })} className={inputCls}><option value="output">Output Tax</option><option value="exempt">Exempt</option></select></div>
+              <div><label className={labelCls}>Rate (%)</label><input type="number" step="0.01" min="0" value={taxForm.rate_percent} onChange={(e) => setTaxForm({ ...taxForm, rate_percent: e.target.value })} className={inputCls} /></div>
+              <div><label className={labelCls}>Effective From *</label><input type="date" required value={taxForm.effective_from} onChange={(e) => setTaxForm({ ...taxForm, effective_from: e.target.value })} className={inputCls} /></div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsTaxModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Create Tax Code</Button></div>
+          </form>
+        </Modal>
+
+        {/* Fund Transfer Modal */}
+        <Modal isOpen={isTransferModalOpen} onClose={() => setIsTransferModalOpen(false)} title="Cash & Bank Fund Transfer" subtitle="Moves funds between 1010 Cash and 1020 Bank without revenue/expense distortion" size="md">
+          <form onSubmit={handleCreateTransfer} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>From Account *</label>
+                <SearchableSelect value={transferForm.from_account_code} onChange={(e) => setTransferForm({ ...transferForm, from_account_code: e.target.value })} placeholder="-- Source --">
+                  <option value="1010">1010 - Cash on Hand</option>
+                  <option value="1020">1020 - Bank Account</option>
+                </SearchableSelect>
+              </div>
+              <div>
+                <label className={labelCls}>To Account *</label>
+                <SearchableSelect value={transferForm.to_account_code} onChange={(e) => setTransferForm({ ...transferForm, to_account_code: e.target.value })} placeholder="-- Destination --">
+                  <option value="1020">1020 - Bank Account</option>
+                  <option value="1010">1010 - Cash on Hand</option>
+                </SearchableSelect>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={labelCls}>Amount (Rs.) *</label><input type="number" step="0.01" min="0.01" required value={transferForm.amount} onChange={(e) => setTransferForm({ ...transferForm, amount: e.target.value })} className={inputCls} /></div>
+              <div><label className={labelCls}>Transfer Date *</label><input type="date" required value={transferForm.transfer_date} onChange={(e) => setTransferForm({ ...transferForm, transfer_date: e.target.value })} className={inputCls} /></div>
+            </div>
+            <div><label className={labelCls}>Reference / Description</label><input type="text" value={transferForm.description} onChange={(e) => setTransferForm({ ...transferForm, description: e.target.value })} placeholder="Cash deposit to operating bank" className={inputCls} /></div>
+            <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsTransferModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Post Fund Transfer</Button></div>
+          </form>
+        </Modal>
+
+        {/* Bank Reconciliation Modal */}
+        <Modal isOpen={isBankRecModalOpen} onClose={() => setIsBankRecModalOpen(false)} title="Record Bank Statement Reconciliation" subtitle="Compares independent bank statement closing balance against 1020 GL" size="md">
+          <form onSubmit={handleCreateBankRec} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={labelCls}>Statement Date *</label><input type="date" required value={bankRecForm.statement_date} onChange={(e) => setBankRecForm({ ...bankRecForm, statement_date: e.target.value })} className={inputCls} /></div>
+              <div><label className={labelCls}>Statement Closing Balance (Rs.) *</label><input type="number" step="0.01" required value={bankRecForm.statement_balance} onChange={(e) => setBankRecForm({ ...bankRecForm, statement_balance: e.target.value })} className={inputCls} /></div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsBankRecModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Save Reconciliation</Button></div>
           </form>
         </Modal>
       </div>

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Package, Plus, Wrench, ShieldCheck, DollarSign, 
@@ -131,7 +131,7 @@ export default function AssetsPage() {
       });
       const json = await res.json();
       if (json.success) {
-        setSuccessMsg(`Depreciation recorded! New book value: $${json.data.newBookValue.toFixed(2)}`);
+        setSuccessMsg(`Depreciation recorded! New book value: Rs. ${json.data.newBookValue.toFixed(2)}`);
         fetchAssets();
       }
     } catch (err) {
@@ -235,7 +235,7 @@ export default function AssetsPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleDepreciateAsset(ast.id, annualDep)}
-                      title={`Post annual depreciation (-$${annualDep.toFixed(2)})`}
+                      title={`Post annual depreciation (-Rs. ${annualDep.toFixed(2)})`}
                     >
                       <TrendingDown className="w-3.5 h-3.5 mr-1 text-slate-500" /> Depreciate
                     </Button>

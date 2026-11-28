@@ -1,11 +1,11 @@
-# DMS — ENTERPRISE FINANCIAL ARCHITECTURE, MIGRATION & POLICY SPECIFICATION (PROPOSED — PENDING ACCOUNTANT APPROVAL)
+# DMS — ENTERPRISE FINANCIAL ARCHITECTURE, MIGRATION & POLICY SPECIFICATION (IMPLEMENTED IN RC10 — PENDING ACCOUNTANT SIGN-OFF)
 
-**Document ID:** `DMS-FIN-ARCH-2026-010-PROPOSED`  
-**Current Authoritative Release:** `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)  
-**Proposed Successor Release (Post-Approval & Verification Only):** `dms-v1.0.0-rc.10`  
-**Clean Initialization Artifact:** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, 66 FKs, 22 COA accounts, 0 users, 0 operational records; SHA-256 `30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb`)  
-**Target Clean RC10 Database (Pending Authorization):** `dispensary_erp_rc10_clean_client` (Note: historical `dispensary_erp_clean_client` contains 70 synthetic rows across 19 operational tables and must not be delivered)  
-**Status:** **PREPARED FOR ACCOUNTANT REVIEW — NOT ACTIVATED (AWAITING AUTHORIZED APPROVAL)**
+**Document ID:** `DMS-FIN-ARCH-2026-011-RC11`  
+**Authoritative Release:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Preserved Prior Release:** `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)  
+**Clean RC10 Initialization Artifact:** `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` (73 tables, 79 FKs, 31 COA accounts, 0 users, 0 operational records; 130,498 bytes, SHA-256 `d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb`)  
+**Target Clean RC10 Database:** `dispensary_erp_rc10_clean_client` (Note: historical `dispensary_erp_clean_client` contains 70 synthetic rows across 19 operational tables and must not be delivered)  
+**Status:** **IMPLEMENTED & VERIFIED IN RC10 — PENDING FORMAL ACCOUNTANT & CLIENT ACCEPTANCE (0/5 GATES SIGNED)**
 
 ---
 

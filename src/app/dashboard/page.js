@@ -305,14 +305,14 @@ export default function DashboardPage() {
           <StatCard
             icon={ShoppingBag}
             label="Today's Collections"
-            value={`$${Number(kpis.todayCollected ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            value={`Rs. ${Number(kpis.todayCollected ?? 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             subtext="Cash & card receipts"
             color="mint"
           />
           <StatCard
             icon={TrendingUp}
             label="Net Financial Income"
-            value={`$${Number(kpis.netIncome ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            value={`Rs. ${Number(kpis.netIncome ?? 0).toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             subtext="Net revenue vs expenses"
             color="blue"
           />
@@ -389,7 +389,7 @@ export default function DashboardPage() {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EDF8" opacity={0.8} />
                     <XAxis dataKey="month" stroke="#657A9D" fontSize={11} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#657A9D" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `$${v}`} width={42} />
+                    <YAxis stroke="#657A9D" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(v) => `Rs. ${v}`} width={56} />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: '#FFFFFF',
@@ -400,7 +400,7 @@ export default function DashboardPage() {
                         fontWeight: '600',
                         boxShadow: '0 4px 20px rgba(8,197,207,0.18)'
                       }}
-                      formatter={(val, name) => [`$${Number(val).toLocaleString()}`, name === 'sales' ? 'Sales' : 'Purchase']}
+                      formatter={(val, name) => [`Rs. ${Number(val).toLocaleString('en-PK')}`, name === 'sales' ? 'Sales' : 'Purchase']}
                     />
                     <Area
                       type="natural"

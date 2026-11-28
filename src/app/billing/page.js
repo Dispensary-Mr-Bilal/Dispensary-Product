@@ -1,11 +1,11 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Receipt, DollarSign, Lock, Unlock, Printer, 
   Search, AlertCircle 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintInvoice } from '@/components/print/PrintTemplates';
 
@@ -45,6 +45,20 @@ export default function BillingPage() {
   const [shiftNotes, setShiftNotes] = useState('');
   const [shiftSubmitting, setShiftSubmitting] = useState(false);
 
+  // RC11 Patient Advances & Credit Notes
+  const [activeTab, setActiveTab] = useState('invoices');
+  const [advances, setAdvances] = useState([]);
+  const [creditNotes, setCreditNotes] = useState([]);
+  const [patientsList, setPatientsList] = useState([]);
+  const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
+  const [isApplyAdvModalOpen, setIsApplyAdvModalOpen] = useState(false);
+  const [isCreditNoteModalOpen, setIsCreditNoteModalOpen] = useState(false);
+  const [advForm, setAdvForm] = useState({ patient_id: '', amount: '', payment_method: 'cash', notes: '' });
+  const [applyAdvForm, setApplyAdvForm] = useState({ advance_id: '', invoice_id: '', amount: '' });
+  const [cnForm, setCnForm] = useState({ invoice_id: '', reason: '', amount: '' });
+  const [rc11Error, setRc11Error] = useState('');
+  const [rc11Success, setRc11Success] = useState('');
+
   const fetchInvoices = useCallback(async () => {
     try {
       setLoading(true);
@@ -70,10 +84,99 @@ export default function BillingPage() {
     }
   }, []);
 
+  const fetchBillingExtras = useCallback(async () => {
+    try {
+      const [advR, cnR, patR] = await Promise.all([
+        fetch('/api/billing/advances'),
+        fetch('/api/billing/credit-notes'),
+        fetch('/api/patients?limit=100'),
+      ]);
+      const [advJ, cnJ, patJ] = await Promise.all([advR.json(), cnR.json(), patR.json()]);
+      if (advJ.success) setAdvances(advJ.data || []);
+      if (cnJ.success) setCreditNotes(cnJ.data || []);
+      if (patJ.success) setPatientsList(patJ.data?.patients || []);
+    } catch (err) {
+      console.error('Error fetching billing extras:', err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchActiveShift();
     fetchInvoices();
-  }, [fetchActiveShift, fetchInvoices]);
+    fetchBillingExtras();
+  }, [fetchActiveShift, fetchInvoices, fetchBillingExtras]);
+
+  const handleCollectAdvance = async (e) => {
+    e.preventDefault();
+    setRc11Error('');
+    try {
+      const r = await fetch('/api/billing/advances', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'collect', patient_id: parseInt(advForm.patient_id, 10), amount: parseFloat(advForm.amount), payment_method: advForm.payment_method, notes: advForm.notes }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance collection failed');
+      setRc11Success(`Advance ${j.data?.advanceNumber || ''} collected!`);
+      setIsAdvanceModalOpen(false);
+      setAdvForm({ patient_id: '', amount: '', payment_method: 'cash', notes: '' });
+      fetchBillingExtras();
+    } catch (err) { setRc11Error(err.message); }
+  };
+
+  const handleApplyAdvance = async (e) => {
+    e.preventDefault();
+    setRc11Error('');
+    try {
+      const r = await fetch('/api/billing/advances', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'apply', advance_id: parseInt(applyAdvForm.advance_id, 10), invoice_id: parseInt(applyAdvForm.invoice_id, 10), amount: parseFloat(applyAdvForm.amount) }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance application failed');
+      setRc11Success('Advance applied to invoice!');
+      setIsApplyAdvModalOpen(false);
+      fetchInvoices();
+      fetchBillingExtras();
+    } catch (err) { setRc11Error(err.message); }
+  };
+
+  const handleRefundAdvance = async (adv) => {
+    setRc11Error('');
+    const r = await fetch('/api/billing/advances', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'refund', advance_id: adv.id, amount: parseFloat(adv.remaining_amount), payment_method: 'cash' }),
+    });
+    const j = await r.json();
+    if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance refund failed');
+    setRc11Success(`Refunded Rs. ${parseFloat(adv.remaining_amount).toFixed(2)} from ${adv.advance_number}`);
+    fetchBillingExtras();
+  };
+
+  const handleCreateCreditNote = async (e) => {
+    e.preventDefault();
+    setRc11Error('');
+    try {
+      const r = await fetch('/api/billing/credit-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoice_id: parseInt(cnForm.invoice_id, 10),
+          reason: cnForm.reason,
+          items: [{ item_type: 'consultation', item_name: cnForm.reason || 'Credit Adjustment', quantity: 1, unit_price: parseFloat(cnForm.amount) }],
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok || !j.success) return setRc11Error(j.message || 'Credit note creation failed');
+      setRc11Success(`Credit Note ${j.data?.creditNoteNumber || ''} posted!`);
+      setIsCreditNoteModalOpen(false);
+      setCnForm({ invoice_id: '', reason: '', amount: '' });
+      fetchInvoices();
+      fetchBillingExtras();
+    } catch (err) { setRc11Error(err.message); }
+  };
 
   const handleOpenPayment = (inv) => {
     setSelectedInvoiceForPay(inv);
@@ -196,22 +299,47 @@ export default function BillingPage() {
           subtitle="Workflow E: Consolidated invoices, payment postings, automated double-entry ledger & drawer shifts"
           breadcrumb="Financial / Billing"
           actions={
-            <Button
-              variant={activeShift ? 'outline' : 'secondary'}
-              size="md"
-              onClick={() => setIsShiftModalOpen(true)}
-            >
-              {activeShift ? (
-                <>
-                  <Unlock className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" /> Close Cash Shift
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4 mr-1.5 text-amber-500" /> Open Cash Shift
-                </>
-              )}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="md" onClick={() => { setRc11Error(''); setIsAdvanceModalOpen(true); }}>
+                + Collect Advance
+              </Button>
+              <Button variant="outline" size="md" onClick={() => { setRc11Error(''); setIsCreditNoteModalOpen(true); }}>
+                + Issue Credit Note
+              </Button>
+              <Button
+                variant={activeShift ? 'outline' : 'secondary'}
+                size="md"
+                onClick={() => setIsShiftModalOpen(true)}
+              >
+                {activeShift ? (
+                  <>
+                    <Unlock className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" /> Close Cash Shift
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4 mr-1.5 text-amber-500" /> Open Cash Shift
+                  </>
+                )}
+              </Button>
+            </div>
           }
+        />
+
+        {rc11Success && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">{rc11Success}</div>
+        )}
+        {rc11Error && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>
+        )}
+
+        <Tabs
+          tabs={[
+            { id: 'invoices', label: 'Invoices & Settlements', badge: invoices.length || undefined },
+            { id: 'advances', label: 'Patient Advances', badge: advances.length || undefined },
+            { id: 'credit_notes', label: 'Credit Notes', badge: creditNotes.length || undefined },
+          ]}
+          activeTab={activeTab}
+          onChange={setActiveTab}
         />
 
         {/* Cash Shift Banner */}
@@ -574,6 +702,172 @@ export default function BillingPage() {
               </div>
             </form>
           )}
+        </Modal>
+
+        {/* Patient Advances Tab */}
+        {activeTab === 'advances' && (
+          <Card noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                  <tr>
+                    <th className="py-3 px-4">Advance #</th>
+                    <th className="py-3 px-4">Patient</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4 text-right">Collected</th>
+                    <th className="py-3 px-4 text-right">Remaining</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {advances.length === 0 ? (
+                    <tr><td colSpan="7" className="py-6 text-center text-slate-400">No patient advances recorded yet.</td></tr>
+                  ) : advances.map((a) => (
+                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.advance_number}</td>
+                      <td className="py-2.5 px-4 font-semibold">{a.patient_name || a.patient_id}</td>
+                      <td className="py-2.5 px-4">{a.payment_method}</td>
+                      <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(a.amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(a.remaining_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4"><Badge variant={a.status === 'active' ? 'success' : 'secondary'}>{a.status}</Badge></td>
+                      <td className="py-2.5 px-4 text-right space-x-1">
+                        {parseFloat(a.remaining_amount || 0) > 0 && (
+                          <>
+                            <Button variant="primary" size="xs" onClick={() => { setRc11Error(''); setApplyAdvForm({ advance_id: a.id, invoice_id: '', amount: parseFloat(a.remaining_amount).toFixed(2) }); setIsApplyAdvModalOpen(true); }}>Apply</Button>
+                            <Button variant="outline" size="xs" onClick={() => handleRefundAdvance(a)}>Refund</Button>
+                          </>
+                        )}
+                        <Button variant="outline" size="xs" onClick={() => window.print()}>Receipt</Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* Credit Notes Tab */}
+        {activeTab === 'credit_notes' && (
+          <Card noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                  <tr>
+                    <th className="py-3 px-4">Credit Note #</th>
+                    <th className="py-3 px-4">Invoice #</th>
+                    <th className="py-3 px-4">Reason</th>
+                    <th className="py-3 px-4 text-right">Total Credit</th>
+                    <th className="py-3 px-4 text-right">Print</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {creditNotes.length === 0 ? (
+                    <tr><td colSpan="5" className="py-6 text-center text-slate-400">No credit notes issued yet.</td></tr>
+                  ) : creditNotes.map((cn) => (
+                    <tr key={cn.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{cn.credit_note_number}</td>
+                      <td className="py-2.5 px-4 font-mono">{cn.invoice_number || cn.invoice_id}</td>
+                      <td className="py-2.5 px-4">{cn.reason}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(cn.total_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-right"><Button variant="outline" size="xs" onClick={() => window.print()}>Print CN</Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* Collect Advance Modal */}
+        <Modal isOpen={isAdvanceModalOpen} onClose={() => setIsAdvanceModalOpen(false)} title="Collect Patient Advance Deposit" subtitle="Records liability in 2040 Patient Advances & Deposits" size="md">
+          {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
+          <form onSubmit={handleCollectAdvance} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Select Patient *</label>
+              <SearchableSelect value={advForm.patient_id} onChange={(e) => setAdvForm({ ...advForm, patient_id: e.target.value })} placeholder="-- Choose Patient --">
+                <option value="">-- Choose Patient --</option>
+                {patientsList.map((p) => (
+                  <option key={p.id} value={p.id}>{p.mrn} — {p.first_name} {p.last_name}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Amount (Rs.) *</label>
+                <input type="number" step="0.01" min="0.01" required value={advForm.amount} onChange={(e) => setAdvForm({ ...advForm, amount: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Payment Method *</label>
+                <select value={advForm.payment_method} onChange={(e) => setAdvForm({ ...advForm, payment_method: e.target.value })} className={inputCls}>
+                  <option value="cash">Cash (1010)</option>
+                  <option value="bank_transfer">Bank Transfer (1020)</option>
+                  <option value="card">Card (1020)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Notes</label>
+              <input type="text" value={advForm.notes} onChange={(e) => setAdvForm({ ...advForm, notes: e.target.value })} placeholder="IPD / OPD advance deposit" className={inputCls} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsAdvanceModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="sm" type="submit">Collect Advance</Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Apply Advance Modal */}
+        <Modal isOpen={isApplyAdvModalOpen} onClose={() => setIsApplyAdvModalOpen(false)} title="Apply Advance to Invoice" subtitle="Clears 2040 Patient Advances against 1030 Accounts Receivable" size="md">
+          {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
+          <form onSubmit={handleApplyAdvance} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Select Unpaid Invoice *</label>
+              <SearchableSelect value={applyAdvForm.invoice_id} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, invoice_id: e.target.value })} placeholder="-- Choose Invoice --">
+                <option value="">-- Choose Invoice --</option>
+                {invoices.filter((i) => parseFloat(i.balance_amount || 0) > 0).map((i) => (
+                  <option key={i.id} value={i.id}>{i.invoice_number} — Bal: Rs. {parseFloat(i.balance_amount).toFixed(2)}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Amount to Apply (Rs.) *</label>
+              <input type="number" step="0.01" min="0.01" required value={applyAdvForm.amount} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, amount: e.target.value })} className={inputCls} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsApplyAdvModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="sm" type="submit">Apply Advance</Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Issue Credit Note Modal */}
+        <Modal isOpen={isCreditNoteModalOpen} onClose={() => setIsCreditNoteModalOpen(false)} title="Issue Credit Note" subtitle="Reverses revenue and reduces 1030 Accounts Receivable atomically" size="md">
+          {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
+          <form onSubmit={handleCreateCreditNote} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Original Invoice *</label>
+              <SearchableSelect value={cnForm.invoice_id} onChange={(e) => setCnForm({ ...cnForm, invoice_id: e.target.value })} placeholder="-- Choose Invoice --">
+                <option value="">-- Choose Invoice --</option>
+                {invoices.map((i) => (
+                  <option key={i.id} value={i.id}>{i.invoice_number} — Total: Rs. {parseFloat(i.grand_total).toFixed(2)} (Bal: Rs. {parseFloat(i.balance_amount).toFixed(2)})</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Credit Amount (Rs.) *</label>
+              <input type="number" step="0.01" min="0.01" required value={cnForm.amount} onChange={(e) => setCnForm({ ...cnForm, amount: e.target.value })} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Reason *</label>
+              <input type="text" required value={cnForm.reason} onChange={(e) => setCnForm({ ...cnForm, reason: e.target.value })} placeholder="Service adjustment / Billing correction" className={inputCls} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsCreditNoteModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" size="sm" type="submit">Post Credit Note</Button>
+            </div>
+          </form>
         </Modal>
       </div>
     </AppLayout>

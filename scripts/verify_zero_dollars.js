@@ -23,7 +23,8 @@ for (const f of files) {
     // Look for unintended dollar currency patterns:
     if (
       /['"]\s*\$\s*['"]/.test(line) ||
-      />\s*\$\s*[{0-9]/.test(line) ||
+      />\s*\$(?!\{)\s*[{0-9]/.test(line) ||
+      /\$\$\{/.test(line) ||
       /\(\s*\$\s*\)/.test(line) ||
       /\$\s*USD/i.test(line) ||
       /US\s*Dollar/i.test(line) ||
@@ -40,4 +41,6 @@ console.log('Count:', remainingDollar.length);
 remainingDollar.forEach(d => console.log(`${d.file}:${d.line} ${d.text}`));
 if (remainingDollar.length === 0) {
   console.log('SUCCESS: Zero unintended dollar currency symbols found across src/!\n');
+} else {
+  process.exit(1);
 }

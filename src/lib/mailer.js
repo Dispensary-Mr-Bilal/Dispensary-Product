@@ -29,6 +29,7 @@ function createSmtpTransport() {
   const connectionTimeout = parseInt(process.env.SMTP_CONNECTION_TIMEOUT_MS || '10000', 10);
   const socketTimeout = parseInt(process.env.SMTP_SOCKET_TIMEOUT_MS || '15000', 10);
 
+  const isProd = process.env.NODE_ENV === 'production';
   const transportConfig = {
     host,
     port,
@@ -36,8 +37,9 @@ function createSmtpTransport() {
     connectionTimeout,
     greetingTimeout: connectionTimeout,
     socketTimeout,
+    ...( !secure && isProd ? { requireTLS: true } : {} ),
     tls: {
-      rejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
+      rejectUnauthorized: isProd ? true : process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
     },
   };
 

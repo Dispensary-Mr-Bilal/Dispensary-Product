@@ -24,6 +24,15 @@ export default function ProcurementPage() {
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
   const [isCreatePOOpen, setIsCreatePOOpen] = useState(false);
   const [isGRNOpen, setIsGRNOpen] = useState(false);
+  const [isSupPayOpen, setIsSupPayOpen] = useState(false);
+  const [supplierPayments, setSupplierPayments] = useState([]);
+  const [supPayForm, setSupPayForm] = useState({
+    supplier_id: '',
+    amount: '',
+    payment_method: 'bank_transfer',
+    reference_number: '',
+    notes: '',
+  });
 
   // Supplier form
   const [supForm, setSupForm] = useState({
@@ -74,25 +83,28 @@ export default function ProcurementPage() {
   const fetchProcurementData = useCallback(async () => {
     try {
       setLoading(true);
-      const [supRes, poRes, grnRes, strRes, medRes] = await Promise.all([
+      const [supRes, poRes, grnRes, strRes, medRes, spRes] = await Promise.all([
         fetch('/api/procurement/suppliers'),
         fetch('/api/procurement/orders'),
         fetch('/api/procurement/grn'),
         fetch('/api/procurement/stores'),
         fetch('/api/pharmacy'),
+        fetch('/api/procurement/suppliers/payments'),
       ]);
-      const [supJson, poJson, grnJson, strJson, medJson] = await Promise.all([
+      const [supJson, poJson, grnJson, strJson, medJson, spJson] = await Promise.all([
         supRes.json(),
         poRes.json(),
         grnJson.json(),
-        strJson.json(),
+        strRes.json(),
         medRes.json(),
+        spRes.json(),
       ]);
       if (supJson.success) setSuppliers(supJson.data || []);
       if (poJson.success) setPurchaseOrders(poJson.data || []);
       if (grnJson.success) setGrns(grnJson.data || []);
       if (strJson.success) setStoreItems(strJson.data || []);
       if (medJson.success) setMedicines(medJson.data || []);
+      if (spJson.success) setSupplierPayments(spJson.data || []);
     } catch (err) {
       console.error('Error fetching procurement:', err);
     } finally {
@@ -215,10 +227,41 @@ export default function ProcurementPage() {
     }
   };
 
+  const handleCreateSupplierPayment = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/procurement/suppliers/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...supPayForm,
+          supplier_id: parseInt(supPayForm.supplier_id, 10),
+          amount: parseFloat(supPayForm.amount),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Supplier payment failed');
+      } else {
+        setSuccessMsg(`Supplier payment ${json.data?.paymentNumber || ''} posted! Remaining balance: Rs. ${parseFloat(json.data?.newSupplierBalance || 0).toFixed(2)}`);
+        setIsSupPayOpen(false);
+        setSupPayForm({ supplier_id: '', amount: '', payment_method: 'bank_transfer', reference_number: '', notes: '' });
+        fetchProcurementData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const tabs = [
     { id: 'orders', label: 'Purchase Orders', badge: purchaseOrders.length || undefined },
     { id: 'grn', label: 'Goods Receipt Notes (GRN)', badge: grns.length || undefined },
     { id: 'suppliers', label: 'Suppliers Master', badge: suppliers.length || undefined },
+    { id: 'payments', label: 'Supplier Payments', badge: supplierPayments.length || undefined },
     { id: 'stores', label: 'Consumables & Store Items', badge: storeItems.length || undefined },
   ];
 
@@ -233,6 +276,9 @@ export default function ProcurementPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAddSupplierOpen(true)}>
                 <Plus className="w-4 h-4 mr-1 text-slate-500" /> New Supplier
+              </Button>
+              <Button variant="outline" size="md" onClick={() => { setError(''); setIsSupPayOpen(true); }}>
+                <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" /> Pay Supplier
               </Button>
               <Button variant="secondary" size="md" onClick={() => setIsCreatePOOpen(true)}>
                 <ShoppingCart className="w-4 h-4 mr-1" /> Create Purchase Order
@@ -683,6 +729,91 @@ export default function ProcurementPage() {
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
                 Save & Issue Purchase Order
               </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Supplier Payments History Tab */}
+        {activeTab === 'payments' && (
+          <Card noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                  <tr>
+                    <th className="py-3 px-4">Voucher #</th>
+                    <th className="py-3 px-4">Supplier</th>
+                    <th className="py-3 px-4">Method</th>
+                    <th className="py-3 px-4">Reference</th>
+                    <th className="py-3 px-4 text-right">Amount</th>
+                    <th className="py-3 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {supplierPayments.length === 0 ? (
+                    <tr><td colSpan="6" className="py-6 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
+                  ) : supplierPayments.map((sp) => (
+                    <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{sp.payment_number}</td>
+                      <td className="py-2.5 px-4 font-semibold">{sp.supplier_name || sp.supplier_id}</td>
+                      <td className="py-2.5 px-4">{sp.payment_method}</td>
+                      <td className="py-2.5 px-4 font-mono">{sp.reference_number || '-'}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(sp.amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-right"><Button variant="outline" size="xs" onClick={() => window.print()}>Print Voucher</Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* Supplier Payment Modal */}
+        <Modal
+          isOpen={isSupPayOpen}
+          onClose={() => setIsSupPayOpen(false)}
+          title="Post Supplier Payment Settlement"
+          subtitle="Reduces Accounts Payable (2010) and supplier subledger balance atomically"
+          size="md"
+        >
+          {error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+          <form onSubmit={handleCreateSupplierPayment} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Select Supplier *</label>
+              <SearchableSelect
+                value={supPayForm.supplier_id}
+                onChange={(e) => {
+                  const sup = suppliers.find((s) => String(s.id) === String(e.target.value));
+                  setSupPayForm({ ...supPayForm, supplier_id: e.target.value, amount: sup ? parseFloat(sup.balance || 0).toFixed(2) : '' });
+                }}
+                placeholder="-- Choose Supplier --"
+              >
+                <option value="">-- Choose Supplier --</option>
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>{s.supplier_name} (Bal: Rs. {parseFloat(s.balance || 0).toFixed(2)})</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Payment Amount (Rs.) *</label>
+                <input type="number" step="0.01" min="0.01" required value={supPayForm.amount} onChange={(e) => setSupPayForm({ ...supPayForm, amount: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Payment Method *</label>
+                <select value={supPayForm.payment_method} onChange={(e) => setSupPayForm({ ...supPayForm, payment_method: e.target.value })} className={inputCls}>
+                  <option value="bank_transfer">Bank Transfer (1020)</option>
+                  <option value="cash">Cash (1010)</option>
+                  <option value="cheque">Cheque (1020)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Transaction Reference</label>
+              <input type="text" value={supPayForm.reference_number} onChange={(e) => setSupPayForm({ ...supPayForm, reference_number: e.target.value })} placeholder="Cheque # / IBFT Ref" className={inputCls} />
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsSupPayOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Post Supplier Payment</Button>
             </div>
           </form>
         </Modal>

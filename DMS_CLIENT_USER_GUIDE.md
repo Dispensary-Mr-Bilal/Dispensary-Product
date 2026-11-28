@@ -1,11 +1,12 @@
 # DMS — CLIENT USER GUIDE & ROLE-WISE OPERATIONAL MANUAL
 
-**Document ID:** DMS-DOC-USR-2026-009-RC9
+**Document ID:** DMS-DOC-USR-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
+- `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
 - `dms-v1.0.0-rc.7` (`454483de2457e6bd6ee0a24b1ec46329b1b08e36`)
 - `dms-v1.0.0-rc.6` (`87af043ebe5f5842cf42678f3f921615963cee8b`)
@@ -27,11 +28,11 @@ DMS (Dispensary Management System) is an enterprise healthcare management system
 ### 1.1. Technical Inventory Summary
 - **Operational Modules:** 24 integrated modules covering all healthcare facility workflows.
 - **Frontend Routes:** 25 application route entry points across 27 compiled Next.js route segments.
-- **Backend API Endpoints:** 60 API route files providing 143 distinct endpoint-methods.
-- **Selector Infrastructure:** 71 total dropdown selectors across 17 pages (45 dynamic searchable comboboxes + 26 static enumeration exceptions).
+- **Backend API Endpoints:** 69 API route files (including 9 RC10 enterprise financial routes).
+- **Selector Infrastructure:** 81 audited dropdown selectors across 17 pages (52 dynamic searchable comboboxes + 29 static enumeration selectors, including 10 RC11 financial UI controls).
 - **Canonical Roles:** Exactly 15 system roles governing 400 granular RBAC permissions.
 - **Currency Standard:** Pakistani Rupee (`PKR`, `Rs.`, `en-PK`) formatted with 2 decimals (e.g. `Rs. 1,500.00`).
-- **Database Architecture:** 59 relational tables, 66 foreign key constraints, 22 standard Chart of Accounts ledger codes.
+- **Database Architecture:** 73 relational tables, 79 foreign key constraints, 31 Chart of Accounts ledger codes (22 base + 9 RC10 accrual/contra/revenue/expense accounts).
 
 ### 1.2. The 15 Canonical System Roles
 DMS recognizes exactly 15 canonical roles with strict separation of clinical, financial, diagnostic, and administrative responsibilities:

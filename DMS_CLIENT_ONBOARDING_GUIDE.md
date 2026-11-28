@@ -1,9 +1,9 @@
 # DMS — CLIENT ONBOARDING & MASTER DATA CONFIGURATION GUIDE
 
-**Document ID:** DMS-DOC-ONB-2026-010-RC10
+**Document ID:** DMS-DOC-ONB-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.10` (Preserved RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Base Currency:** Pakistani Rupee (`PKR` / `Rs.`, `en-PK`, 2 decimals)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
@@ -23,7 +23,7 @@
 
 ## 1. Introduction & Onboarding Philosophy
 
-The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.9`** (`8db7578c5f0083dc5476505a203be818ebda40f7`), running on Next.js `16.4.6`, React `19`, Nodemailer SMTP password recovery, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. The technical team handles all server, database, and SMTP configuration; the client only opens `/setup`, creates their genuine SuperAdmin account, and enters authorized business data. Production deployment remains subject to:
+The **Dispensary Management System (DMS)** is delivered as a clean, client-neutral enterprise healthcare ERP at **`dms-v1.0.0-rc.10`** (`c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`), running on Next.js `16.4.6`, React `19`, Nodemailer SMTP password recovery, and Zod `4.6.7` with **0 `npm audit` vulnerabilities**, for controlled local demonstration and authorized client onboarding. The technical team handles all server, database, and SMTP configuration; the client only opens `/setup`, creates their genuine SuperAdmin account, and enters authorized business data. Production deployment remains subject to:
 1. Final Functional Acceptance (Gate 1)
 2. Clinical Configuration Approval (Gate 2)
 3. Financial & Chart of Accounts Approval (Gate 3)
@@ -51,7 +51,7 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 │    Client UAT            │ instance (isolated DB)  │ synthetic testing │
 ├──────────────────────────┼─────────────────────────┼───────────────────┤
 │ 3. Genuine Client        │ Restored from clean PKR │ Clean slate:      │
-│    Initialization        │ SQL artifact (449 rows) │ zero users/data   │
+│    Initialization        │ SQL artifact (458 rows) │ zero users/data   │
 ├──────────────────────────┼─────────────────────────┼───────────────────┤
 │ 4. Authorized Production │ Client production host  │ Genuine live      │
 │    Operation             │ (Restricted access)     │ healthcare care   │
@@ -76,7 +76,7 @@ To safeguard patient privacy and audit integrity, DMS strictly delineates four o
 | **Total Database Tables** | 73 Schema Tables (59 RC9 + 14 RC10 Financial) | MySQL 8.0 / 8.4 LTS InnoDB |
 | **Foreign Key Constraints** | 79 Relational Constraints | Enforced Referential Integrity |
 | **Populated Baseline Rows** | 458 Rows (400 Perms, 15 Roles, 31 Accounts, 11 Settings, 1 Branch) | Zero active `tax_codes` until accountant configures rates |
-| **Operational Table Rows** | Exactly 0 Rows | 54 Tables (0 Users, 0 Logs, 0 Clinical/IPD Records) |
+| **Operational Table Rows** | Exactly 0 Rows | 68 Empty Tables (0 Users, 0 Logs, 0 Clinical/IPD/Financial Records, 0 Active Tax Codes) |
 | **Authoritative Currency** | Pakistani Rupee (`PKR` / `Rs.`) | `en-PK`, 2 decimal places |
 | **Canonical Roles** | Exactly 15 Roles | Enforced in `roles` and `src/proxy.js` / API authorization |
 

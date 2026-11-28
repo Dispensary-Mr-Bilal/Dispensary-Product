@@ -47,25 +47,35 @@ export function mapPaymentMethodToAssetAccount(method) {
 }
 
 /**
- * Validate financial period is open (if financial_periods table & matching period exist).
+ * Validate financial period is open (enforces mandatory period on 73-table RC11+ DBs;
+ * allows 0-period only for explicit opening_balance initialization or legacy 53/59-table DBs).
  */
-export async function assertOpenFinancialPeriod(conn, entryDate) {
+export async function assertOpenFinancialPeriod(conn, entryDate, { allowZeroPeriod = false } = {}) {
   try {
+    const [cntRows] = await conn.query(`SELECT COUNT(*) AS cnt FROM financial_periods`);
+    const totalPeriods = Number(cntRows?.[0]?.cnt || 0);
+    if (totalPeriods === 0) {
+      if (allowZeroPeriod) return null;
+      throw new Error('No financial periods configured. Create an open financial period before posting transactions.');
+    }
     const [rows] = await conn.query(
       `SELECT id, period_name, status FROM financial_periods WHERE ? BETWEEN start_date AND end_date LIMIT 1`,
       [entryDate]
     );
-    if (rows && rows.length > 0) {
-      if (rows[0].status !== 'open') {
-        throw new Error(`Financial period '${rows[0].period_name}' is ${rows[0].status}; posting rejected`);
-      }
-      return rows[0].id;
+    if (!rows || rows.length === 0) {
+      throw new Error(`No financial period covers transaction date '${entryDate}'; posting rejected`);
     }
+    if (rows[0].status !== 'open') {
+      throw new Error(`Financial period '${rows[0].period_name}' is ${rows[0].status}; posting rejected`);
+    }
+    return rows[0].id;
   } catch (e) {
-    if (e?.message?.includes('posting rejected')) throw e;
-    // Gracefully allow if financial_periods table not present on legacy 53/59-table DBs
+    if (e?.code === 'ER_NO_SUCH_TABLE') {
+      // Gracefully allow if financial_periods table not present on legacy 53/59-table DBs
+      return null;
+    }
+    throw e;
   }
-  return null;
 }
 
 /**
@@ -125,7 +135,9 @@ export async function postJournalEntry(conn, {
     } catch {}
   }
 
-  const periodId = await assertOpenFinancialPeriod(conn, entryDate);
+  const periodId = await assertOpenFinancialPeriod(conn, entryDate, {
+    allowZeroPeriod: referenceType === 'opening_balance',
+  });
 
   const d = new Date(entryDate || Date.now());
   const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;

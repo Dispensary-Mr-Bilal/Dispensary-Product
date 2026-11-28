@@ -9,10 +9,10 @@
 
 # DMS — PRODUCTION DEPLOYMENT CHECKLIST & RUNBOOK
 
-**Document ID:** DMS-OPS-DEP-2026-010-RC10
+**Document ID:** DMS-OPS-DEP-2026-011-RC11
 **System Name:** Dispensary Management System
 **System Short Name:** DMS
-**Applicable Baseline:** `dms-v1.0.0-rc.10` (Preserved RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
+**Applicable Baseline:** `dms-v1.0.0-rc.11` (Preserved RC10: `c3a5b8e1ee33953fbf0bf7f1d599c0493bf9c9a1`, RC9: `8db7578c5f0083dc5476505a203be818ebda40f7`)
 **Preserved Prior Releases:**
 - `dms-v1.0.0-rc.9` (`8db7578c5f0083dc5476505a203be818ebda40f7`)
 - `dms-v1.0.0-rc.8` (`9c8aff9724fe53406c6f3df832a39ba5324103f0`)
@@ -87,17 +87,37 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON dms_production.* TO 'dms_app_runtime'@'l
 FLUSH PRIVILEGES;
 EXIT;
 
-# 3. For FRESH installations: restore the complete RC8 59-table PKR initialization artifact
-mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql
+# 3. For FRESH RC10 installations ONLY (NEVER restore an empty initialization artifact over genuine operational records):
+mysql -u root -p dms_production < backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql
+# Expected file size: 130498 bytes
+# Expected SHA-256: d6869cf2d0fd8b1c0d038933ed571761cc59540a55ba61b2aec45bf87fa1e3eb
 
-# Note for EXISTING 53-table installations only (do NOT rerun on databases that already have 59 tables):
-# 1) Create encrypted pre-migration backup first (scripts/backup_encrypted.js)
-# 2) Inspect existing tables & invoices.invoice_type / invoice_items.item_type ENUMs before migrating
-# 3) Apply migrations in exact order:
-#    mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
-#    mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
-# 4) Verify post-migration schema (59 tables, 66 FKs, 'ipd' in invoices.invoice_type, 'room_charge'/'bed_charge' in invoice_items.item_type)
-# 5) Partial migration recovery: MySQL DDL commits implicitly; if 001/002 fails mid-way, restore from the verified encrypted pre-migration backup (or run 001_inpatient_hospital_operations_rollback.sql ONLY on a failed unpopulated 001 run) rather than blindly rerunning.
+# ---------------------------------------------------------------------------
+# SEPARATE INSTALLATION & MIGRATION PATHS (VERIFY ACTUAL SCHEMA BEFORE RUNNING)
+# Do NOT rely solely on table counts; inspect existing columns, ENUMs, and migration state.
+# Always create an AES-256-GCM pre-migration backup first (`scripts/backup_encrypted.js`).
+# ---------------------------------------------------------------------------
+# Path 1 — Fresh RC10 Installation (0 existing tables):
+#   Restore `backups/dms_clean_client_initialization_pkr_rc10_1795864692757.sql` directly.
+#   Produces 73 tables, 79 FKs, 31 COA accounts (Rs. 0.00), 15 roles, 400 permissions,
+#   11 system_settings, 1 branch (458 essential rows; 68 empty tables; 0 users/sessions/tokens/tax_codes).
+#
+# Path 2 — Existing Legacy 53-Table Installation (Approved Migration Required):
+#   Verify schema lacks inpatient & RC10 financial tables, take encrypted backup, then apply in exact order:
+#     mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
+#     mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
+#     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
+#
+# Path 3 — Existing RC8/RC9 59-Table Installation (Approved Financial Migration Required):
+#   Verify 59 tables + 'ipd' in invoices.invoice_type and absence of RC10 tables, take encrypted backup, then apply:
+#     mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
+#   (Reproducibility verified: RC8 59-table SQL + Migration 003 produces exact 73-table / 79-FK / 0-col-diff schema.)
+#
+# Path 4 — Existing RC10 73-Table Installation:
+#   Verify 73 tables, 79 FKs, 31 COA accounts, and 'consolidated' in invoices.invoice_type; NO repeated migration needed.
+#
+# Partial migration recovery: MySQL DDL commits implicitly; if a migration fails mid-way, restore from the
+# verified encrypted pre-migration backup rather than blindly rerunning (never run destructive rollback over posted GL data).
 
 # 4. Verify baseline record counts & schema integrity
 mysql -u root -p dms_production -e "
@@ -109,13 +129,14 @@ SELECT 'roles', COUNT(*) FROM roles UNION ALL
 SELECT 'chart_of_accounts', COUNT(*) FROM chart_of_accounts UNION ALL
 SELECT 'system_settings', COUNT(*) FROM system_settings UNION ALL
 SELECT 'branches', COUNT(*) FROM branches UNION ALL
-SELECT 'users', COUNT(*) FROM users;
+SELECT 'users', COUNT(*) FROM users UNION ALL
+SELECT 'tax_codes', COUNT(*) FROM tax_codes;
 "
-# Expected: 59 tables, 66 FKs, 'ipd' in invoice_type, role_permissions: 400, roles: 15, chart_of_accounts: 22, system_settings: 11, branches: 1, users: 0
+# Expected Fresh RC10: 73 tables, 79 FKs, 'ipd' and 'consolidated' in invoice_type, role_permissions: 400, roles: 15, chart_of_accounts: 31 (all Rs. 0.00), system_settings: 11, branches: 1, users: 0, tax_codes: 0
 ```
 
 > [!NOTE]
-> **Historical 53-Table Artifact:** `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (SHA-256 `03e96190...`) is retained strictly as historical RC3–RC7 evidence and must NOT be used for fresh RC8 installations.  
+> **Historical Artifacts (Do Not Use for Fresh RC10):** `backups/dms_clean_client_initialization_pkr_rc8_1795805353281.sql` (59 tables, RC8/RC9) and `backups/dms_clean_client_initialization_pkr_1795762141688.sql` (53 tables, RC3–RC7) are retained strictly as historical evidence.  
 > **External Infrastructure Disclaimer:** Linux host provisioning, Nginx TLS 1.3 certificates, firewall rules, authorized SMTP delivery, off-site encrypted backup replication, and live monitoring/alerting are external prerequisites not yet provisioned or verified in live production.
 
 ---
@@ -161,7 +182,7 @@ SMTP_SOCKET_TIMEOUT_MS=15000
 
 > [!NOTE]
 > Currency (`PKR` / `Rs.`) is configured in the MySQL `system_settings` table (seeded by the clean PKR SQL artifact), not via environment variables.  
-> **Password Recovery & TLS Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`). `src/lib/mailer.js` enforces TLS certificate validation by default (`SMTP_TLS_REJECT_UNAUTHORIZED !== 'false'`) and uses runtime `APP_URL` for reset links.  
+> **Password Recovery & TLS Security:** NEVER set `ALLOW_DEV_RESET_TOKEN=true` in `.env.production` (the route enforces `NODE_ENV !== 'production'`). In `NODE_ENV=production`, `src/lib/mailer.js` enforces strict TLS certificate validation (`rejectUnauthorized: true`) and `requireTLS: true` for STARTTLS (port 587), rejecting plaintext fallback, and uses runtime `APP_URL` for reset links.  
 > `/api/setup` and `/api/auth/forgot-password` use shared MySQL `audit_logs` throttling across PM2 workers (with `TRUST_PROXY=true` / `x-real-ip` support) and should be fronted by `deploy/nginx-dms.conf` (`limit_req_zone`).  
 > Automated backup, health-check, logrotate, and rollback templates are provided in `deploy/backup-cron.sh`, `deploy/dms-backup.cron`, `deploy/health-check.sh`, `deploy/logrotate-dms`, and `deploy/rollback.sh` (local `backup_encrypted.js self-test` verified; live VPS execution pending Gate 5).
 

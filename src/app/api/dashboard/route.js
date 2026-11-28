@@ -170,7 +170,7 @@ export async function GET(request) {
         type: 'sale',
         title: 'New sale recorded',
         subtitle: `${inv.invoice_number} • Patient: ${inv.patient_name}`,
-        amount: `$${parseFloat(inv.paid_amount || inv.grand_total || 0).toLocaleString()}`,
+        amount: `Rs. ${parseFloat(inv.paid_amount || inv.grand_total || 0).toLocaleString()}`,
         time: inv.created_at,
       });
     });

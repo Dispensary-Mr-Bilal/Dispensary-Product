@@ -21,6 +21,16 @@ export default function PharmacyPage() {
   const [isAddMedModalOpen, setIsAddMedModalOpen] = useState(false);
   const [isAddBatchModalOpen, setIsAddBatchModalOpen] = useState(false);
   const [isDispenseModalOpen, setIsDispenseModalOpen] = useState(false);
+  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
+  const [adjustments, setAdjustments] = useState([]);
+  const [adjForm, setAdjForm] = useState({
+    medicine_id: '',
+    batch_id: '',
+    adjustment_type: 'damaged_writeoff',
+    quantity: 1,
+    reason: '',
+    reference_doc: '',
+  });
 
   // Add Medicine Form
   const [medForm, setMedForm] = useState({
@@ -85,9 +95,20 @@ export default function PharmacyPage() {
     }
   }, []);
 
+  const fetchAdjustments = useCallback(async () => {
+    try {
+      const res = await fetch('/api/pharmacy/adjustments');
+      const json = await res.json();
+      if (json.success) setAdjustments(json.data || []);
+    } catch (err) {
+      console.error('Error fetching adjustments:', err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchPatients();
-  }, [fetchPatients]);
+    fetchAdjustments();
+  }, [fetchPatients, fetchAdjustments]);
 
   useEffect(() => {
     fetchMedicines();
@@ -204,7 +225,7 @@ export default function PharmacyPage() {
       if (!res.ok || !json.success) {
         setError(json.message || 'Dispensing failed');
       } else {
-        setSuccessMsg(`Dispensed successfully! Invoiced under ${json.data.invoiceNumber} ($${parseFloat(json.data.grandTotal).toFixed(2)})`);
+        setSuccessMsg(`Dispensed successfully! Invoiced under ${json.data.invoiceNumber} (Rs. ${parseFloat(json.data.grandTotal).toFixed(2)})`);
         setIsDispenseModalOpen(false);
         setDispenseForm({ patient_id: '', items: [] });
         fetchMedicines();
@@ -216,9 +237,43 @@ export default function PharmacyPage() {
     }
   };
 
+  const handleCreateAdjustment = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/pharmacy/adjustments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          batch_id: parseInt(adjForm.batch_id, 10),
+          adjustment_type: adjForm.adjustment_type,
+          quantity: parseInt(adjForm.quantity, 10),
+          reason: adjForm.reason,
+          reference_doc: adjForm.reference_doc || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Inventory adjustment failed');
+      } else {
+        setSuccessMsg(`Adjustment ${json.data?.adjustmentNumber || ''} posted! Journal ${json.data?.journalEntry || ''} recorded.`);
+        setIsAdjustModalOpen(false);
+        setAdjForm({ medicine_id: '', batch_id: '', adjustment_type: 'damaged_writeoff', quantity: 1, reason: '', reference_doc: '' });
+        fetchMedicines();
+        fetchAdjustments();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const tabs = [
     { id: 'inventory', label: 'Medicine Catalog & Stock' },
     { id: 'low_stock', label: 'Low Stock Alerts', badge: medicines.filter(m => m.total_stock <= m.min_reorder_level).length || undefined },
+    { id: 'adjustments', label: 'Inventory Adjustments & Write-Offs', badge: adjustments.length || undefined },
   ];
 
   const displayedMedicines = activeTab === 'low_stock' 
@@ -242,6 +297,9 @@ export default function PharmacyPage() {
               </Button>
               <Button variant="secondary" size="md" onClick={() => setIsAddMedModalOpen(true)}>
                 <Plus className="w-4 h-4 mr-1.5" /> New Medicine Master
+              </Button>
+              <Button variant="outline" size="md" onClick={() => { setError(''); setIsAdjustModalOpen(true); }}>
+                <AlertTriangle className="w-4 h-4 mr-1.5 text-amber-500" /> Inventory Adjustment
               </Button>
             </div>
           }
@@ -713,6 +771,123 @@ export default function PharmacyPage() {
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
                 Dispense & Generate Pharmacy Invoice
               </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Adjustments History Tab */}
+        {activeTab === 'adjustments' && (
+          <Card noPadding>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                  <tr>
+                    <th className="py-3 px-4">Adj #</th>
+                    <th className="py-3 px-4">Medicine / Batch</th>
+                    <th className="py-3 px-4">Type</th>
+                    <th className="py-3 px-4 text-center">Qty</th>
+                    <th className="py-3 px-4 text-right">Total Impact</th>
+                    <th className="py-3 px-4">Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {adjustments.length === 0 ? (
+                    <tr><td colSpan="6" className="py-6 text-center text-slate-400">No inventory adjustments or write-offs recorded yet.</td></tr>
+                  ) : adjustments.map((a) => (
+                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.adjustment_number}</td>
+                      <td className="py-2.5 px-4">{a.brand_name || a.medicine_id} ({a.batch_number || a.batch_id})</td>
+                      <td className="py-2.5 px-4"><Badge variant={a.adjustment_type === 'positive_adjustment' ? 'success' : 'warning'}>{a.adjustment_type}</Badge></td>
+                      <td className="py-2.5 px-4 text-center font-mono font-bold">{a.quantity}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(a.total_cost || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-4 text-slate-500">{a.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {/* 4. Inventory Adjustment & Write-Off Modal */}
+        <Modal
+          isOpen={isAdjustModalOpen}
+          onClose={() => setIsAdjustModalOpen(false)}
+          title="Inventory Adjustment & Write-Off"
+          subtitle="Adjusts batch stock safely and posts balanced COGS / shrinkage GL journal"
+          size="md"
+        >
+          {error && (
+            <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>
+          )}
+          <form onSubmit={handleCreateAdjustment} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Select Medicine *</label>
+              <SearchableSelect
+                value={adjForm.medicine_id}
+                onChange={(e) => setAdjForm({ ...adjForm, medicine_id: e.target.value, batch_id: '' })}
+                placeholder="-- Choose Medicine --"
+              >
+                <option value="">-- Choose Medicine --</option>
+                {medicines.map((m) => (
+                  <option key={m.id} value={m.id}>{m.brand_name} ({m.generic_name}) — Total: {m.total_stock}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Select Batch *</label>
+              <SearchableSelect
+                value={adjForm.batch_id}
+                onChange={(e) => setAdjForm({ ...adjForm, batch_id: e.target.value })}
+                placeholder="-- Choose Batch --"
+              >
+                <option value="">-- Choose Batch --</option>
+                {(medicines.find((m) => String(m.id) === String(adjForm.medicine_id))?.batches || []).map((b) => (
+                  <option key={b.id} value={b.id}>{b.batch_number} (Avail: {b.current_qty} | Cost: Rs. {parseFloat(b.purchase_rate || 0).toFixed(2)})</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Adjustment Type *</label>
+                <select
+                  value={adjForm.adjustment_type}
+                  onChange={(e) => setAdjForm({ ...adjForm, adjustment_type: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="damaged_writeoff">Damaged Write-Off</option>
+                  <option value="expired_writeoff">Expired Write-Off</option>
+                  <option value="negative_adjustment">Negative Count Adjustment</option>
+                  <option value="positive_adjustment">Positive Count Adjustment</option>
+                  <option value="supplier_return">Supplier Return</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Quantity *</label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={adjForm.quantity}
+                  onChange={(e) => setAdjForm({ ...adjForm, quantity: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Reason *</label>
+              <input
+                type="text"
+                required
+                value={adjForm.reason}
+                onChange={(e) => setAdjForm({ ...adjForm, reason: e.target.value })}
+                placeholder="e.g. Damaged blister pack / Physical count variance"
+                className={inputCls}
+              />
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsAdjustModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Post Adjustment</Button>
             </div>
           </form>
         </Modal>

@@ -88,6 +88,11 @@ async function main() {
       return { status: r.status, json: await r.json().catch(() => null) };
     };
 
+    // 0. Create mandatory open Financial Period before operational postings (RC11 period governance)
+    const curYear = new Date().getFullYear();
+    const perRes = await api('POST', '/api/finance/periods', { period_name: `FY ${curYear}`, fiscal_year: curYear, start_date: `${curYear}-01-01`, end_date: `${curYear}-12-31` });
+    const periodId = perRes.json?.data?.id;
+
     // Seed Patient, Supplier, Medicine, Batches, Employee
     const [patR] = await root.query(`INSERT INTO \`${isoDb}\`.patients (mrn, first_name, last_name, dob, gender, phone) VALUES ('MRN-FIN-1','Ali','Khan','1990-01-01','male','03001112233')`);
     const patientId = patR.insertId;
@@ -163,9 +168,7 @@ async function main() {
       fail('ENT-04_ConfigurableTaxAnd2030', JSON.stringify({ inact: invInactiveTax.status, act: invActiveTax.status, tax2030: taxCoa.current_balance }));
     }
 
-    // 5. Financial Period + Fixed Asset Capitalization + Depreciation + Duplicate Period Blocked + Payroll Accrual & Pay
-    const perRes = await api('POST', '/api/finance/periods', { period_name: 'Nov 2026', fiscal_year: 2026, start_date: '2026-11-01', end_date: '2026-11-30' });
-    const periodId = perRes.json?.data?.id;
+    // 5. Fixed Asset Capitalization + Depreciation + Duplicate Period Blocked + Payroll Accrual & Pay
     const astRes = await api('POST', '/api/assets', { asset_name: 'ECG Machine', category: 'medical_equipment', location: 'ER', purchase_date: '2026-11-01', purchase_cost: 10000, useful_life_years: 5, salvage_value: 1000 });
     const assetId = astRes.json?.data?.id;
     const dep1 = await api('PATCH', '/api/assets', { id: assetId, action: 'depreciate', depreciation_amount: 500, period_id: periodId });

@@ -71,7 +71,7 @@ export async function POST(request) {
       }
 
       if (payAmount > currentBalance + 0.01) {
-        throw new Error(`Payment amount ($${payAmount.toFixed(2)}) exceeds outstanding balance ($${currentBalance.toFixed(2)})`);
+        throw new Error(`Payment amount (Rs. ${payAmount.toFixed(2)}) exceeds outstanding balance (Rs. ${currentBalance.toFixed(2)})`);
       }
 
       const newPaidAmount = parseFloat(invoice.paid_amount) + payAmount;

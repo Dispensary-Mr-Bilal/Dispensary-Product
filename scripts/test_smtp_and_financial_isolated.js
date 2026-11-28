@@ -3,9 +3,11 @@
  * Uses a temporary MySQL sandbox database + local RFC 5321 TCP SMTP capture server + Next.js production server.
  */
 const net = require('net');
+const tls = require('tls');
+const os = require('os');
 const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const mysql = require('mysql2/promise');
 const { assertIsolatedDbName } = require('./isolated_test_env');
 
@@ -20,15 +22,27 @@ function loadEnvLocal() {
   return out;
 }
 
-function startLocalSmtpCapture() {
+function createTestTlsCert() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-smtp-tls-'));
+  const keyPath = path.join(dir, 'smtp.key');
+  const certPath = path.join(dir, 'smtp.crt');
+  execFileSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', keyPath, '-out', certPath, '-days', '1',
+    '-subj', '/CN=127.0.0.1',
+    '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost',
+  ], { stdio: 'ignore' });
+  return { dir, keyPath, certPath, key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) };
+}
+
+function startLocalSmtpCapture({ key, cert }) {
   const captured = [];
-  const server = net.createServer((socket) => {
+  const attachSmtpHandler = (sock) => {
     let dataMode = false;
     let buffer = '';
     let current = { from: '', to: [], raw: '' };
 
-    socket.write('220 localhost ESMTP DMS-Isolated-Capture\r\n');
-    socket.on('data', (chunk) => {
+    const onData = (chunk) => {
       buffer += chunk.toString('utf8');
       if (dataMode) {
         const endIdx = buffer.indexOf('\r\n.\r\n');
@@ -37,7 +51,7 @@ function startLocalSmtpCapture() {
           buffer = buffer.slice(endIdx + 5);
           dataMode = false;
           captured.push({ ...current });
-          socket.write('250 2.0.0 OK queued\r\n');
+          sock.write('250 2.0.0 OK queued\r\n');
         }
         return;
       }
@@ -47,33 +61,46 @@ function startLocalSmtpCapture() {
         buffer = buffer.slice(nl + 2);
         const upper = line.toUpperCase();
         if (upper.startsWith('EHLO') || upper.startsWith('HELO')) {
-          socket.write('250-localhost\r\n250 SIZE 10485760\r\n');
+          sock.write('250-localhost\r\n250-STARTTLS\r\n250 SIZE 10485760\r\n');
+        } else if (upper === 'STARTTLS') {
+          sock.removeListener('data', onData);
+          sock.write('220 2.0.0 Ready to start TLS\r\n');
+          const tlsSock = new tls.TLSSocket(sock, { isServer: true, key, cert });
+          tlsSock.on('error', () => {});
+          attachSmtpHandler(tlsSock);
+          return;
         } else if (upper.startsWith('MAIL FROM:')) {
           current = { from: line.slice(10).trim(), to: [], raw: '' };
-          socket.write('250 2.1.0 OK\r\n');
+          sock.write('250 2.1.0 OK\r\n');
         } else if (upper.startsWith('RCPT TO:')) {
           current.to.push(line.slice(8).trim());
-          socket.write('250 2.1.5 OK\r\n');
+          sock.write('250 2.1.5 OK\r\n');
         } else if (upper === 'DATA') {
           dataMode = true;
-          socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+          sock.write('354 End data with <CR><LF>.<CR><LF>\r\n');
           if (buffer.includes('\r\n.\r\n')) {
             const idx = buffer.indexOf('\r\n.\r\n');
             current.raw += buffer.slice(0, idx);
             buffer = buffer.slice(idx + 5);
             dataMode = false;
             captured.push({ ...current });
-            socket.write('250 2.0.0 OK queued\r\n');
+            sock.write('250 2.0.0 OK queued\r\n');
           }
           break;
         } else if (upper === 'QUIT') {
-          socket.write('221 2.0.0 Bye\r\n');
-          socket.end();
+          sock.write('221 2.0.0 Bye\r\n');
+          sock.end();
         } else {
-          socket.write('250 OK\r\n');
+          sock.write('250 OK\r\n');
         }
       }
-    });
+    };
+    sock.on('data', onData);
+  };
+
+  const server = net.createServer((socket) => {
+    socket.write('220 localhost ESMTP DMS-Isolated-Capture\r\n');
+    attachSmtpHandler(socket);
   });
 
   return new Promise((resolve) => {
@@ -110,7 +137,8 @@ async function main() {
     host: dbHost, port: dbPort, user: dbUser, password: dbPassword, multipleStatements: true,
   });
 
-  const { server: smtpServer, port: smtpPort, captured } = await startLocalSmtpCapture();
+  const tlsCert = createTestTlsCert();
+  const { server: smtpServer, port: smtpPort, captured } = await startLocalSmtpCapture(tlsCert);
   const appPort = 3199;
   const setupSecret = 'isolated_setup_secret_token_32chars_min';
   let nextProc = null;
@@ -146,6 +174,7 @@ async function main() {
           SMTP_PORT: String(smtpPort),
           SMTP_SECURE: 'false',
           SMTP_FROM: 'DMS Security <no-reply@dms-test.local>',
+          NODE_EXTRA_CA_CERTS: tlsCert.certPath,
         },
         stdio: 'pipe',
       }
