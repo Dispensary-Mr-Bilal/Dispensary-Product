@@ -84,7 +84,18 @@ All functional, security, and financial suites were executed in isolated `dms_is
 | RC12 Application Source (`dms-v1.0.0-rc.12`) | **COMPLETED AND VERIFIED** |
 | Clean RC12 SQL Artifact (`134,882` bytes) & Protected DBs | **COMPLETED AND VERIFIED** |
 | Complete Technical, Financial, Admin, Training & Acceptance Docs | **COMPLETED AND VERIFIED** |
-| Final Sanitized Handover Archive (`DMS_v1.0.0_RC12_Final_Client_Handover.zip`) | **COMPLETED AND VERIFIED** (see verification summary below) |
+| Final Sanitized Handover Archive (`DMS_v1.0.0_RC12_Final_Client_Handover.zip`) | **COMPLETED AND VERIFIED** |
+
+### Final Handover Archive Verification Record
+- **Filename:** `DMS_v1.0.0_RC12_Final_Client_Handover.zip`
+- **Absolute Local Path:** `C:\Users\DELL\Desktop\Dispensary-erp-system\dist\DMS_v1.0.0_RC12_Final_Client_Handover.zip`
+- **Size:** `5,156,341` bytes (`5.16 MB`)
+- **File Count:** `414` files (organized into `01_Application` through `07_Backup_and_Recovery`, plus `README.md`, `RELEASE_MANIFEST.md`, `SHA256SUMS.txt`, and this report)
+- **Archive SHA-256:** `2432ad71eb16ec9fe30238cc250da91b0fb0bbd5d0f80184626d2530f100835a`
+- **Source Tag Parity:** `git diff dms-v1.0.0-rc.12 HEAD -- src/` = `0` bytes (`src/` unmodified from tag `5cc26ffd15ec38886e3ad19ea97547918954a727`)
+- **Post-Tag Overlay:** Documentation, deployment templates, and test harness (`90a79c7` / `6b9f627`)
+- **Extracted Build & Smoke Test:** Extracted to isolated `%TEMP%` directory; `SHA256SUMS.txt` `414/414` verified (`0` failures); `npm ci`, `npm run lint` (`0` errors, `36` warnings), `npm run build` (`25` static + `69` API routes + Proxy), and `next start -p 3199` smoke test (`/login` HTTP `200`, `/img/logo.png` HTTP `200` `994,874` bytes) all **PASS**.
+- **Size Investigation vs. Previous Archives:** Previous `DMS_RC12_Handover_Package_1795889785143.zip` (`0.97 MB`) omitted `public/img/` (`4,075,545` bytes) and root config files. `DMS_v1.0.0_RC12_Final_Client_Handover.zip` (`5,156,341` bytes) includes all `public/img/` assets, all root configs, `src/`, `02_Database/`, `03_Deployment/`, `04_Documentation/`, `05_Quality_Assurance/`, `06_Client_Acceptance/`, and `07_Backup_and_Recovery/`. Previous archives remain preserved in `dist/` as historical evidence.
 | Deployment Scripts & Credential-Free Env Template | **COMPLETED AND VERIFIED** |
 | Client UAT Execution & 15-Role Training Delivery | **COMPLETED — PENDING CLIENT ACCEPTANCE** |
 | Gates 1 & 2 Formal Sign-Off | **COMPLETED — PENDING CLIENT ACCEPTANCE** |
