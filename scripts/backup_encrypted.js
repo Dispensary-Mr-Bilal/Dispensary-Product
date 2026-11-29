@@ -111,6 +111,87 @@ if (require.main === module) {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
       console.log('BACKUP ENCRYPTION & ISOLATED RESTORE: PASS');
+    } else if (mode === 'backup') {
+      const outIdx = process.argv.indexOf('--out');
+      const outPath = outIdx !== -1 ? process.argv[outIdx + 1] : null;
+      if (!outPath) {
+        throw new Error('Usage: node scripts/backup_encrypted.js backup --out <output_path.sql.enc> [--in <optional_input.sql>]');
+      }
+      const keyHex = process.env.DMS_BACKUP_KEY;
+      if (!keyHex) {
+        throw new Error('DMS_BACKUP_KEY environment variable is required');
+      }
+      const host = process.env.MYSQL_HOST || '127.0.0.1';
+      const port = process.env.MYSQL_PORT || '3306';
+      const user = process.env.MYSQL_USER || 'root';
+      const pass = process.env.MYSQL_PASSWORD || '';
+      const db = process.env.MYSQL_DATABASE || 'dms_production';
+
+      const inIdx = process.argv.indexOf('--in');
+      let tmpSql = inIdx !== -1 ? process.argv[inIdx + 1] : null;
+      let cleanupTmp = false;
+
+      if (!tmpSql) {
+        tmpSql = `${outPath}.tmp-${process.pid}-${Date.now()}.sql`;
+        cleanupTmp = true;
+        const dumpArgs = [
+          `-h${host}`,
+          `-P${port}`,
+          `-u${user}`,
+          '--single-transaction',
+          '--routines',
+          '--triggers',
+        ];
+        if (pass) dumpArgs.push(`-p${pass}`);
+        dumpArgs.push(db);
+        const dumpOut = execFileSync('mysqldump', dumpArgs, { maxBuffer: 1024 * 1024 * 500 });
+        fs.writeFileSync(tmpSql, dumpOut);
+      }
+
+      try {
+        const meta = encryptBackupFile({ inputSqlPath: tmpSql, outputEncPath: outPath, keyHex });
+        console.log(`Backup encrypted successfully: ${outPath} (${meta.encryptedBytes} bytes)`);
+      } finally {
+        if (cleanupTmp && fs.existsSync(tmpSql)) {
+          fs.unlinkSync(tmpSql);
+        }
+      }
+    } else if (mode === 'restore') {
+      const inIdx = process.argv.indexOf('--in');
+      const inPath = inIdx !== -1 ? process.argv[inIdx + 1] : null;
+      if (!inPath) {
+        throw new Error('Usage: node scripts/backup_encrypted.js restore --in <input_path.sql.enc> [--target-db <optional_target_db>]');
+      }
+      const keyHex = process.env.DMS_BACKUP_KEY;
+      if (!keyHex) {
+        throw new Error('DMS_BACKUP_KEY environment variable is required');
+      }
+      const host = process.env.MYSQL_HOST || '127.0.0.1';
+      const port = process.env.MYSQL_PORT || '3306';
+      const user = process.env.MYSQL_USER || 'root';
+      const pass = process.env.MYSQL_PASSWORD || '';
+      const targetDbIdx = process.argv.indexOf('--target-db');
+      const targetDb = targetDbIdx !== -1 ? process.argv[targetDbIdx + 1] : (process.env.MYSQL_DATABASE || 'dms_production');
+
+      const protectedDbs = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client', 'dispensary_erp_rc12_clean_client'];
+      if (protectedDbs.includes(targetDb) && process.env.CONFIRM_OVERWRITE !== 'yes') {
+        throw new Error(`Safety block: Target database '${targetDb}' is a protected database. Refusing to overwrite without CONFIRM_OVERWRITE=yes.`);
+      }
+
+      console.log(`Decrypting backup ${inPath}...`);
+      const dec = decryptBackupFile({ inputEncPath: inPath, keyHex });
+      console.log(`Restoring into MySQL database ${targetDb} on ${host}:${port}...`);
+      const mysqlArgs = [
+        `-h${host}`,
+        `-P${port}`,
+        `-u${user}`,
+      ];
+      if (pass) mysqlArgs.push(`-p${pass}`);
+      mysqlArgs.push(targetDb);
+      execFileSync('mysql', mysqlArgs, { input: dec.sql });
+      console.log(`Restore completed successfully into ${targetDb}.`);
+    } else {
+      throw new Error(`Unknown mode: ${mode}. Supported modes: self-test, backup, restore`);
     }
   })().catch((e) => { console.error('FAIL:', e.message); process.exit(1); });
 }

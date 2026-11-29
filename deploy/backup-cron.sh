@@ -20,6 +20,13 @@ notify_failure() {
 
 trap 'notify_failure "Backup script failed at line $LINENO"' ERR
 
+if [[ -z "${DMS_BACKUP_KEY:-}" ]] && [[ -f "${APP_DIR}/.env.production" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "${APP_DIR}/.env.production"
+  set +a
+fi
+
 if [[ -z "${DMS_BACKUP_KEY:-}" ]]; then
   notify_failure "DMS_BACKUP_KEY is not set"
   exit 1

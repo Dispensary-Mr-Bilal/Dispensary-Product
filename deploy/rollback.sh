@@ -19,6 +19,12 @@ npm run build
 
 if [[ -n "$BACKUP_ENC" ]]; then
   echo "[3/4] Restoring encrypted database backup ${BACKUP_ENC}..."
+  if [[ -z "${DMS_BACKUP_KEY:-}" ]] && [[ -f "${APP_DIR}/.env.production" ]]; then
+    set -a
+    # shellcheck disable=SC1091
+    source "${APP_DIR}/.env.production"
+    set +a
+  fi
   if [[ -z "${DMS_BACKUP_KEY:-}" ]]; then
     echo "ERROR: DMS_BACKUP_KEY must be set to restore encrypted backup" >&2
     exit 1

@@ -4,8 +4,10 @@
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/dms/current}"
-DB_NAME="${DB_NAME:-dms_production}"
-DB_USER="${DB_USER:-dms_app_runtime}"
+MYSQL_DATABASE="${MYSQL_DATABASE:-${DB_NAME:-dms_production}}"
+MYSQL_USER="${MYSQL_USER:-${DB_USER:-dms_app_runtime}}"
+MYSQL_HOST="${MYSQL_HOST:-127.0.0.1}"
+MYSQL_PORT="${MYSQL_PORT:-3306}"
 EXPECTED_COMMIT="5cc26ffd15ec38886e3ad19ea97547918954a727"
 EXPECTED_SQL_SHA256="e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1"
 INIT_SQL="backups/dms_clean_client_initialization_pkr_rc12_1795880796516.sql"
@@ -34,6 +36,27 @@ chmod 600 "${APP_DIR}/.env.production"
 echo "[4/7] Installing dependencies and building Next.js production bundle..."
 npm ci
 npm run build
+
+echo "[4b/7] Checking database state (preventing accidental overwrite)..."
+if [[ -f "${APP_DIR}/.env.production" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "${APP_DIR}/.env.production"
+  set +a
+fi
+MYSQL_PWD_FLAG=""
+if [[ -n "${MYSQL_PASSWORD:-}" ]]; then
+  MYSQL_PWD_FLAG="-p${MYSQL_PASSWORD}"
+fi
+TABLE_COUNT=$(mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${MYSQL_DATABASE:-dms_production}';" -s -N 2>/dev/null || echo "0")
+if [[ "$TABLE_COUNT" -gt 0 ]]; then
+  echo "Database ${MYSQL_DATABASE:-dms_production} already contains $TABLE_COUNT tables. Preserving existing operational database (no overwrite)."
+else
+  echo "Target database ${MYSQL_DATABASE:-dms_production} is empty. Creating and initializing from clean RC12 artifact..."
+  mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} -e "CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE:-dms_production}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>/dev/null || true
+  mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} "${MYSQL_DATABASE:-dms_production}" < "${INIT_SQL}"
+  echo "Clean client database initialization completed successfully."
+fi
 
 echo "[5/7] Creating log and backup directories..."
 sudo mkdir -p /var/log/dms /var/backups/dms
