@@ -49,13 +49,21 @@ if [[ -n "${MYSQL_PASSWORD:-}" ]]; then
   MYSQL_PWD_FLAG="-p${MYSQL_PASSWORD}"
 fi
 TABLE_COUNT=$(mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${MYSQL_DATABASE:-dms_production}';" -s -N 2>/dev/null || echo "0")
-if [[ "$TABLE_COUNT" -gt 0 ]]; then
-  echo "Database ${MYSQL_DATABASE:-dms_production} already contains $TABLE_COUNT tables. Preserving existing operational database (no overwrite)."
+if [[ "$TABLE_COUNT" -eq 75 ]]; then
+  echo "Database ${MYSQL_DATABASE:-dms_production} verified: contains exactly 75 tables matching authoritative RC12 schema. Preserving existing operational database."
+elif [[ "$TABLE_COUNT" -gt 0 ]]; then
+  echo "ERROR: Target database ${MYSQL_DATABASE:-dms_production} contains $TABLE_COUNT tables (expected 75). Incompatible or partially initialized schema detected. Aborting installation to prevent running against inconsistent database state." >&2
+  exit 1
 else
   echo "Target database ${MYSQL_DATABASE:-dms_production} is empty. Creating and initializing from clean RC12 artifact..."
   mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} -e "CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE:-dms_production}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>/dev/null || true
   mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} "${MYSQL_DATABASE:-dms_production}" < "${INIT_SQL}"
-  echo "Clean client database initialization completed successfully."
+  NEW_COUNT=$(mysql -h "${MYSQL_HOST:-127.0.0.1}" -P "${MYSQL_PORT:-3306}" -u "${MYSQL_USER:-dms_app_runtime}" ${MYSQL_PWD_FLAG} -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '${MYSQL_DATABASE:-dms_production}';" -s -N 2>/dev/null || echo "0")
+  if [[ "$NEW_COUNT" -ne 75 ]]; then
+    echo "ERROR: Clean initialization resulted in $NEW_COUNT tables (expected 75). Aborting." >&2
+    exit 1
+  fi
+  echo "Clean client database initialization completed and verified (75/75 tables)."
 fi
 
 echo "[5/7] Creating log and backup directories..."

@@ -100,10 +100,10 @@ All functional, security, and financial suites were executed in isolated `dms_is
 ### Final Handover Archive Verification Record
 - **Filename:** `DMS_v1.0.0_RC12_Final_Client_Handover.zip`
 - **Absolute Local Path:** `C:\Users\DELL\Desktop\Dispensary-erp-system\dist\DMS_v1.0.0_RC12_Final_Client_Handover.zip`
-- **Size:** `5,132,232` bytes (`5.13 MB`)
-- **File Count:** `415` files (organized into `01_Application` through `07_Backup_and_Recovery`, plus `README.md`, `RELEASE_MANIFEST.md`, `SHA256SUMS.txt`, and this report)
-- **Archive SHA-256:** `99d935a3e55ed2c264d72628b3da4ef697c073e61b89519242f4a2765b5846a1` (recorded outside the archive to avoid circular self-reference; also written to `dist/DMS_v1.0.0_RC12_Final_Client_Handover.zip.sha256`)
+- **Size:** `5,165,937` bytes (`5.17 MB`)
+- **File Count:** `417` files (organized into `01_Application` through `07_Backup_and_Recovery`, plus `README.md`, `RELEASE_MANIFEST.md`, `SHA256SUMS.txt`, and this report)
+- **Archive SHA-256:** `22170fbb73af27805524ff1bee282d414b9b1ead14428448f769b44b9d20cbbe` (recorded outside the archive to avoid circular self-reference; also written to `dist/DMS_v1.0.0_RC12_Final_Client_Handover.zip.sha256`)
 - **Source Tag Parity:** `git diff dms-v1.0.0-rc.12 HEAD -- src/` = `0` bytes (`src/` unmodified from tag `5cc26ffd15ec38886e3ad19ea97547918954a727`)
-- **Post-Tag Overlay:** Documentation, deployment templates, and test harness (`6b9f627`, `90a79c7`, `c584161`, `708e365`, `d27a197`)
-- **Extracted Build & Smoke Test:** Extracted to isolated directory; `SHA256SUMS.txt` `415/415` verified (`0` failures); `npm ci`, `npm run lint` (`0` errors, `36` warnings), `npm run build` (`25` static + `69` API routes + Proxy), and `next start -p 3199` smoke test (`/login` HTTP `200`, `/img/logo.png` HTTP `200` `994,874` bytes) all **PASS**.
+- **Post-Tag Overlay:** Documentation, deployment templates, and test harness (`6b9f627`, `90a79c7`, `c584161`, `708e365`, `d27a197`, `5ed0ef1`)
+- **Extracted Build & Smoke Test:** Extracted to isolated directory; `SHA256SUMS.txt` `417/417` verified (`0` failures); `npm ci`, `npm run lint` (`0` errors, `36` warnings), `npm run build` (`25` static + `69` API routes + Proxy), and `next start -p 3199` smoke test (`/login` HTTP `200`, `/img/logo.png` HTTP `200` `994,874` bytes) all **PASS**.
 - **Size Investigation vs. Previous Archives:** Previous `DMS_RC12_Handover_Package_1795889785143.zip` (`0.97 MB`) omitted `public/img/` (`4,075,545` bytes) and root config files. `DMS_v1.0.0_RC12_Final_Client_Handover.zip` (`5,156,341` bytes) includes all `public/img/` assets, all root configs, `src/`, `02_Database/`, `03_Deployment/`, `04_Documentation/`, `05_Quality_Assurance/`, `06_Client_Acceptance/`, and `07_Backup_and_Recovery/`. Previous archives remain preserved in `dist/` as historical evidence.

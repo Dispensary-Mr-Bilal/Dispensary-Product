@@ -174,21 +174,45 @@ if (require.main === module) {
       const targetDb = targetDbIdx !== -1 ? process.argv[targetDbIdx + 1] : (process.env.MYSQL_DATABASE || 'dms_production');
 
       const protectedDbs = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client', 'dispensary_erp_rc12_clean_client'];
-      if (protectedDbs.includes(targetDb) && process.env.CONFIRM_OVERWRITE !== 'yes') {
-        throw new Error(`Safety block: Target database '${targetDb}' is a protected database. Refusing to overwrite without CONFIRM_OVERWRITE=yes.`);
+      if (protectedDbs.includes(targetDb)) {
+        throw new Error(`Safety block: Target database '${targetDb}' is an authoritative protected baseline database and CANNOT be overwritten by restore operations under any circumstance. Production recovery must restore into a separate isolated database (e.g. dms_restored_YYYYMMDD), verify schema and record integrity, and perform controlled application cutover.`);
       }
 
       console.log(`Decrypting backup ${inPath}...`);
       const dec = decryptBackupFile({ inputEncPath: inPath, keyHex });
       console.log(`Restoring into MySQL database ${targetDb} on ${host}:${port}...`);
-      const mysqlArgs = [
-        `-h${host}`,
-        `-P${port}`,
-        `-u${user}`,
-      ];
-      if (pass) mysqlArgs.push(`-p${pass}`);
-      mysqlArgs.push(targetDb);
-      execFileSync('mysql', mysqlArgs, { input: dec.sql });
+      try {
+        const mysqlArgs = [
+          `-h${host}`,
+          `-P${port}`,
+          `-u${user}`,
+        ];
+        if (pass) mysqlArgs.push(`-p${pass}`);
+        mysqlArgs.push(targetDb);
+        execFileSync('mysql', mysqlArgs, { input: dec.sql });
+      } catch (err) {
+        if (err.code === 'ENOENT') {
+          // Fallback to mysql2 for environments where mysql CLI is not in PATH
+          const mysql2 = require('mysql2/promise');
+          const conn = await mysql2.createConnection({
+            host,
+            port: parseInt(port, 10),
+            user,
+            password: pass,
+            database: targetDb,
+            multipleStatements: true
+          });
+          try {
+            await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+            await conn.query(dec.sql);
+            await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+          } finally {
+            await conn.end();
+          }
+        } else {
+          throw err;
+        }
+      }
       console.log(`Restore completed successfully into ${targetDb}.`);
     } else {
       throw new Error(`Unknown mode: ${mode}. Supported modes: self-test, backup, restore`);
