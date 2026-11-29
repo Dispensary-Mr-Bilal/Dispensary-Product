@@ -59,22 +59,22 @@
 - **Reporting Responsibilities:** Daily dispensing log, expiry/low-stock report, stock ledger.
 
 ## 5. LabTechnician
-- **Accessible Modules:** Laboratory (Orders queue, Sample collection, Result entry).
+- **Accessible Modules:** Laboratory (`laboratory:VCE` — Orders queue, Sample collection, Result entry), Doctors (`V`), Patients (`V`), Reports (`V`).
 - **Authorized Responsibilities:** Receiving lab samples, entering test results accurately against reference ranges.
 - **Daily Workflows:** 1. Check pending lab orders. 2. Mark sample collected/in-progress. 3. Enter measured values and submit for verification.
-- **Common Errors:** Trying to release/verify own results (blocked `403` by separation of duties).
-- **Approval Requirements:** All entered results must be verified by `LabVerifier` or `LabAdmin` before release.
-- **Prohibited Actions:** Self-verifying lab results; modifying test prices or catalog ranges; accessing finance/HR.
+- **Common Errors:** Trying to verify/release own results (blocked `403` — `can_approve` is restricted to `LabVerifier`, `Pathologist`, and `SuperAdmin`).
+- **Approval Requirements:** All entered results must be verified by `LabVerifier` (or `SuperAdmin` / `Pathologist`) before release.
+- **Prohibited Actions:** Verifying/releasing lab reports; editing test catalog pricing; accessing finance/HR.
 - **Reporting Responsibilities:** Daily sample processing and pending verification queue.
 
 ## 6. LabAdmin
-- **Accessible Modules:** Laboratory (Full: Test Catalog, Orders, Sample Processing, Result Entry, Verification, Report Release, PDF Printing).
-- **Authorized Responsibilities:** Managing lab test catalog, reference ranges, lab workflow oversight, verifying & releasing reports.
-- **Daily Workflows:** 1. Maintain test catalog & PKR tariffs. 2. Monitor turnaround times. 3. Verify technician-entered results and release PDF reports.
-- **Common Errors:** Updating test prices mid-day without coordinating with Billing/Admin.
-- **Approval Requirements:** MedicalDirector approval for reference range changes.
-- **Prohibited Actions:** Accessing financial journals or pharmacy dispensing.
-- **Reporting Responsibilities:** Lab volume, turnaround time, and verification audit reports.
+- **Accessible Modules:** Laboratory (`laboratory:VCE` — Test Catalog, Orders, Sample Processing, Result Entry, PDF Printing), Assets (`VCE`), Procurement (`VCE`), Doctors (`V`), Patients (`V`), Reports (`V`).
+- **Authorized Responsibilities:** Managing lab test catalog, reference ranges, lab workflow oversight, and coordinating sample processing.
+- **Daily Workflows:** 1. Maintain test catalog & PKR tariffs. 2. Monitor turnaround times. 3. Oversee technician result entry prior to `LabVerifier` release.
+- **Common Errors:** Expecting `LabAdmin` to approve/verify final lab reports (`LabAdmin` has `laboratory:VCE`, NOT `can_approve`; verification/release requires `LabVerifier`, `Pathologist`, or `SuperAdmin`).
+- **Approval Requirements:** `LabVerifier` / `SuperAdmin` verification required for final report release; MedicalDirector approval for reference range policy.
+- **Prohibited Actions:** Approving/verifying lab reports without `LabVerifier` authority; accessing financial journals or pharmacy dispensing.
+- **Reporting Responsibilities:** Lab volume, turnaround time, and operational reports.
 
 ## 7. Doctor
 - **Accessible Modules:** Clinical (Consultations, Notes, Diagnoses, Prescriptions, Lab Orders, Clinical Amendments), Patients (profile, allergies, vitals, history), IPD (Admissions, Transfers, Discharge, Theater Bookings), Appointments/Queue (own schedule).

@@ -63,8 +63,8 @@
 | 4.2 | Test ordering | Doctor, LabAdmin | Order queued for lab processing | `[ ] To be verified during UAT session` | `test_positive_crud_lifecycles.js` | `[ ] PENDING` |
 | 4.3 | Sample processing | LabTechnician, LabAdmin | Sample status updated to In-Progress / Collected | `[ ] To be verified during UAT session` | `test_positive_crud_lifecycles.js` | `[ ] PENDING` |
 | 4.4 | Result entry | LabTechnician, LabAdmin | Numeric/text results saved with abnormal flags | `[ ] To be verified during UAT session` | `test_positive_crud_lifecycles.js` | `[ ] PENDING` |
-| 4.5 | Authorized verification | LabVerifier, LabAdmin | LabTechnician cannot self-verify (`403`); verifier approves | `[ ] To be verified during UAT session` | `test_role_wise_security.js` (62/62) | `[ ] PENDING` |
-| 4.6 | Report release | LabVerifier, LabAdmin | Verified report released for clinical & patient view | `[ ] To be verified during UAT session` | `test_positive_crud_lifecycles.js` | `[ ] PENDING` |
+| 4.5 | Authorized verification | LabVerifier, SuperAdmin (Pathologist) | LabTechnician & LabAdmin (`laboratory:VCE`) cannot verify (`403`); LabVerifier (`laboratory:VCEA`) approves | `[ ] To be verified during UAT session` | `test_role_wise_security.js` (62/62) | `[ ] PENDING` |
+| 4.6 | Report release | LabVerifier, SuperAdmin | Verified report released for clinical & patient view | `[ ] To be verified during UAT session` | `test_positive_crud_lifecycles.js` | `[ ] PENDING` |
 | 4.7 | Lab report PDF printing | LabAdmin, LabTechnician, Receptionist | Branded PDF report generated accurately | `[ ] To be verified during UAT session` | `test_pdf_smoke.js` (13/13) | `[ ] PENDING` |
 
 ---

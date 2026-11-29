@@ -151,9 +151,7 @@ No formal user acceptance testing session has been scheduled with the hospital's
 | `deploy/install-ubuntu.sh` RC8 defaults | Fixed in this commit — now points to RC12 commit, SHA and artifact |
 | `backup_encrypted.js` self-test uses historical 53-table artifact | Self-test verifies AES-256-GCM crypto mechanism only; actual backup operations use the production DB. Acceptable. |
 | `test_complete_rbac_permissions.js` uses `.env.local` DB | Static RBAC matrix verification only; reads `role_permissions` rows. Not an isolation concern for static logic verification. |
-| Dev-only npm vulnerabilities (`eslint`, `glob`, `minimatch`) | Zero production runtime footprint; all resolved in devDependencies only |
-| jsPDF (`dompurify` transitive) | DMS uses programmatic canvas/text API only — `doc.html()` is never called. Zero HTML sanitization exposure. |
-| Next.js 14 CVEs | Mitigated by Linux-only deployment, Nginx reverse proxy, 2MB payload cap, strict CSP and no Server Actions exposure |
+| `npm audit` & `npm audit --omit=dev` (RC12 dependencies) | `0` vulnerabilities across Next.js `16.4.6`, React `19.3.1`, jsPDF `4.2.1`, Zod `4.6.7`, Nodemailer `10.6.1`. |
 
 ---
 

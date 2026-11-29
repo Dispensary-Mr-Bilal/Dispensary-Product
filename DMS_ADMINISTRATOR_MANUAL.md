@@ -52,7 +52,7 @@
 3. Each permission has 5 granular flags: `can_view`, `can_create`, `can_edit`, `can_delete`, `can_approve`.
 4. **Strict Separation of Duties:**
    - `finance:can_approve` is reserved for `Accountant` and `SuperAdmin` (required for tax activation and reconciliation N/A approvals).
-   - `LabVerifier` / `LabAdmin` verify lab results; `LabTechnician` cannot self-verify.
+   - `LabVerifier` (and `SuperAdmin` / `Pathologist`) verify and release lab reports (`laboratory:VCEA`); `LabAdmin` (`laboratory:VCE`) manages catalog, orders, and results but does NOT hold `can_approve`; `LabTechnician` (`laboratory:VCE`) cannot verify/release reports.
    - `Auditor` is strictly read-only across all permitted modules.
 5. Modifying role permissions requires `SuperAdmin` access and is logged in `audit_logs`.
 

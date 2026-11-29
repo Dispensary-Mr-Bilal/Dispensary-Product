@@ -176,48 +176,40 @@ The DMS database schema evolved through a **base schema** plus **4 sequential mi
 
 ### 3.1 Migration Table
 
-| Migration | Description | Tables Added | Key Capabilities Introduced |
+| Migration | Description | Key Tables / Changes | Key Capabilities Introduced |
 |---|---|---|---|
-| **Base** | Initial DMS schema covering OPD, clinical, pharmacy, billing, and authentication | ~59 tables | Core ERP: patient management, appointments, clinical workflows, pharmacy dispensing, billing, procurement, HR, assets, authentication, RBAC, audit logging |
-| **001** | Inpatient Hospital Operations | `hospital_rooms`, `hospital_beds`, `admissions`, `admission_transfers`, `operation_theaters`, `operation_bookings` | Full IPD workflow: room/bed management, patient admissions, inter-ward transfers, operation theatre booking |
-| **002** | Inpatient Invoice Types | Updates to `invoices` table (new `invoice_type` column and related constraints) | IPD-specific billing support; allows invoices to be classified as OPD, IPD, or laboratory |
-| **003** | Enterprise Financial Architecture | `chart_of_accounts`, `journal_entries`, `journal_entry_lines`, `expenses`, `financial_periods`, `tax_codes`, `fund_transfers`, `financial_statements`, `reconciliation_approvals` | Full double-entry accrual accounting: general ledger, journal entries, expense management, financial period control, tax code framework, inter-fund transfers, reconciliation approval workflow |
-| **004** | Patient Advance Refunds & Reconciliation | `patient_advance_refunds`, updates to `reconciliation_approvals` | Formal patient advance refund tracking with GL integration; reconciliation approval enhancements |
+| **Base** | Initial DMS schema (53 tables) | Core OPD, clinical, pharmacy, billing, HR, procurement, RBAC | Core ERP workflows & authentication |
+| **001** | Inpatient Hospital Operations | `rooms`, `beds`, `bed_assignments`, `patient_admissions`, `operation_theaters`, `theater_bookings` | Full IPD workflow: room/bed management, admissions, transfers, operation theatre booking |
+| **002** | Inpatient Invoice Types | Updates to `invoices` (`invoice_type` enum/column) | IPD-specific billing support; OPD, IPD, or laboratory classification |
+| **003** | Enterprise Financial Architecture | `chart_of_accounts`, `journal_entries`, `journal_entry_lines`, `expenses`, `financial_periods`, `opening_balances`, `tax_codes`, `fund_transfers`, `bank_reconciliations`, `bank_reconciliation_items` | Double-entry accrual accounting, GL, period control, tax codes, fund transfers, bank reconciliation |
+| **004** | Patient Advance Refunds & Reconciliation | `patient_advance_refunds`, `reconciliation_approvals` | Refund payment-method subledger & audited reconciliation N/A approvals |
 
-### 3.2 Migration Files
+### 3.2 Actual Migration Files (`src/lib/migrations/`)
 
-Migration scripts are located in `src/lib/migrations/`. Each migration consists of:
-
-| File Pattern | Purpose |
+| File | Purpose |
 |---|---|
-| `migration_001_up.sql` | Applies migration 001 |
-| `migration_001_down.sql` | Rolls back migration 001 |
-| `migration_002_up.sql` | Applies migration 002 |
-| `migration_002_down.sql` | Rolls back migration 002 |
-| *(etc.)* | |
+| `001_inpatient_hospital_operations.sql` | Applies Migration 001 (IPD & OT tables) |
+| `001_inpatient_hospital_operations_rollback.sql` | Rollback script for Migration 001 |
+| `002_inpatient_invoice_type.sql` | Applies Migration 002 (IPD invoice types) |
+| `003_enterprise_financial_architecture.sql` | Applies Migration 003 (Enterprise accounting) |
+| `003_enterprise_financial_architecture_rollback.sql` | Rollback script for Migration 003 |
+| `004_patient_advance_refunds_and_reconciliation.sql` | Applies Migration 004 (Advance refunds & reconciliation approvals) |
+| `004_patient_advance_refunds_and_reconciliation_rollback.sql` | Rollback script for Migration 004 |
 
-> **Important:** Migrations must be applied in sequential order. Never apply migration 003 before 001 and 002, or migration 004 before 003.
+> **Important:** Migrations must be applied in sequential order (`001` -> `002` -> `003` -> `004`). Never run historical migrations against a freshly initialized 75-table RC12 database.
 
-### 3.3 Applying a Migration
-
-```bash
-mysql -u root -p dms_production < src/lib/migrations/migration_001_up.sql
-mysql -u root -p dms_production < src/lib/migrations/migration_002_up.sql
-mysql -u root -p dms_production < src/lib/migrations/migration_003_up.sql
-mysql -u root -p dms_production < src/lib/migrations/migration_004_up.sql
-```
-
-### 3.4 Rolling Back a Migration
-
-Rollbacks must be applied in reverse order:
+### 3.3 Applying Migrations to an Existing Installation (After Verified Encrypted Backup)
 
 ```bash
-mysql -u root -p dms_production < src/lib/migrations/migration_004_down.sql
-mysql -u root -p dms_production < src/lib/migrations/migration_003_down.sql
-# (etc.)
+mysql -u root -p dms_production < src/lib/migrations/001_inpatient_hospital_operations.sql
+mysql -u root -p dms_production < src/lib/migrations/002_inpatient_invoice_type.sql
+mysql -u root -p dms_production < src/lib/migrations/003_enterprise_financial_architecture.sql
+mysql -u root -p dms_production < src/lib/migrations/004_patient_advance_refunds_and_reconciliation.sql
 ```
 
-> **Warning:** Rolling back a migration in a production environment with live data may result in data loss. Always take a full backup before applying or rolling back migrations.
+### 3.4 Rollback Policy
+
+> **Warning:** Never execute destructive rollback scripts against genuine posted financial or clinical data. Always restore from an encrypted pre-migration backup into an isolated database if recovery is required.
 
 ---
 

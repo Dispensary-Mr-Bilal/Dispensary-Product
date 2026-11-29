@@ -10,8 +10,8 @@
 
 ## 1. Authentication & Session Security
 - **JWT Secret:** Minimum 64-character hex string (`openssl rand -hex 32`) in `.env.production`.
-- **Password Hashing:** `bcrypt` (`BCRYPT_ROUNDS=10` default; may be raised to `12` for higher-security profiles).
-- **Session Cookies:** `HTTP-only`, `SameSite=Strict`, `Secure` flag enforced in production over HTTPS. Default expiry: `86400` seconds (24 hours).
+- **Password Hashing:** `bcryptjs` (`^2.4.3`) with `12` salt rounds (`bcrypt.genSalt(12)` in `src/lib/auth.js`).
+- **Session Cookies:** `HTTP-only`, `SameSite=Strict`, `Secure` flag enforced in production over HTTPS. Session JWT expiration is `24h` (`setExpirationTime('24h')` in `src/lib/auth.js`).
 - **Password Recovery:** `ALLOW_DEV_RESET_TOKEN=false` is enforced in production by `src/app/api/auth/forgot-password/route.js`. Tokens are single-use, time-limited, and invalidate active sessions upon reset.
 
 ## 2. First-Time Setup Security (`/setup`)

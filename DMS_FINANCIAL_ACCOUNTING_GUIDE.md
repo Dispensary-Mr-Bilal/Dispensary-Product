@@ -31,7 +31,7 @@
 This document is the authoritative financial accounting reference for the Dispensary Management System (DMS) RC12 as delivered by **Blank Slate Technology Pvt. Ltd.**. It describes the system's Chart of Accounts, automated journal posting logic, accounting policies, financial period controls, and reconciliation configuration as implemented and frozen in RC12.
 
 This guide is intended for:
-- **Client Accountants & Finance Managers** — to review, verify, and formally approve the accounting configuration before go-live.
+- **Client Accountants** — to review, verify, and formally approve the accounting configuration before go-live.
 - **System Administrators** — to understand the financial data model and configuration requirements.
 - **Auditors** — to understand automated posting rules and immutability controls.
 
@@ -366,7 +366,7 @@ DMS RC12 uses idempotency keys and unique business-key constraints on all automa
 
 - **Idempotency Keys:** Every automated journal entry is assigned a system-generated idempotency key derived from the business event reference (e.g., `INV-00001`, `GRN-00042`, `PAY-00017`). Duplicate submission of the same key returns `HTTP 409 Conflict`.
 - **Unique Business-Key Constraints:** Database-level unique constraints on the `source_reference` column of the `journal_entries` table prevent duplicate rows for the same business event.
-- **Manual Journal Restrictions:** Manual journal entries via `PATCH /api/finance/journals` must not reference a `source_reference` already associated with an automated posting. The API validates this and returns `HTTP 422 Unprocessable Entity` if a conflict is detected.
+- **Manual Journal Restrictions:** Manual journal entries via `POST /api/finance/journals` must not duplicate automated subledger postings (`invoice`, `grn`, `dispense`, `payment`, `payroll`). System-generated journals enforce `idempotency_key` deduplication.
 
 ### 4.3 Permitted Manual Journals
 
@@ -403,16 +403,16 @@ To correct an erroneously posted journal entry, an authorized Accountant must po
 PATCH /api/finance/journals
 ```
 
-The reversal request must include:
-- `reversal_of`: the ID of the original journal entry
-- `reversal_reason`: a mandatory free-text explanation
-- `reversal_date`: the date of the reversal (must fall within an open financial period)
+The reversal request payload is:
+- `id`: the ID of the original journal entry
+- `action`: `"reverse"`
+- `reason`: explanation for the reversal
 
-The system then posts a mirror-image journal (all debits become credits and vice versa) with a system-generated reference of format `REV-{original_id}`. The original journal entry is flagged as `reversed: true` and the reversal entry is flagged as `is_reversal: true`. Both entries remain permanently visible in the GL.
+The system then posts a mirror-image journal (all debits become credits and vice versa). Both entries remain permanently visible in the GL.
 
 ### 5.4 Authorization for Reversals
 
-Journal reversals require the `finance:approve` permission. This permission is assigned to the `Accountant` and `Finance Manager` roles by default. System Administrator does **not** hold `finance:approve` by default.
+Journal reversals require the `finance:approve` permission (`Accountant` and `SuperAdmin` roles).
 
 ---
 
@@ -420,31 +420,29 @@ Journal reversals require the `finance:approve` permission. This permission is a
 
 ### 6.1 Overview
 
-DMS RC12 implements financial period controls to ensure that transactions are posted to the correct accounting period and that closed periods cannot be re-opened without authorization.
+DMS RC12 implements financial period controls (`assertOpenFinancialPeriod()` in `src/lib/accounting.js`) to ensure transactions are posted only to open accounting periods.
 
 ### 6.2 Period States
 
 | State | Description |
 |-------|-------------|
-| `OPEN` | Transactions can be posted to this period |
-| `CLOSED` | No new transactions; period is locked for reporting |
-| `PENDING` | Period defined but not yet opened |
+| `open` | Transactions can be posted to this period |
+| `closed` | Closed to new postings; can be reopened via authorized `PATCH` |
+| `locked` | Locked against postings |
 
 ### 6.3 Default State at Installation
 
-No financial periods are created or opened by default. **The accountant must create and open at least one financial period before any business transaction can be posted.**
+No financial periods are created by default. **The accountant must create and open at least one financial period before any business transaction can be posted** (only `opening_balance` initialization is permitted when 0 periods exist).
 
-Attempting to post a transaction (invoice, payment, GRN, journal) without an open financial period will result in `HTTP 422 Unprocessable Entity` with error code `NO_OPEN_PERIOD`.
+Attempting to post a transaction without a covering `open` financial period is rejected (`HTTP 400` from API routes with error message `"No financial periods configured. Create an open financial period before posting transactions."`, `"No financial period covers transaction date '...'; posting rejected"`, or `"Financial period '...' is <status>; posting rejected"`).
 
 ### 6.4 Period Management API
 
 | Endpoint | Method | Action |
 |----------|--------|--------|
-| `/api/finance/periods` | `GET` | List all periods |
-| `/api/finance/periods` | `POST` | Create a new period |
-| `/api/finance/periods/:id` | `PATCH` | Open or close a period |
-
-Period creation and management requires the `Accountant` or `Finance Manager` role with the `finance:manage_periods` permission.
+| `/api/finance/periods` | `GET` | List all periods and opening balances |
+| `/api/finance/periods` | `POST` | Create a new `'open'` period (or post `action: "opening_balances"`) — requires `finance:create` |
+| `/api/finance/periods` | `PATCH` | `{ id, action: "close" | "lock" | "reopen" }` — requires `finance:approve` |
 
 ### 6.5 Period Closing Procedure
 
@@ -458,7 +456,7 @@ Before closing a financial period, the accountant should ensure:
 6. All bank and cash reconciliations for the period are complete.
 7. The Trial Balance for the period balances (total debits = total credits).
 
-Once verified, the accountant closes the period via `PATCH /api/finance/periods/:id` with `{ "status": "CLOSED" }`. Closed periods cannot be re-opened without escalation to the System Administrator and a formal change request.
+Once verified, the accountant closes or locks the period via `PATCH /api/finance/periods` with `{ "id": <period_id>, "action": "close" }` (or `"lock"`).
 
 ### 6.6 Period Closing Schedule
 
@@ -530,7 +528,7 @@ By signing below, the accountant confirms:
 
 ---
 
-**Authorized Accountant / Finance Manager:**
+**Authorized Accountant:**
 
 Name: _________________________________________________
 

@@ -53,10 +53,10 @@
 
 ## 6. Patch, Update & Data Retention Policy
 - **Patch Deployment:** Application patches are delivered as verified source updates and require Gate 5 re-authorization before production deployment.
-- **Data Retention (Client Responsibility):**
-  - Patient clinical & EMR records: retain per applicable healthcare regulations.
-  - Financial records & general ledger: retain minimum **7 years**.
-  - Security & financial audit logs (`audit_logs`): retain minimum **7 years**.
+- **Data Retention (Client Responsibility — To Be Defined Per Applicable Local Regulations & Client Policy):**
+  - Patient clinical & EMR records: retain per applicable healthcare regulations and client policy (`[CLIENT RETENTION POLICY: ____]`).
+  - Financial records & general ledger: retain per applicable tax/accounting regulations and client policy (`[CLIENT RETENTION POLICY: ____]`).
+  - Security & financial audit logs (`audit_logs`): retain per applicable compliance regulations and client policy (`[CLIENT RETENTION POLICY: ____]`).
 
 ---
 

@@ -22,7 +22,7 @@
 | **Authoritative Release** | `dms-v1.0.0-rc.12` (Commit `5cc26ffd15ec38886e3ad19ea97547918954a727`) |
 | **Historical Tags Preserved** | `dms-rbac-v1.0.0`, `dms-v1.0.0-rc.1` through `dms-v1.0.0-rc.11` |
 | **Technical Inventory** | 75 DB tables, 83 FKs, 31 COA accounts, 15 canonical roles, 400 permissions, 69 API route files (167 methods), 24 operational page modules, 85 dropdowns (54 SearchableSelect + 31 native), 11 financial reconciliation areas, PKR / Rs. currency |
-| **Known Limitations** | (1) Account `1050` General Consumables has no independent subledger and reports `NOT_CONFIGURED` until Accountant decision; (2) Next.js 14.2.18 / jsPDF 2.5.2 retained per frozen stack (mitigated via Linux/Nginx/programmatic canvas PDF). No blocking application defects found. |
+| **Known Limitations** | (1) Account `1050` General Consumables has no independent subledger and remains `NOT_CONFIGURED` pending Accountant decision; (2) Staging load testing and production security penetration testing are pending external staging/client authorization. No blocking application defects found. |
 
 ---
 
@@ -79,11 +79,22 @@ All functional, security, and financial suites were executed in isolated `dms_is
 
 ## 8. Delivery Status & Mandatory Classification
 
-| Deliverable / Workstream | Mandatory Status Classification |
-|:-------------------------|:--------------------------------|
+| Deliverable / Workstream | Honest Status Classification |
+|:-------------------------|:-----------------------------|
 | RC12 Application Source (`dms-v1.0.0-rc.12`) | **COMPLETED AND VERIFIED** |
 | Clean RC12 SQL Artifact (`134,882` bytes) & Protected DBs | **COMPLETED AND VERIFIED** |
-| Complete Technical, Financial, Admin, Training & Acceptance Docs | **COMPLETED AND VERIFIED** |
+| Technical, Financial, Admin & Onboarding Documentation | **COMPLETED** |
+| Training Materials (`DMS_ROLE_WISE_TRAINING_GUIDE.md`) | **COMPLETED** |
+| Actual Staff Training Delivery (15 Roles) | **PENDING DELIVERY** |
+| UAT Acceptance Matrix (`DMS_UAT_ACCEPTANCE_MATRIX.md`) | **COMPLETED** |
+| Actual Client UAT Execution | **PENDING EXECUTION** |
+| Accountant Decisions (`DMS_ACCOUNTANT_DECISION_REGISTER.md`) | **0/12 APPROVED** (`PENDING AUTHORIZED ACCOUNTANT DECISION`) |
+| Formal Acceptance Gates (`DMS_CLIENT_ACCEPTANCE_GATES.md`) | **0/5 SIGNED** (`PENDING CLIENT ACCEPTANCE`) |
+| Performance Test Plan (`DMS_PERFORMANCE_TEST_REPORT.md`) | **PREPARED** |
+| Actual Staging Load Testing | **PENDING** (`PREPARED — PENDING EXTERNAL RESOURCE`) |
+| Actual Production Security / Penetration Testing | **PENDING** (`PENDING CLIENT AUTHORIZATION`) |
+| Production Deployment & Go-Live | **NOT AUTHORIZED** (`PENDING CLIENT AUTHORIZATION`) |
+| Deployment Scripts & Credential-Free Env Template | **COMPLETED AND VERIFIED** |
 | Final Sanitized Handover Archive (`DMS_v1.0.0_RC12_Final_Client_Handover.zip`) | **COMPLETED AND VERIFIED** |
 
 ### Final Handover Archive Verification Record
@@ -91,16 +102,8 @@ All functional, security, and financial suites were executed in isolated `dms_is
 - **Absolute Local Path:** `C:\Users\DELL\Desktop\Dispensary-erp-system\dist\DMS_v1.0.0_RC12_Final_Client_Handover.zip`
 - **Size:** `5,156,341` bytes (`5.16 MB`)
 - **File Count:** `414` files (organized into `01_Application` through `07_Backup_and_Recovery`, plus `README.md`, `RELEASE_MANIFEST.md`, `SHA256SUMS.txt`, and this report)
-- **Archive SHA-256:** `2432ad71eb16ec9fe30238cc250da91b0fb0bbd5d0f80184626d2530f100835a`
+- **Archive SHA-256:** `2432ad71eb16ec9fe30238cc250da91b0fb0bbd5d0f80184626d2530f100835a` (recorded outside the archive to avoid circular self-reference)
 - **Source Tag Parity:** `git diff dms-v1.0.0-rc.12 HEAD -- src/` = `0` bytes (`src/` unmodified from tag `5cc26ffd15ec38886e3ad19ea97547918954a727`)
-- **Post-Tag Overlay:** Documentation, deployment templates, and test harness (`90a79c7` / `6b9f627`)
+- **Post-Tag Overlay:** Documentation, deployment templates, and test harness (`6b9f627`, `90a79c7`, `c584161`)
 - **Extracted Build & Smoke Test:** Extracted to isolated `%TEMP%` directory; `SHA256SUMS.txt` `414/414` verified (`0` failures); `npm ci`, `npm run lint` (`0` errors, `36` warnings), `npm run build` (`25` static + `69` API routes + Proxy), and `next start -p 3199` smoke test (`/login` HTTP `200`, `/img/logo.png` HTTP `200` `994,874` bytes) all **PASS**.
 - **Size Investigation vs. Previous Archives:** Previous `DMS_RC12_Handover_Package_1795889785143.zip` (`0.97 MB`) omitted `public/img/` (`4,075,545` bytes) and root config files. `DMS_v1.0.0_RC12_Final_Client_Handover.zip` (`5,156,341` bytes) includes all `public/img/` assets, all root configs, `src/`, `02_Database/`, `03_Deployment/`, `04_Documentation/`, `05_Quality_Assurance/`, `06_Client_Acceptance/`, and `07_Backup_and_Recovery/`. Previous archives remain preserved in `dist/` as historical evidence.
-| Deployment Scripts & Credential-Free Env Template | **COMPLETED AND VERIFIED** |
-| Client UAT Execution & 15-Role Training Delivery | **COMPLETED — PENDING CLIENT ACCEPTANCE** |
-| Gates 1 & 2 Formal Sign-Off | **COMPLETED — PENDING CLIENT ACCEPTANCE** |
-| 12 Accountant Policy Decisions & Gate 3 Sign-Off | **PENDING AUTHORIZED ACCOUNTANT DECISION** |
-| VPS, Domain/DNS, TLS, Live SMTP, Off-site Backup, Monitoring, Load Test | **PREPARED — PENDING EXTERNAL RESOURCE** |
-| Authorized Penetration Testing | **PENDING CLIENT AUTHORIZATION** |
-| Gate 5 Go-Live & Production Deployment | **PENDING CLIENT AUTHORIZATION** |
-| Separate Consumables Subledger (`1050`) | **NOT APPLICABLE — AUTHORIZED EXCLUSION** (unless requested via Change Request) |

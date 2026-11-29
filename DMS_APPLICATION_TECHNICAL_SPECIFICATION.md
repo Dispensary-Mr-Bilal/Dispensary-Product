@@ -54,28 +54,29 @@ The DMS is a full-stack, cloud-ready Enterprise Resource Planning (ERP) system t
 | Layer | Technology | Version / Notes |
 |---|---|---|
 | **Runtime** | Node.js | 22 LTS |
-| **Framework** | Next.js | 14 (App Router) |
+| **Framework** | Next.js | `^16.4.6` (App Router, Turbopack) |
 | **Rendering** | Server-side rendering disabled | All routes use `export const dynamic = 'force-dynamic'` |
-| **Package Manager** | npm | Standard |
+| **Package Manager** | npm | Standard (`package-lock.json`) |
 
 ### 2.2 Frontend
 
 | Technology | Purpose |
 |---|---|
-| **React** | 18 — UI component library |
-| **Tailwind CSS** | Utility-first styling framework |
-| **Recharts** | Data visualization (dashboard charts) |
-| **jsPDF + jsPDF-AutoTable** | Client/server-side PDF report generation |
+| **React & React DOM** | `^19.3.1` — UI component library |
+| **Tailwind CSS** | `^3.4.15` — Utility-first styling framework |
+| **Recharts** | `^2.13.3` — Data visualization (dashboard charts) |
+| **jsPDF (`^4.2.1`) + jsPDF-AutoTable (`^5.0.9`)** | PDF report generation |
 
 ### 2.3 Backend
 
 | Technology | Purpose |
 |---|---|
 | **Next.js API Routes** | REST API layer — stateless endpoint handlers |
-| **mysql2/promise** | MySQL driver with connection pooling |
-| **jose** | JWT creation and verification |
-| **bcrypt** | Password hashing |
-| **Nodemailer** | SMTP email delivery |
+| **mysql2/promise (`^3.11.4`)** | MySQL driver with connection pooling |
+| **jose (`^5.9.6`)** | JWT creation and verification (HS256) |
+| **bcryptjs (`^2.4.3`)** | Password hashing (12 salt rounds) |
+| **Nodemailer (`^10.6.1`)** | SMTP email delivery |
+| **Zod (`^4.6.7`)** | Schema validation |
 | **Node.js crypto** | AES-256-GCM backup encryption |
 
 ### 2.4 Infrastructure & Operations
@@ -93,7 +94,7 @@ The DMS is a full-stack, cloud-ready Enterprise Resource Planning (ERP) system t
 
 ### 3.1 Routing & Rendering
 
-The DMS uses the Next.js 14 **App Router**. All page and API routes are declared with `export const dynamic = 'force-dynamic'` to disable static/incremental generation and ensure every request is handled server-side at runtime. This design is a deliberate architectural choice appropriate for a multi-user ERP system where data freshness is critical.
+The DMS uses the Next.js 16 **App Router** (`^16.4.6`). All page and API routes are declared with `export const dynamic = 'force-dynamic'` to disable static/incremental generation and ensure every request is handled server-side at runtime. This design is a deliberate architectural choice appropriate for a multi-user ERP system where data freshness is critical.
 
 ### 3.2 API Layer
 
@@ -108,8 +109,8 @@ All backend logic is exposed exclusively through REST API routes under the `/api
 
 - **JWT** tokens are issued upon successful login and stored in **HTTP-only cookies** (inaccessible to client-side JavaScript).
 - Cookie security flags (`Secure`, `SameSite=Strict`) are enforced in production.
-- Session lifetime is configurable via the `SESSION_EXPIRY_SECONDS` environment variable (default: 86,400 seconds / 24 hours).
-- Authorization middleware is implemented in `src/lib/auth.js` (token verification) and `src/lib/authorize.js` (RBAC permission checking).
+- Session lifetime is `24h` (`setExpirationTime('24h')` in `src/lib/auth.js`).
+- Authorization middleware is implemented in `src/lib/auth.js` (token verification) and `src/lib/authorization.js` (RBAC permission checking).
 
 ### 3.4 Database Layer
 
@@ -192,24 +193,22 @@ The following metrics are verified against the RC12 codebase at commit `5cc26ffd
 
 The DMS database consists of **75 tables** organized into functional modules. The table below provides the provisional grouping. Exact table names should be verified against `src/lib/migrations/` and the live database schema.
 
-### 5.1 Table Inventory by Module
+### 5.1 Verified 75-Table Inventory by Module (`dispensary_erp_rc12_clean_client`)
 
 | Module | Tables |
 |---|---|
-| **Core** | `users`, `sessions`, `password_reset_tokens`, `roles`, `role_permissions`, `audit_logs`, `branches`, `organization_settings` |
-| **Patients** | `patients`, `emergency_contacts`, `allergies`, `chronic_conditions`, `vitals`, `visit_history` |
-| **Reception** | `appointments` |
-| **Clinical** | `consultations`, `consultation_notes`, `diagnoses`, `prescriptions`, `prescription_items` |
-| **Laboratory** | `lab_tests`, `lab_test_catalog`, `lab_test_results`, `lab_orders`, `lab_order_items` |
-| **Pharmacy** | `medicines`, `medicine_batches`, `dispenses`, `dispense_items`, `inventory_transactions`, `pharmacy_adjustments`, `pharmacy_adjustment_items` |
-| **IPD** | `hospital_rooms`, `hospital_beds`, `admissions`, `admission_transfers`, `operation_theaters`, `operation_bookings` |
-| **Procurement** | `suppliers`, `purchase_orders`, `purchase_order_items`, `goods_received_notes`, `grn_items`, `supplier_payments`, `payment_vouchers` |
-| **Billing** | `invoices`, `invoice_items`, `payments`, `patient_advances`, `advance_applications`, `refunds`, `credit_notes` |
-| **Finance** | `chart_of_accounts`, `journal_entries`, `journal_entry_lines`, `expenses`, `financial_statements`, `financial_periods`, `tax_codes`, `fund_transfers`, `reconciliation_approvals`, `patient_advance_refunds` |
-| **HR** | `employees`, `designations`, `departments`, `attendance_records`, `payroll_records` |
-| **Assets** | `assets`, `asset_depreciation` |
+| **Core & Security** | `users`, `user_sessions`, `password_reset_tokens`, `login_attempts`, `roles`, `role_permissions`, `audit_logs`, `branches`, `system_settings` |
+| **Patients & CRM** | `patients`, `patient_merges`, `crm_communications`, `crm_complaints`, `crm_feedbacks` |
+| **Reception & Doctors** | `appointments`, `queues`, `doctors`, `doctor_rosters` |
+| **Clinical & Lab** | `consultations`, `prescriptions`, `prescription_items`, `lab_test_catalog`, `lab_orders`, `lab_order_items` |
+| **Pharmacy & Stores** | `medicines`, `medicine_batches`, `stock_ledger`, `inventory_adjustments`, `store_items`, `store_issuances`, `store_issue_items` |
+| **IPD & Hospital Operations** | `rooms`, `beds`, `bed_assignments`, `patient_admissions`, `operation_theaters`, `theater_bookings`, `services`, `service_requests` |
+| **Procurement** | `suppliers`, `purchase_orders`, `purchase_order_items`, `goods_receipt_notes`, `grn_items`, `supplier_payments`, `supplier_payment_allocations` |
+| **Billing** | `invoices`, `invoice_items`, `payments`, `patient_advances`, `patient_advance_applications`, `patient_advance_refunds`, `credit_notes`, `credit_note_items`, `cash_shifts` |
+| **Finance** | `chart_of_accounts`, `journal_entries`, `journal_entry_lines`, `expenses`, `financial_periods`, `opening_balances`, `tax_codes`, `fund_transfers`, `bank_reconciliations`, `bank_reconciliation_items`, `reconciliation_approvals` |
+| **HR & Assets** | `employees`, `designations`, `departments`, `attendance`, `leaves`, `payrolls`, `assets`, `asset_maintenances`, `asset_depreciation_runs` |
 
-> **Note:** This is a provisional module grouping for documentation purposes. The authoritative schema is defined in the SQL migration files at `src/lib/migrations/`.
+> **Note:** Exact count verified against `dispensary_erp_rc12_clean_client`: 75 tables, 83 foreign keys.
 
 ---
 
@@ -217,9 +216,9 @@ The DMS database consists of **75 tables** organized into functional modules. Th
 
 ### 6.1 Authentication
 
-- **JWT tokens** stored in HTTP-only cookies — inaccessible to client-side JavaScript.
-- Configurable session expiry (default: 86,400 seconds).
-- **bcrypt** password hashing with 10 rounds (minimum; 12 recommended for high-security environments).
+- **JWT tokens** (`jose` `^5.9.6`, HS256) stored in HTTP-only cookies — inaccessible to client-side JavaScript.
+- Session expiration: `24h` (`src/lib/auth.js`).
+- **bcryptjs** (`^2.4.3`) password hashing with `12` salt rounds (`bcrypt.genSalt(12)`).
 
 ### 6.2 Authorization (RBAC)
 
@@ -346,58 +345,33 @@ Ubuntu LTS releases are required. Non-LTS, Debian, CentOS/RHEL, and Windows Serv
 | `3306` | MySQL | Local only (`127.0.0.1`) — **never expose externally** |
 | `22` | SSH | Restricted to known administrator IPs |
 
-### 8.5 Environment Variables (Required)
+### 8.5 Environment Variables (Verified Against `src/`)
 
 | Variable | Description |
 |---|---|
-| `DATABASE_URL` | MySQL connection string |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_SSL` | MySQL connection settings (`src/lib/db.js`) |
 | `JWT_SECRET` | 64-character hex minimum (`openssl rand -hex 32`) |
-| `SETUP_SECRET` | One-time setup token |
-| `NEXT_PUBLIC_APP_URL` | Public application URL |
-| `SMTP_HOST` | SMTP server hostname |
-| `SMTP_PORT` | SMTP port (587 or 465) |
-| `SMTP_USER` | SMTP username |
-| `SMTP_PASS` | SMTP password |
-| `DMS_BACKUP_KEY` | AES-256-GCM backup encryption key |
-| `SESSION_EXPIRY_SECONDS` | JWT session duration (default: 86400) |
+| `SETUP_SECRET` (`INITIAL_SETUP_TOKEN` alias) | One-time setup token (`src/app/api/setup/route.js`) |
+| `APP_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_APP_NAME`, `TRUST_PROXY` | Public URL, app name, and reverse-proxy header trust |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TLS_REJECT_UNAUTHORIZED`, `SMTP_CONNECTION_TIMEOUT_MS`, `SMTP_SOCKET_TIMEOUT_MS` | SMTP email transport (`src/lib/mailer.js`) |
+| `DMS_BACKUP_KEY` | 64-char hex AES-256-GCM key (`scripts/backup_encrypted.js`) |
 | `NODE_ENV` | Must be `production` in production |
 | `ALLOW_DEV_RESET_TOKEN` | Must be `false` in production |
 
 ---
 
-## 9. Known Limitations
+## 9. Dependency Audit & Known Limitations
 
-The following limitations are acknowledged as of RC12. They are tracked for resolution in future minor or major releases.
+### 9.1 Dependency Audit Status
+`npm audit --omit=dev` and `npm audit` against RC12 (`Next.js 16.4.6`, `React 19.3.1`, `jsPDF 4.2.1`, `zod 4.6.7`, `nodemailer 10.6.1`) report **0 vulnerabilities** (`critical: 0, high: 0, moderate: 0, low: 0, info: 0`).
 
-### 9.1 Framework Version
-
-**Next.js 14** is the current framework version. Upgrading to Next.js 15 or 16 requires:
-- Migration to React 19 (breaking changes in concurrent rendering APIs).
-- Significant refactoring of route handlers (API route signature changes).
-- Full regression testing of all 24 page routes and 69 API route files.
-
-This upgrade is deferred to a post-RC12 release cycle.
-
-### 9.2 PDF Library Version
-
-**jsPDF 2.5.2** is the current PDF generation library. Upgrading to jsPDF 4.x requires:
-- Review and update of all PDF report templates.
-- Validation of table formatting via jsPDF-AutoTable compatibility.
-
-This upgrade is deferred pending template review.
-
-### 9.3 General Consumables Subledger (Account 1050)
-
-The General Ledger Chart of Accounts includes account **1050 — General Consumables**. An independent operational subledger for consumable inventory has not been implemented at this time. As a result:
-
+### 9.2 General Consumables Subledger (Account 1050)
+The General Ledger Chart of Accounts includes account **1050 — General Consumables Asset**. An independent operational subledger for consumable inventory has not been implemented in RC12. As a result:
 - **Financial Reconciliation Area 4** reports status `NOT_CONFIGURED`.
-- This configuration gap is pending a decision from the client's accountant on whether a consumables subledger is required or whether consumables will be expensed directly to the GL.
+- Account `1050` remains `NOT_CONFIGURED` pending a formal decision from the client's accountant.
 
-No other reconciliation area is affected.
-
-### 9.4 Load Testing
-
-Formal load testing against a live production environment with realistic data volumes has **not yet been executed**. The provisional server sizing specifications (Section 8.3) should be validated with load testing before the system is exposed to full production traffic volumes.
+### 9.3 Load Testing
+Formal load testing against a live/staging environment with realistic data volumes has **not yet been executed**. The provisional server sizing specifications (Section 8.3) should be validated with load testing before full production traffic.
 
 ---
 

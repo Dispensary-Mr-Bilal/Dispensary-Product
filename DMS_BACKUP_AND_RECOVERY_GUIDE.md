@@ -94,149 +94,85 @@ dms_backup_YYYY-MM-DD_HHMMSS.enc
 
 ### 3.3 Automated Nightly Schedule (Cron)
 
-The cron job is defined in `deploy/dms-backup.cron`. Install it on the production server:
-
-```bash
-# Install the cron job (as root or deploy user):
-crontab deploy/dms-backup.cron
-```
-
-The schedule entry fires nightly at 02:00 server local time:
+The cron job is defined in `deploy/dms-backup.cron` (installed to `/etc/cron.d/dms-backup`) and runs at `02:00 UTC` as the `dms` service user:
 
 ```
-0 2 * * * /usr/bin/node /opt/dms/scripts/backup_encrypted.js >> /var/log/dms/backup.log 2>&1
+0 2 * * * dms /opt/dms/current/deploy/backup-cron.sh >> /var/log/dms/backup.log 2>&1
 ```
 
-> **Important:** Ensure the server timezone is correctly set (confirmed via `timedatectl`) and that the deploy user has read access to the production `.env` file containing `DMS_BACKUP_KEY`.
+> **Important:** `scripts/backup_encrypted.js` exports `encryptBackupFile({ inputSqlPath, outputEncPath, keyHex })` and `decryptBackupFile({ inputEncPath, keyHex })` and supports `node scripts/backup_encrypted.js self-test` from the CLI. Production backups dump the `dms_production` MySQL database via `mysqldump --single-transaction --routines --triggers` and encrypt with AES-256-GCM using `DMS_BACKUP_KEY` (64-char hex).
 
 ---
 
 ## 4. Backup Verification
 
-Backups must be verified after every execution — both automated and manual. A backup file existing on disk does not confirm integrity; decryption must succeed.
+Backups must be verified after every execution. A backup file existing on disk does not confirm integrity; SHA-256 verification and isolated decryption must succeed.
 
 ### 4.1 Self-Test Mode
 
-Run the built-in verification:
+Run the built-in isolated encryption/decryption/restore self-test:
 
 ```bash
-node scripts/backup_encrypted.js --verify
+node scripts/backup_encrypted.js self-test
 ```
 
-This mode:
-- Locates the most recent `.enc` file in `/var/backups/dms/`
-- Attempts AES-256-GCM decryption using `DMS_BACKUP_KEY`
-- Reports PASS or FAIL with the authentication tag result
-- Does **not** restore to any database
+This mode encrypts the baseline artifact using an ephemeral 256-bit key (`AES-256-GCM`), decrypts and verifies SHA-256, restores into a disposable `dms_iso_bk_*` database, verifies `roles=15`, `role_permissions=400`, `users=0`, and drops the temporary test database.
 
-### 4.2 File Existence and Size Check
+### 4.2 File Existence and SHA-256 Check
 
 ```bash
-# List recent backups with sizes:
 ls -lh /var/backups/dms/ | tail -5
+sha256sum -c /var/backups/dms/dms_prod_YYYYMMDD_HHMMSS.sql.enc.sha256
 ```
 
-A healthy backup file will be **several megabytes** in size. A `0`-byte file indicates a backup failure and must trigger an alert (see Section 9).
+### 4.3 Test Decryption to a Separate Isolated Database
 
-### 4.3 Test Decryption to Isolated Database
+For full-cycle verification (recommended monthly or before planned maintenance):
 
-For full-cycle verification (recommended monthly or before any planned maintenance):
-
-1. Create an isolated database:
+1. Create a separate isolated verification database:
    ```sql
-   CREATE DATABASE dms_iso_recovery_verify_YYYYMMDD;
+   CREATE DATABASE dms_iso_recovery_verify_YYYYMMDD CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
-2. Decrypt the `.enc` file and pipe into MySQL:
+2. Stream-decrypt the `.enc` file into the isolated database using `decryptBackupFile` from `scripts/backup_encrypted.js` (never write unencrypted patient data to persistent disk or expose `DMS_BACKUP_KEY` in shell history):
    ```bash
-   node scripts/backup_encrypted.js --decrypt \
-     --file /var/backups/dms/dms_backup_YYYY-MM-DD_HHMMSS.enc \
-     --target dms_iso_recovery_verify_YYYYMMDD
+   node -e "const {decryptBackupFile}=require('./scripts/backup_encrypted'); const r=decryptBackupFile({inputEncPath:process.argv[1], keyHex:process.env.DMS_BACKUP_KEY}); process.stdout.write(r.sql);" /var/backups/dms/dms_prod_YYYYMMDD_HHMMSS.sql.enc | mysql -u root -p dms_iso_recovery_verify_YYYYMMDD
    ```
-3. Confirm table count:
+3. Confirm schema & baseline integrity:
    ```sql
    USE dms_iso_recovery_verify_YYYYMMDD;
-   SELECT COUNT(*) FROM information_schema.tables
-   WHERE table_schema = 'dms_iso_recovery_verify_YYYYMMDD';
-   -- Expected: 75 tables
+   SELECT COUNT(*) AS table_count FROM information_schema.tables WHERE table_schema = 'dms_iso_recovery_verify_YYYYMMDD'; -- Expected: 75
+   SELECT COUNT(*) AS fk_count FROM information_schema.KEY_COLUMN_USAGE WHERE REFERENCED_TABLE_NAME IS NOT NULL AND TABLE_SCHEMA = 'dms_iso_recovery_verify_YYYYMMDD'; -- Expected: 83
+   SELECT COUNT(*) FROM roles;           -- Expected: 15
+   SELECT COUNT(*) FROM system_settings; -- Expected: >= 11
    ```
-4. Confirm foreign key count and spot-check critical records.
-5. Drop the isolated database after verification:
-   ```sql
-   DROP DATABASE dms_iso_recovery_verify_YYYYMMDD;
-   ```
+4. Drop only the temporary `dms_iso_recovery_verify_YYYYMMDD` database after verification.
 
 ---
 
-## 5. Restoration Procedure
+## 5. Safe Restoration & Controlled Cutover Procedure
 
-> **WARNING:** Never restore a backup over a live production database without Gate 5 re-authorization from the authorized client representative. Unauthorized restoration may cause irreversible data loss.
+> **WARNING:** Never drop, truncate, or restore over an operational production database without Gate 5 re-authorization and a verified separate-database restore first. Never rename a single table as a substitute for preserving an entire database.
 
 ### 5.1 Pre-Restoration Checklist
 
-- [ ] Identify the correct `.enc` backup file to restore (verify timestamp matches intended recovery point)
-- [ ] Confirm `DMS_BACKUP_KEY` is available in the environment
+- [ ] Identify the target `.enc` backup file and verify its `.sha256` checksum
+- [ ] Confirm `DMS_BACKUP_KEY` is loaded from secure vault/environment (never logged)
 - [ ] Obtain formal Gate 5 re-authorization from the client project sponsor
-- [ ] Notify all active users that the system will be unavailable
 - [ ] Stop the DMS application: `pm2 stop dms`
-- [ ] Take a fresh backup of the current production database (even if corrupted — for forensic purposes)
 
-### 5.2 Step-by-Step Restoration
+### 5.2 Safe Separate-Database Cutover (Preserving Original Database)
 
-**Step 1 — Identify the backup file**
-```bash
-ls -lht /var/backups/dms/*.enc | head -10
-# Select the appropriate .enc file by timestamp
-```
-
-**Step 2 — Create an isolated test database**
-```sql
-CREATE DATABASE dms_iso_recovery_YYYYMMDD;
-```
-
-**Step 3 — Decrypt and restore into the isolated database**
-```bash
-node scripts/backup_encrypted.js --decrypt \
-  --file /var/backups/dms/dms_backup_YYYY-MM-DD_HHMMSS.enc \
-  --target dms_iso_recovery_YYYYMMDD
-```
-
-**Step 4 — Verify the isolated restoration**
-```sql
-USE dms_iso_recovery_YYYYMMDD;
-
--- Check table count (expected: 75)
-SELECT COUNT(*) AS table_count
-FROM information_schema.tables
-WHERE table_schema = 'dms_iso_recovery_YYYYMMDD';
-
--- Check foreign key count (expected: 83)
-SELECT COUNT(*) AS fk_count
-FROM information_schema.KEY_COLUMN_USAGE
-WHERE REFERENCED_TABLE_NAME IS NOT NULL
-  AND TABLE_SCHEMA = 'dms_iso_recovery_YYYYMMDD';
-
--- Check critical records (adjust per operational state):
-SELECT COUNT(*) FROM roles;      -- Expected: 15 canonical roles
-SELECT COUNT(*) FROM settings;   -- Expected: at minimum 11 system settings
-```
-
-**Step 5 — If verified, proceed with production restoration (with Gate 5 authorization)**
-
-```bash
-# Drop or rename the corrupted production database:
-# mysqladmin -u root -p drop dispensary_erp_rc12_production  (or rename)
-
-# Restore the verified backup into the production database name:
-node scripts/backup_encrypted.js --decrypt \
-  --file /var/backups/dms/dms_backup_YYYY-MM-DD_HHMMSS.enc \
-  --target dispensary_erp_rc12_production
-```
-
-**Step 6 — Restart the application**
-```bash
-pm2 start dms
-pm2 status
-```
+1. **Preserve the original database intact** (`dms_production`) — do NOT drop or empty it.
+2. **Restore into a new separate database** (`dms_production_restored_YYYYMMDD`):
+   ```sql
+   CREATE DATABASE dms_production_restored_YYYYMMDD CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+   ```bash
+   node -e "const {decryptBackupFile}=require('./scripts/backup_encrypted'); const r=decryptBackupFile({inputEncPath:process.argv[1], keyHex:process.env.DMS_BACKUP_KEY}); process.stdout.write(r.sql);" /var/backups/dms/dms_prod_YYYYMMDD_HHMMSS.sql.enc | mysql -u root -p dms_production_restored_YYYYMMDD
+   ```
+3. **Verify integrity** on `dms_production_restored_YYYYMMDD` (75 tables, 83 FKs, expected patient/journal/user counts).
+4. **Controlled application cutover:** Update `MYSQL_DATABASE=dms_production_restored_YYYYMMDD` in `/opt/dms/current/.env.production`, grant least-privilege permissions to `dms_app_runtime` on the new database, and run `pm2 start deploy/ecosystem.config.js --env production`.
+5. Retain the original `dms_production` database offline/read-only until post-recovery audit sign-off is complete.
 
 **Step 7 — Document the recovery**
 
