@@ -65,7 +65,7 @@ This guide covers all financial accounting functions embedded in DMS RC12, inclu
 
 The DMS RC12 Chart of Accounts contains **31 accounts** organized across five account types: Asset, Liability, Equity, Revenue, and Expense. All accounts are pre-loaded in the system at installation with a zero opening balance. The accountant must review, approve, and post opening balances before the system goes live.
 
-The COA is accessible via the Finance module under **Finance → Chart of Accounts** (requires `Accountant` or `Finance Manager` role).
+The COA is accessible via the Finance module under **Finance → Chart of Accounts** (requires `Accountant` or `SuperAdmin` role; both hold the `finance:view` permission).
 
 ### 2.2 Account Numbering Convention
 
@@ -379,7 +379,7 @@ Manual journals are permitted exclusively for:
 
 ### 4.4 Audit Trail
 
-All journal entries — automated and manual — are captured in the system audit log with user identity, timestamp, IP address, and source event reference. The Finance Manager and Accountant roles can view the full journal audit trail under **Finance → Audit Log**.
+All journal entries — automated and manual — are captured in the system audit log with user identity, timestamp, IP address, and source event reference. The `Accountant` and `SuperAdmin` roles can view the full journal audit trail under **Finance → Audit Log**.
 
 ---
 
