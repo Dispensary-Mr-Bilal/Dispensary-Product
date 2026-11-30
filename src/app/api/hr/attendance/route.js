@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,17 +15,34 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
-    const attendance = await query(
-      `SELECT a.*, e.employee_code, e.first_name, e.last_name, e.designation, e.department
-       FROM attendance a
-       JOIN employees e ON a.employee_id = e.id
-       WHERE a.attendance_date = ?
-       ORDER BY a.clock_in ASC`,
-      [date]
-    );
-    return apiSuccess(attendance);
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM attendance WHERE attendance_date = ?`,
+        [date]
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `
+      SELECT a.*, e.employee_code, e.first_name, e.last_name, e.designation, e.department
+      FROM attendance a
+      JOIN employees e ON a.employee_id = e.id
+      WHERE a.attendance_date = ?
+      ORDER BY a.clock_in ASC
+    `;
+
+    const dataParams = [date];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const attendance = await query(sql, dataParams);
+    return apiSuccess(attendance, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

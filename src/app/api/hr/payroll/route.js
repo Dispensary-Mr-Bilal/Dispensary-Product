@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -16,27 +17,44 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const month = searchParams.get('month');
   const year = searchParams.get('year') || new Date().getFullYear();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE p.year = ?';
+    const params = [year];
+
+    if (month) {
+      whereClause += ` AND p.month = ?`;
+      params.push(month);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM payrolls p JOIN employees e ON p.employee_id = e.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT p.*, e.employee_code, e.first_name, e.last_name, e.designation, e.department,
              u.full_name as approved_by_name
       FROM payrolls p
       JOIN employees e ON p.employee_id = e.id
       LEFT JOIN users u ON p.approved_by = u.id
-      WHERE p.year = ?
+      ${whereClause}
+      ORDER BY p.id DESC
     `;
-    const params = [year];
 
-    if (month) {
-      sql += ` AND p.month = ?`;
-      params.push(month);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` ORDER BY p.id DESC`;
-
-    const records = await query(sql, params);
-    return apiSuccess(records);
+    const records = await query(sql, dataParams);
+    return apiSuccess(records, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

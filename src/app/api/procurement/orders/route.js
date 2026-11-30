@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { generatePONumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -13,20 +14,60 @@ export async function GET(request) {
   const { authorized, user } = await authorize('procurement', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get('search') || '').trim();
+  const status = searchParams.get('status');
+  const supplierId = searchParams.get('supplierId');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
   try {
-    const orders = await query(
-      `SELECT po.*, s.supplier_name, s.supplier_code, u.full_name as created_by_name
-       FROM purchase_orders po
-       JOIN suppliers s ON po.supplier_id = s.id
-       LEFT JOIN users u ON po.created_by = u.id
-       ORDER BY po.id DESC`
-    );
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (status) {
+      whereClause += ` AND po.status = ?`;
+      params.push(status);
+    }
+    if (supplierId) {
+      whereClause += ` AND po.supplier_id = ?`;
+      params.push(supplierId);
+    }
+    if (search) {
+      whereClause += ` AND (po.po_number LIKE ? OR s.supplier_name LIKE ? OR s.supplier_code LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM purchase_orders po JOIN suppliers s ON po.supplier_id = s.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `
+      SELECT po.*, s.supplier_name, s.supplier_code, u.full_name as created_by_name
+      FROM purchase_orders po
+      JOIN suppliers s ON po.supplier_id = s.id
+      LEFT JOIN users u ON po.created_by = u.id
+      ${whereClause}
+      ORDER BY po.id DESC
+    `;
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const orders = await query(sql, dataParams);
 
     for (const po of orders) {
       po.items = await query(`SELECT * FROM purchase_order_items WHERE purchase_order_id = ?`, [po.id]);
     }
 
-    return apiSuccess(orders);
+    return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

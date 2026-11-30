@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -15,8 +16,32 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (status) {
+      whereClause += ` AND sr.status = ?`;
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ` AND (p.mrn LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR s.service_name LIKE ? OR sr.department LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM service_requests sr JOIN services s ON sr.service_id = s.id JOIN patients p ON sr.patient_id = p.id LEFT JOIN doctors d ON sr.doctor_id = d.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT sr.*, s.service_name, s.charge,
              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.phone as patient_phone,
@@ -25,19 +50,18 @@ export async function GET(request) {
       JOIN services s ON sr.service_id = s.id
       JOIN patients p ON sr.patient_id = p.id
       LEFT JOIN doctors d ON sr.doctor_id = d.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY sr.id DESC
     `;
-    const params = [];
 
-    if (status) {
-      sql += ` AND sr.status = ?`;
-      params.push(status);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` ORDER BY sr.id DESC`;
-
-    const requests = await query(sql, params);
-    return apiSuccess(requests);
+    const requests = await query(sql, dataParams);
+    return apiSuccess(requests, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

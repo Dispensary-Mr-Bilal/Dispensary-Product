@@ -1,10 +1,10 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
-  Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search
+  Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search, Printer
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -280,6 +280,10 @@ export default function PharmacyPage() {
     ? medicines.filter(m => m.total_stock <= m.min_reorder_level)
     : medicines;
 
+  const medPagination = usePagination(displayedMedicines, 25);
+  const adjPagination = usePagination(adjustments, 25);
+
+
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -333,7 +337,7 @@ export default function PharmacyPage() {
             <div className="py-12 flex justify-center">
               <LoadingSpinner text="Loading pharmacy stock records..." />
             </div>
-          ) : displayedMedicines.length === 0 ? (
+          ) : medPagination.paginatedItems.length === 0 ? (
             <Card>
               <EmptyState
                 icon={Pill}
@@ -347,76 +351,110 @@ export default function PharmacyPage() {
               />
             </Card>
           ) : (
-            displayedMedicines.map((med) => (
-              <Card key={med.id} className="hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-navy-800 pb-3 mb-3">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] font-bold shrink-0">
-                      <Pill className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{med.brand_name}</h3>
-                        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">({med.strength})</span>
-                        <Badge variant="default">{med.category}</Badge>
-                      </div>
-                      <p className="text-xs text-teal-700 dark:text-[#087F8C] font-medium mt-0.5">Generic: {med.generic_name}</p>
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500">Mfg: {med.manufacturer || 'Standard'} • Item Code: {med.item_code}</p>
-                    </div>
-                  </div>
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Item Code & Brand</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Generic Name & Strength</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Available Stock</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Batches (FEFO)</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Valuation</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {medPagination.paginatedItems.map((med) => {
+                      const isLowStock = Number(med.total_stock) <= Number(med.min_reorder_level || 0);
+                      return (
+                        <tr key={med.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{med.brand_name}</span>
+                            <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-mono">{med.item_code}</span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="text-slate-700 dark:text-slate-300 block">{med.generic_name}</span>
+                            <span className="text-[10px] text-slate-400">{med.strength || '-'}</span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <Badge variant="default">{med.category}</Badge>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono">
+                            <span className={`font-bold ${isLowStock ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                              {med.total_stock} {med.unit}
+                            </span>
+                            {isLowStock && (
+                              <span className="block text-[9px] text-amber-600 dark:text-amber-400 font-semibold uppercase">Low Stock</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            {med.batches && med.batches.length > 0 ? (
+                              <div className="flex flex-wrap items-center justify-center gap-1">
+                                {med.batches.slice(0, 2).map((b) => (
+                                  <span key={b.id} className="inline-block px-1.5 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono" title={`Expires: ${b.expiry_date} | Qty: ${b.current_qty}`}>
+                                    {b.batch_number} ({b.current_qty})
+                                  </span>
+                                ))}
+                                {med.batches.length > 2 && (
+                                  <span className="text-[10px] text-slate-400">+{med.batches.length - 2} more</span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">No batches</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-medium text-slate-700 dark:text-slate-300">
+                            {formatPKR(med.stock_valuation || 0)}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setBatchForm({ ...batchForm, medicine_id: med.id });
+                                  setIsAddBatchModalOpen(true);
+                                }}
+                                title="Add inventory batch"
+                              >
+                                <Plus className="w-3 h-3 mr-0.5" /> Batch
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => {
+                                  setAdjForm({ ...adjForm, medicine_id: med.id, batch_id: med.batches?.[0]?.id || '' });
+                                  setIsAdjustModalOpen(true);
+                                }}
+                                title="Inventory adjustment / write-off"
+                              >
+                                Adjust
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
 
-                  <div className="flex items-center gap-4 text-right">
-                    <div>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 block uppercase font-medium">Total Stock Available</span>
-                      <span className={`text-lg font-bold font-mono ${
-                        med.total_stock <= med.min_reorder_level ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'
-                      }`}>
-                        {med.total_stock} {med.unit}
-                      </span>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setBatchForm({ ...batchForm, medicine_id: med.id });
-                        setIsAddBatchModalOpen(true);
-                      }}
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" /> Add Batch
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Batches Sub-table (FEFO sorted) */}
-                <div>
-                  <div className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2 flex justify-between">
-                    <span>Active Stock Batches (First-Expired-First-Out)</span>
-                    <span>Reorder Alert Threshold: {med.min_reorder_level} units</span>
-                  </div>
-                  {med.batches && med.batches.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {med.batches.map((b) => (
-                        <div key={b.id} className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0E1B33]/50 border border-slate-200/80 dark:border-navy-700/80 text-xs">
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">Batch: {b.batch_number}</span>
-                            <span className="font-mono font-bold text-teal-700 dark:text-[#087F8C]">{b.current_qty} units</span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between">
-                            <span>Expires: <strong className="text-slate-700 dark:text-slate-300">{b.expiry_date}</strong></span>
-                            <span>Sell: <strong className="text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(b.selling_price).toFixed(2)}</strong></span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 shrink-0" />
-                      No stock batches available for this medicine. Click &quot;Add Batch&quot; to record stock receipt.
-                    </div>
-                  )}
-                </div>
-              </Card>
-            ))
+          {displayedMedicines.length > 0 && activeTab !== 'adjustments' && (
+            <Card noPadding>
+              <Pagination
+                page={medPagination.page}
+                totalPages={medPagination.totalPages}
+                total={medPagination.total}
+                limit={medPagination.limit}
+                onPageChange={medPagination.setPage}
+                onLimitChange={medPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           )}
         </div>
 
@@ -788,12 +826,13 @@ export default function PharmacyPage() {
                     <th className="py-3 px-4 text-center">Qty</th>
                     <th className="py-3 px-4 text-right">Total Impact</th>
                     <th className="py-3 px-4">Reason</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {adjustments.length === 0 ? (
-                    <tr><td colSpan="6" className="py-6 text-center text-slate-400">No inventory adjustments or write-offs recorded yet.</td></tr>
-                  ) : adjustments.map((a) => (
+                    <tr><td colSpan="7" className="py-6 text-center text-slate-400">No inventory adjustments or write-offs recorded yet.</td></tr>
+                  ) : adjPagination.paginatedItems.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                       <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.adjustment_number}</td>
                       <td className="py-2.5 px-4">{a.brand_name || a.medicine_id} ({a.batch_number || a.batch_id})</td>
@@ -801,10 +840,25 @@ export default function PharmacyPage() {
                       <td className="py-2.5 px-4 text-center font-mono font-bold">{a.quantity}</td>
                       <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(a.total_cost || 0).toFixed(2)}</td>
                       <td className="py-2.5 px-4 text-slate-500">{a.reason}</td>
+                      <td className="py-2.5 px-4 text-right">
+                        <Button variant="outline" size="xs" onClick={() => window.print()} title="Print Adjustment Voucher">
+                          <Printer className="w-3 h-3 mr-1" /> Voucher
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+
+              <Pagination
+                page={adjPagination.page}
+                totalPages={adjPagination.totalPages}
+                total={adjPagination.total}
+                limit={adjPagination.limit}
+                onPageChange={adjPagination.setPage}
+                onLimitChange={adjPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </div>
           </Card>
         )}

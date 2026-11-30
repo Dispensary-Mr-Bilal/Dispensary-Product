@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,7 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const type = searchParams.get('type') || 'all';
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
     const result = {};
@@ -23,7 +25,8 @@ export async function GET(request) {
         `SELECT f.*, p.mrn, p.phone as patient_phone
          FROM crm_feedbacks f
          JOIN patients p ON f.patient_id = p.id
-         ORDER BY f.id DESC LIMIT 50`
+         ORDER BY f.id DESC LIMIT ? OFFSET ?`,
+        [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
@@ -33,12 +36,12 @@ export async function GET(request) {
          FROM crm_complaints c
          JOIN patients p ON c.patient_id = p.id
          LEFT JOIN users u ON c.assigned_to = u.id
-         ORDER BY c.id DESC LIMIT 50`
+         ORDER BY c.id DESC LIMIT ? OFFSET ?`,
+        [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
     if (type === 'followups' || type === 'all') {
-      // Patients scheduled for follow-up
       result.followups = await query(
         `SELECT c.id, c.follow_up_date, c.follow_up_instructions,
                 CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.phone as patient_phone,
@@ -47,7 +50,8 @@ export async function GET(request) {
          JOIN patients p ON c.patient_id = p.id
          JOIN doctors d ON c.doctor_id = d.id
          WHERE c.follow_up_date IS NOT NULL
-         ORDER BY c.follow_up_date ASC LIMIT 50`
+         ORDER BY c.follow_up_date ASC LIMIT ? OFFSET ?`,
+        [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
@@ -56,11 +60,12 @@ export async function GET(request) {
         `SELECT cm.*, CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn
          FROM crm_communications cm
          JOIN patients p ON cm.patient_id = p.id
-         ORDER BY cm.id DESC LIMIT 50`
+         ORDER BY cm.id DESC LIMIT ? OFFSET ?`,
+        [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
-    return apiSuccess(result);
+    return apiSuccess(result, 'Success', 200, isPaginated ? buildMeta(100) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

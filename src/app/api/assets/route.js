@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { AssetSchema } from '@/lib/validation';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,15 +15,54 @@ export async function GET(request) {
   const { authorized, user } = await authorize('assets', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get('search') || '').trim();
+  const category = searchParams.get('category');
+  const status = searchParams.get('status');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
   try {
-    const assets = await query(`SELECT * FROM assets ORDER BY id DESC`);
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (category) {
+      whereClause += ` AND category = ?`;
+      params.push(category);
+    }
+    if (status) {
+      whereClause += ` AND status = ?`;
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ` AND (asset_code LIKE ? OR asset_name LIKE ? OR location LIKE ? OR custodian LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM assets ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `SELECT * FROM assets ${whereClause} ORDER BY id DESC`;
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const assets = await query(sql, dataParams);
     for (const a of assets) {
       a.maintenances = await query(
         `SELECT * FROM asset_maintenances WHERE asset_id = ? ORDER BY maintenance_date DESC`,
         [a.id]
       );
     }
-    return apiSuccess(assets);
+    return apiSuccess(assets, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

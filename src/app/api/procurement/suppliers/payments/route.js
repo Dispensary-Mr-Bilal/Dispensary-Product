@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry, reverseJournalEntry, mapPaymentMethodToAssetAccount, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,19 +16,42 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const supplierId = searchParams.get('supplier_id');
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+    if (supplierId) {
+      whereClause += ` AND sp.supplier_id = ?`;
+      params.push(supplierId);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM supplier_payments sp JOIN suppliers s ON sp.supplier_id = s.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT sp.*, s.supplier_name, s.supplier_code, s.balance AS current_supplier_balance
       FROM supplier_payments sp
       JOIN suppliers s ON sp.supplier_id = s.id
+      ${whereClause}
+      ORDER BY sp.id DESC
     `;
-    const params = [];
-    if (supplierId) {
-      sql += ` WHERE sp.supplier_id = ?`;
-      params.push(supplierId);
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    } else {
+      sql += ` LIMIT 100`;
     }
-    sql += ` ORDER BY sp.id DESC LIMIT 100`;
-    const rows = await query(sql, params);
-    return apiSuccess(rows);
+
+    const rows = await query(sql, dataParams);
+    return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError('Failed to fetch supplier payments: ' + err.message, 500);
   }

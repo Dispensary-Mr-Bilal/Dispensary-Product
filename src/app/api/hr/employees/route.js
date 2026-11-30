@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { EmployeeSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -13,9 +14,48 @@ export async function GET(request) {
   const { authorized, user } = await authorize('hr', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get('search') || '').trim();
+  const department = searchParams.get('department');
+  const status = searchParams.get('status');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
   try {
-    const employees = await query(`SELECT * FROM employees ORDER BY id ASC`);
-    return apiSuccess(employees);
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (department) {
+      whereClause += ` AND department = ?`;
+      params.push(department);
+    }
+    if (status) {
+      whereClause += ` AND status = ?`;
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ` AND (employee_code LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR phone LIKE ? OR designation LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM employees ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `SELECT * FROM employees ${whereClause} ORDER BY id ASC`;
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const employees = await query(sql, dataParams);
+    return apiSuccess(employees, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

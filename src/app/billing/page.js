@@ -5,7 +5,7 @@ import {
   Search, AlertCircle 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintInvoice } from '@/components/print/PrintTemplates';
 
@@ -60,6 +60,10 @@ export default function BillingPage() {
   const [cnForm, setCnForm] = useState({ invoice_id: '', reason: '', amount: '' });
   const [rc11Error, setRc11Error] = useState('');
   const [rc11Success, setRc11Success] = useState('');
+
+  const invPagination = usePagination(invoices, 25);
+  const advPagination = usePagination(advances, 25);
+  const cnPagination = usePagination(creditNotes, 25);
 
   const fetchInvoices = useCallback(async () => {
     try {
@@ -448,7 +452,7 @@ export default function BillingPage() {
                     </td>
                   </tr>
                 ) : (
-                  invoices.map((inv) => (
+                  invPagination.paginatedItems.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{inv.invoice_number}</td>
                       <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
@@ -500,6 +504,17 @@ export default function BillingPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Unified Pagination */}
+          <Pagination
+            page={invPagination.page}
+            totalPages={invPagination.totalPages}
+            total={invPagination.total}
+            limit={invPagination.limit}
+            onPageChange={invPagination.setPage}
+            onLimitChange={invPagination.setLimit}
+            limits={[10, 25, 50, 100]}
+          />
         </Card>
 
         {/* 1. Payment Modal */}
@@ -754,7 +769,7 @@ export default function BillingPage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {advances.length === 0 ? (
                     <tr><td colSpan="7" className="py-6 text-center text-slate-400">No patient advances recorded yet.</td></tr>
-                  ) : advances.map((a) => (
+                  ) : advPagination.paginatedItems.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                       <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.advance_number}</td>
                       <td className="py-2.5 px-4 font-semibold">{a.patient_name || a.patient_id}</td>
@@ -782,6 +797,16 @@ export default function BillingPage() {
                   ))}
                 </tbody>
               </table>
+
+              <Pagination
+                page={advPagination.page}
+                totalPages={advPagination.totalPages}
+                total={advPagination.total}
+                limit={advPagination.limit}
+                onPageChange={advPagination.setPage}
+                onLimitChange={advPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </div>
           </Card>
         )}
@@ -797,13 +822,13 @@ export default function BillingPage() {
                     <th className="py-3 px-4">Invoice #</th>
                     <th className="py-3 px-4">Reason</th>
                     <th className="py-3 px-4 text-right">Total Credit</th>
-                    <th className="py-3 px-4 text-right">Print</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {creditNotes.length === 0 ? (
                     <tr><td colSpan="5" className="py-6 text-center text-slate-400">No credit notes issued yet.</td></tr>
-                  ) : creditNotes.map((cn) => (
+                  ) : cnPagination.paginatedItems.map((cn) => (
                     <tr key={cn.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                       <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{cn.credit_note_number}</td>
                       <td className="py-2.5 px-4 font-mono">{cn.invoice_number || cn.invoice_id}</td>
@@ -814,6 +839,16 @@ export default function BillingPage() {
                   ))}
                 </tbody>
               </table>
+
+              <Pagination
+                page={cnPagination.page}
+                totalPages={cnPagination.totalPages}
+                total={cnPagination.total}
+                limit={cnPagination.limit}
+                onPageChange={cnPagination.setPage}
+                onLimitChange={cnPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </div>
           </Card>
         )}

@@ -7,7 +7,7 @@ import {
   Building2, Briefcase, GitFork, AlertTriangle, Eye, EyeOff
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-xs';
@@ -173,6 +173,10 @@ export default function AdministrationPage() {
       return matchesSearch && matchesRole && matchesStatus;
     });
   }, [users, userSearch, roleFilter, statusFilter]);
+
+  const userPagination = usePagination(filteredUsers, 25);
+  const auditPagination = usePagination(auditLogs, 25);
+
 
   // Handle Add User
   const handleCreateUser = async (e) => {
@@ -574,14 +578,14 @@ export default function AdministrationPage() {
                           <LoadingSpinner text="Loading user accounts..." />
                         </td>
                       </tr>
-                    ) : filteredUsers.length === 0 ? (
+                    ) : userPagination.paginatedItems.length === 0 ? (
                       <tr>
                         <td colSpan="8" className="py-8">
                           <EmptyState icon={ShieldCheck} title="No user accounts found" description="Provision staff accounts using the button above." />
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((u) => {
+                      userPagination.paginatedItems.map((u) => {
                         const isSuperAdmin = u.role === 'SuperAdmin';
                         return (
                           <tr key={u.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors">
@@ -689,6 +693,16 @@ export default function AdministrationPage() {
                   </tbody>
                 </table>
               </div>
+
+              <Pagination
+                page={userPagination.page}
+                totalPages={userPagination.totalPages}
+                total={userPagination.total}
+                limit={userPagination.limit}
+                onPageChange={userPagination.setPage}
+                onLimitChange={userPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </Card>
           </div>
         )}
@@ -881,7 +895,7 @@ export default function AdministrationPage() {
                         <td colSpan="5" className="text-center py-8 text-slate-400">No security audit logs recorded yet.</td>
                       </tr>
                     ) : (
-                      auditLogs.map((log) => (
+                      auditPagination.paginatedItems.map((log) => (
                         <tr key={log.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
                           <td className="py-2.5 px-4 font-mono text-[11px] text-slate-500">
                             {new Date(log.created_at).toLocaleString()}
@@ -904,6 +918,16 @@ export default function AdministrationPage() {
                   </tbody>
                 </table>
               </div>
+
+              <Pagination
+                page={auditPagination.page}
+                totalPages={auditPagination.totalPages}
+                total={auditPagination.total}
+                limit={auditPagination.limit}
+                onPageChange={auditPagination.setPage}
+                onLimitChange={auditPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </Card>
           </div>
         )}

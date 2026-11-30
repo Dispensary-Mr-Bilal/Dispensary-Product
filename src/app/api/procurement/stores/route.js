@@ -3,6 +3,7 @@ import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,23 +15,73 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const type = searchParams.get('type'); // 'items' or 'issuances'
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
     if (type === 'issuances') {
-      const issuances = await query(
-        `SELECT si.*, u.full_name as issued_by_name
-         FROM store_issuances si
-         LEFT JOIN users u ON si.issued_by = u.id
-         ORDER BY si.id DESC`
-      );
+      let whereClause = 'WHERE 1=1';
+      const params = [];
+      if (search) {
+        whereClause += ' AND (si.issue_number LIKE ? OR si.department LIKE ? OR si.requested_by LIKE ?)';
+        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+      }
+
+      let total = null;
+      if (isPaginated) {
+        const [countRows] = await query(
+          `SELECT COUNT(*) as total FROM store_issuances si ${whereClause}`,
+          params
+        );
+        total = countRows?.total || 0;
+      }
+
+      let sql = `
+        SELECT si.*, u.full_name as issued_by_name
+        FROM store_issuances si
+        LEFT JOIN users u ON si.issued_by = u.id
+        ${whereClause}
+        ORDER BY si.id DESC
+      `;
+
+      const dataParams = [...params];
+      if (isPaginated) {
+        sql += ` LIMIT ? OFFSET ?`;
+        dataParams.push(limit, offset);
+      }
+
+      const issuances = await query(sql, dataParams);
       for (const iss of issuances) {
         iss.items = await query(`SELECT * FROM store_issue_items WHERE issuance_id = ?`, [iss.id]);
       }
-      return apiSuccess(issuances);
+      return apiSuccess(issuances, 'Success', 200, isPaginated ? buildMeta(total) : null);
     }
 
-    const items = await query(`SELECT * FROM store_items WHERE is_active = 1 ORDER BY item_name ASC`);
-    return apiSuccess(items);
+    let whereClause = 'WHERE is_active = 1';
+    const params = [];
+    if (search) {
+      whereClause += ' AND (item_code LIKE ? OR item_name LIKE ? OR category LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM store_items ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `SELECT * FROM store_items ${whereClause} ORDER BY item_name ASC`;
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const items = await query(sql, dataParams);
+    return apiSuccess(items, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

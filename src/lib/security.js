@@ -4,16 +4,17 @@ import { NextResponse } from 'next/server';
 /**
  * Standard Success JSON Response
  */
-export function apiSuccess(data = null, message = 'Success', status = 200) {
-  return NextResponse.json(
-    {
-      success: true,
-      message,
-      data,
-      timestamp: new Date().toISOString(),
-    },
-    { status }
-  );
+export function apiSuccess(data = null, message = 'Success', status = 200, pagination = null) {
+  const body = {
+    success: true,
+    message,
+    data,
+    timestamp: new Date().toISOString(),
+  };
+  if (pagination) {
+    body.pagination = pagination;
+  }
+  return NextResponse.json(body, { status });
 }
 
 /**

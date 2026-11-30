@@ -1,11 +1,14 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
-  AlertCircle 
+  AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { 
+  Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, 
+  Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR 
+} from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -19,6 +22,13 @@ export default function ProcurementPage() {
   const [medicines, setMedicines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('orders');
+
+  // Search states for tabs
+  const [poSearch, setPoSearch] = useState('');
+  const [grnSearch, setGrnSearch] = useState('');
+  const [supSearch, setSupSearch] = useState('');
+  const [storeSearch, setStoreSearch] = useState('');
+  const [paySearch, setPaySearch] = useState('');
 
   // Modals
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
@@ -94,10 +104,10 @@ export default function ProcurementPage() {
       const [supJson, poJson, grnJson, strJson, medJson, spJson] = await Promise.all([
         supRes.json(),
         poRes.json(),
-        grnRes.json(),
-        strRes.json(),
-        medRes.json(),
-        spRes.json(),
+        grnJson.json(),
+        strJson.json(),
+        medJson.json(),
+        spJson.json(),
       ]);
       if (supJson.success) setSuppliers(supJson.data || []);
       if (poJson.success) setPurchaseOrders(poJson.data || []);
@@ -139,6 +149,8 @@ export default function ProcurementPage() {
           address: '',
           tax_number: '',
         });
+        setSuccessMsg('Supplier registered successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchProcurementData();
       }
     } catch (err) {
@@ -177,6 +189,8 @@ export default function ProcurementPage() {
       } else {
         setIsCreatePOOpen(false);
         setPoForm({ supplier_id: '', order_date: new Date().toISOString().split('T')[0], expected_date: '2026-12-31', tax_amount: 0, items: [] });
+        setSuccessMsg('Purchase order issued successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchProcurementData();
       }
     } catch (err) {
@@ -216,6 +230,7 @@ export default function ProcurementPage() {
         setError(json.message || 'Failed to process GRN');
       } else {
         setSuccessMsg(`Goods Receipt verified under ${json.data.grnNumber}! Stock updated and AP Journal ${json.data.journalEntry} posted.`);
+        setTimeout(() => setSuccessMsg(''), 4000);
         setIsGRNOpen(false);
         setGrnForm({ purchase_order_id: '', supplier_id: '', invoice_ref: '', items: [] });
         fetchProcurementData();
@@ -245,7 +260,8 @@ export default function ProcurementPage() {
       if (!res.ok || !json.success) {
         setError(json.message || 'Supplier payment failed');
       } else {
-        setSuccessMsg(`Supplier payment ${json.data?.paymentNumber || ''} posted! Remaining balance: Rs. ${parseFloat(json.data?.newSupplierBalance || 0).toFixed(2)}`);
+        setSuccessMsg(`Supplier payment ${json.data?.paymentNumber || ''} posted! Remaining balance: ${formatPKR(parseFloat(json.data?.newSupplierBalance || 0))}`);
+        setTimeout(() => setSuccessMsg(''), 4000);
         setIsSupPayOpen(false);
         setSupPayForm({ supplier_id: '', amount: '', payment_method: 'bank_transfer', reference_number: '', notes: '' });
         fetchProcurementData();
@@ -256,6 +272,64 @@ export default function ProcurementPage() {
       setSubmitting(false);
     }
   };
+
+  // Filtered lists
+  const filteredPOs = useMemo(() => {
+    return purchaseOrders.filter(po => {
+      const q = poSearch.toLowerCase();
+      return !poSearch ||
+        (po.po_number && po.po_number.toLowerCase().includes(q)) ||
+        (po.supplier_name && po.supplier_name.toLowerCase().includes(q));
+    });
+  }, [purchaseOrders, poSearch]);
+
+  const filteredGRNs = useMemo(() => {
+    return grns.filter(g => {
+      const q = grnSearch.toLowerCase();
+      return !grnSearch ||
+        (g.grn_number && g.grn_number.toLowerCase().includes(q)) ||
+        (g.supplier_name && g.supplier_name.toLowerCase().includes(q)) ||
+        (g.po_number && g.po_number.toLowerCase().includes(q));
+    });
+  }, [grns, grnSearch]);
+
+  const filteredSuppliers = useMemo(() => {
+    return suppliers.filter(s => {
+      const q = supSearch.toLowerCase();
+      return !supSearch ||
+        (s.supplier_name && s.supplier_name.toLowerCase().includes(q)) ||
+        (s.supplier_code && s.supplier_code.toLowerCase().includes(q)) ||
+        (s.contact_person && s.contact_person.toLowerCase().includes(q)) ||
+        (s.phone && s.phone.toLowerCase().includes(q));
+    });
+  }, [suppliers, supSearch]);
+
+  const filteredStores = useMemo(() => {
+    return storeItems.filter(st => {
+      const q = storeSearch.toLowerCase();
+      return !storeSearch ||
+        (st.item_name && st.item_name.toLowerCase().includes(q)) ||
+        (st.item_code && st.item_code.toLowerCase().includes(q)) ||
+        (st.category && st.category.toLowerCase().includes(q));
+    });
+  }, [storeItems, storeSearch]);
+
+  const filteredPayments = useMemo(() => {
+    return supplierPayments.filter(sp => {
+      const q = paySearch.toLowerCase();
+      return !paySearch ||
+        (sp.payment_number && sp.payment_number.toLowerCase().includes(q)) ||
+        (sp.supplier_name && String(sp.supplier_name).toLowerCase().includes(q)) ||
+        (sp.reference_number && sp.reference_number.toLowerCase().includes(q));
+    });
+  }, [supplierPayments, paySearch]);
+
+  // Pagination hooks
+  const poPagination = usePagination(filteredPOs, 25);
+  const grnPagination = usePagination(filteredGRNs, 25);
+  const supPagination = usePagination(filteredSuppliers, 25);
+  const storePagination = usePagination(filteredStores, 25);
+  const payPagination = usePagination(filteredPayments, 25);
 
   const tabs = [
     { id: 'orders', label: 'Purchase Orders', badge: purchaseOrders.length || undefined },
@@ -271,7 +345,7 @@ export default function ProcurementPage() {
         <PageHeader
           title="Procurement, Suppliers & Stores"
           subtitle="Workflow D: Purchase requests, vendor orders, Goods Receipt Notes (GRN), inventory stock-in and accounts payable"
-          breadcrumb="Operations / Procurement"
+          breadcrumb={['Operations', 'Procurement']}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAddSupplierOpen(true)}>
@@ -291,7 +365,7 @@ export default function ProcurementPage() {
         />
 
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium">
+          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -301,147 +375,396 @@ export default function ProcurementPage() {
 
         {/* Tab 1: Purchase Orders */}
         {activeTab === 'orders' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">PO #</th>
-                    <th className="py-3 px-4">Order Date</th>
-                    <th className="py-3 px-4">Supplier Vendor</th>
-                    <th className="py-3 px-4">Items Summary</th>
-                    <th className="py-3 px-4 text-right">Grand Total</th>
-                    <th className="py-3 px-4 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={poSearch}
+                onChange={(e) => setPoSearch(e.target.value)}
+                placeholder="Search POs by Number, Supplier..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="6" className="text-center py-10">
-                        <LoadingSpinner text="Loading purchase orders..." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">PO #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Order Date</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Supplier Vendor</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Items Summary</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Grand Total</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : purchaseOrders.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="py-6">
-                        <EmptyState
-                          icon={ShoppingCart}
-                          title="No purchase orders recorded yet"
-                          description="Click 'Create Purchase Order' to issue a PO to a supplier."
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    purchaseOrders.map((po) => (
-                      <tr key={po.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{po.po_number}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{po.order_date}</td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{po.supplier_name}</td>
-                        <td className="py-2.5 px-4">
-                          <span className="text-slate-600 dark:text-slate-400">{po.items?.length || 0} line items</span>
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(po.grand_total).toFixed(2)}
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <Badge variant={po.status === 'received' ? 'success' : 'primary'}>
-                            {po.status}
-                          </Badge>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="7" className="text-center py-10">
+                          <LoadingSpinner text="Loading purchase orders..." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : poPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-6">
+                          <EmptyState
+                            icon={ShoppingCart}
+                            title="No purchase orders recorded yet"
+                            description="Click 'Create Purchase Order' to issue a PO to a supplier."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      poPagination.paginatedItems.map((po) => (
+                        <tr key={po.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{po.po_number}</td>
+                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{po.order_date}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{po.supplier_name}</td>
+                          <td className="py-2.5 px-4">
+                            <span className="text-slate-600 dark:text-slate-400">{po.items?.length || 0} line items</span>
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
+                            {formatPKR(parseFloat(po.grand_total || 0))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Badge variant={po.status === 'received' ? 'success' : 'primary'}>
+                              {po.status}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button variant="outline" size="xs" onClick={() => window.print()} title="Print PO Voucher">
+                              <Printer className="w-3 h-3 mr-1" /> Print
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={poPagination.page}
+                totalPages={poPagination.totalPages}
+                total={poPagination.total}
+                limit={poPagination.limit}
+                onPageChange={poPagination.setPage}
+                onLimitChange={poPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Tab 2: GRNs */}
         {activeTab === 'grn' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">GRN #</th>
-                    <th className="py-3 px-4">Received Date</th>
-                    <th className="py-3 px-4">Supplier</th>
-                    <th className="py-3 px-4">PO Reference</th>
-                    <th className="py-3 px-4">Invoice Ref</th>
-                    <th className="py-3 px-4 text-right">Total Cost</th>
-                    <th className="py-3 px-4 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {grns.length === 0 ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={grnSearch}
+                onChange={(e) => setGrnSearch(e.target.value)}
+                placeholder="Search Goods Receipt Notes by GRN #, Supplier, PO #..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="7" className="py-6">
-                        <EmptyState icon={Truck} title="No Goods Receipt Notes processed yet" description="Process a GRN to record incoming shipments and post accounts payable." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">GRN #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Received Date</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">PO Reference</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Invoice Ref</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Total Cost</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : (
-                    grns.map((g) => (
-                      <tr key={g.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{g.grn_number}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{g.received_date}</td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{g.po_number || 'Direct GRN'}</td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{g.invoice_ref || '-'}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(g.grand_total).toFixed(2)}
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <Badge variant="success">Stocked & Posted</Badge>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {grnPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-6">
+                          <EmptyState icon={Truck} title="No Goods Receipt Notes processed yet" description="Process a GRN to record incoming shipments and post accounts payable." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : (
+                      grnPagination.paginatedItems.map((g) => (
+                        <tr key={g.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{g.grn_number}</td>
+                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{g.received_date}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
+                          <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{g.po_number || 'Direct GRN'}</td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{g.invoice_ref || '-'}</td>
+                          <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
+                            {formatPKR(parseFloat(g.grand_total || 0))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Badge variant="success">Stocked & Posted</Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button variant="outline" size="xs" onClick={() => window.print()} title="Print GRN Voucher">
+                              <Printer className="w-3 h-3 mr-1" /> Print
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={grnPagination.page}
+                totalPages={grnPagination.totalPages}
+                total={grnPagination.total}
+                limit={grnPagination.limit}
+                onPageChange={grnPagination.setPage}
+                onLimitChange={grnPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Tab 3: Suppliers */}
         {activeTab === 'suppliers' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {suppliers.map((s) => (
-              <Card key={s.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-colors">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="font-mono text-[10px] bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
-                    {s.supplier_code}
-                  </span>
-                  <span className="text-xs text-rose-600 dark:text-rose-400 font-mono font-bold">
-                    Balance: ${parseFloat(s.balance || 0).toFixed(2)}
-                  </span>
-                </div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{s.supplier_name}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Contact: {s.contact_person || 'Representative'}</p>
-                <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
-                  <p>Phone: <strong className="text-slate-800 dark:text-slate-200">{s.phone}</strong></p>
-                  <p>Email: {s.email || '-'}</p>
-                  <p>Address: {s.address || '-'}</p>
-                </div>
-              </Card>
-            ))}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={supSearch}
+                onChange={(e) => setSupSearch(e.target.value)}
+                placeholder="Search suppliers by name, code, contact person..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Contact Person</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Phone & Email</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Address</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Payable Balance</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {supPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-8">
+                          <EmptyState icon={Package} title="No suppliers registered" description="Click 'New Supplier' to register a pharmaceutical distributor." />
+                        </td>
+                      </tr>
+                    ) : (
+                      supPagination.paginatedItems.map((s) => {
+                        const bal = parseFloat(s.balance || 0);
+                        return (
+                          <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2.5 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 text-teal-800 dark:text-teal-300 px-1.5 py-0.5 rounded font-bold">
+                                  {s.supplier_code}
+                                </span>
+                                <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{s.supplier_name}</span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300 font-medium">
+                              {s.contact_person || 'Representative'}
+                            </td>
+                            <td className="py-2.5 px-4">
+                              <div className="space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                {s.phone && <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-slate-400" />{s.phone}</div>}
+                                {s.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3 text-slate-400" />{s.email}</div>}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400 text-xs">
+                              {s.address || '-'}
+                            </td>
+                            <td className={`py-2.5 px-4 text-right font-mono font-bold ${bal > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                              {formatPKR(bal)}
+                            </td>
+                            <td className="py-2.5 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSupPayForm({
+                                      supplier_id: String(s.id),
+                                      amount: bal > 0 ? bal.toFixed(2) : '',
+                                      payment_method: 'bank_transfer',
+                                      reference_number: '',
+                                      notes: '',
+                                    });
+                                    setIsSupPayOpen(true);
+                                  }}
+                                  title="Pay supplier balance"
+                                >
+                                  <DollarSign className="w-3.5 h-3.5 mr-0.5 text-emerald-600" /> Pay
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setPoForm(prev => ({ ...prev, supplier_id: String(s.id) }));
+                                    setIsCreatePOOpen(true);
+                                  }}
+                                  title="Create purchase order for this supplier"
+                                >
+                                  <ShoppingCart className="w-3.5 h-3.5 mr-0.5" /> Order
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={supPagination.page}
+                totalPages={supPagination.totalPages}
+                total={supPagination.total}
+                limit={supPagination.limit}
+                onPageChange={supPagination.setPage}
+                onLimitChange={supPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           </div>
         )}
 
-        {/* Tab 4: Stores & Consumables */}
+        {/* Tab 4: Supplier Payments */}
+        {activeTab === 'payments' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={paySearch}
+                onChange={(e) => setPaySearch(e.target.value)}
+                placeholder="Search payments by voucher #, supplier, or reference..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Voucher #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Method</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Reference</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Amount</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {payPagination.paginatedItems.length === 0 ? (
+                      <tr><td colSpan="6" className="py-8 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
+                    ) : payPagination.paginatedItems.map((sp) => (
+                      <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{sp.payment_number}</td>
+                        <td className="py-2.5 px-4 font-semibold">{sp.supplier_name || sp.supplier_id}</td>
+                        <td className="py-2.5 px-4 capitalize">{sp.payment_method ? sp.payment_method.replace(/_/g, ' ') : '-'}</td>
+                        <td className="py-2.5 px-4 font-mono">{sp.reference_number || '-'}</td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold">
+                          {formatPKR(parseFloat(sp.amount || 0))}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <Button variant="outline" size="sm" onClick={() => window.print()}>
+                            <Printer className="w-3.5 h-3.5 mr-1" /> Slip
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={payPagination.page}
+                totalPages={payPagination.totalPages}
+                total={payPagination.total}
+                limit={payPagination.limit}
+                onPageChange={payPagination.setPage}
+                onLimitChange={payPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
+        )}
+
+        {/* Tab 5: Stores & Consumables */}
         {activeTab === 'stores' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {storeItems.map((st) => (
-              <Card key={st.id}>
-                <div className="flex justify-between items-start mb-2">
-                  <Badge variant="default">{st.category}</Badge>
-                  <span className="font-mono text-xs text-slate-400 dark:text-slate-500">{st.item_code}</span>
-                </div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{st.item_name}</h3>
-                <div className="mt-2 pt-2 border-t border-slate-100 dark:border-navy-800 flex justify-between items-center text-xs">
-                  <span className="text-slate-500 dark:text-slate-400">Current Qty:</span>
-                  <span className="font-bold text-teal-700 dark:text-[#087F8C] text-sm">{st.current_qty} {st.unit}</span>
-                </div>
-              </Card>
-            ))}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={storeSearch}
+                onChange={(e) => setStoreSearch(e.target.value)}
+                placeholder="Search consumables by item code, name, category..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Item Tag</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Description</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Current Quantity</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Unit</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {storePagination.paginatedItems.length === 0 ? (
+                      <tr><td colSpan="6" className="py-8 text-center text-slate-400">No store consumables registered.</td></tr>
+                    ) : storePagination.paginatedItems.map((st) => (
+                      <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{st.item_code}</td>
+                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{st.item_name}</td>
+                        <td className="py-2.5 px-4">
+                          <Badge variant="default">{st.category}</Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">
+                          {st.current_qty}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-slate-500">{st.unit}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          <Button variant="outline" size="xs" onClick={() => setIsIssueModalOpen(true)} title="Issue Consumable to Department">
+                            Issue
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={storePagination.page}
+                totalPages={storePagination.totalPages}
+                total={storePagination.total}
+                limit={storePagination.limit}
+                onPageChange={storePagination.setPage}
+                onLimitChange={storePagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           </div>
         )}
 
@@ -490,7 +813,7 @@ export default function ProcurementPage() {
                   required
                   value={supForm.phone}
                   onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })}
-                  placeholder="+1 (555) 0182"
+                  placeholder="+92 300 1234567"
                   className={inputCls}
                 />
               </div>
@@ -644,7 +967,8 @@ export default function ProcurementPage() {
                       <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{it.expiry_date}</td>
                       <td className="py-2 px-3 text-center font-bold text-slate-900 dark:text-slate-100">{it.quantity_received}</td>
                       <td className="py-2 px-3 text-right text-slate-600 dark:text-slate-400">Rs. {it.unit_cost.toFixed(2)}</td>
-                      <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-slate-100">Rs. {(it.quantity_received * it.unit_cost).toFixed(2)}
+                      <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-slate-100">
+                        {formatPKR(it.quantity_received * it.unit_cost)}
                       </td>
                     </tr>
                   ))}
@@ -718,7 +1042,7 @@ export default function ProcurementPage() {
                 {poForm.items.map((it, idx) => (
                   <div key={idx} className="flex justify-between py-1 border-b border-slate-200 dark:border-navy-700 last:border-none">
                     <span className="text-slate-800 dark:text-slate-200">{it.item_name} x {it.quantity}</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">Rs. {(it.quantity * it.unit_price).toFixed(2)}</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{formatPKR(it.quantity * it.unit_price)}</span>
                   </div>
                 ))}
               </div>
@@ -732,40 +1056,6 @@ export default function ProcurementPage() {
             </div>
           </form>
         </Modal>
-
-        {/* Supplier Payments History Tab */}
-        {activeTab === 'payments' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Voucher #</th>
-                    <th className="py-3 px-4">Supplier</th>
-                    <th className="py-3 px-4">Method</th>
-                    <th className="py-3 px-4">Reference</th>
-                    <th className="py-3 px-4 text-right">Amount</th>
-                    <th className="py-3 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {supplierPayments.length === 0 ? (
-                    <tr><td colSpan="6" className="py-6 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
-                  ) : supplierPayments.map((sp) => (
-                    <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{sp.payment_number}</td>
-                      <td className="py-2.5 px-4 font-semibold">{sp.supplier_name || sp.supplier_id}</td>
-                      <td className="py-2.5 px-4">{sp.payment_method}</td>
-                      <td className="py-2.5 px-4 font-mono">{sp.reference_number || '-'}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(sp.amount || 0).toFixed(2)}</td>
-                      <td className="py-2.5 px-4 text-right"><Button variant="outline" size="xs" onClick={() => window.print()}>Print Voucher</Button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        )}
 
         {/* Supplier Payment Modal */}
         <Modal
@@ -789,7 +1079,7 @@ export default function ProcurementPage() {
               >
                 <option value="">-- Choose Supplier --</option>
                 {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>{s.supplier_name} (Bal: Rs. {parseFloat(s.balance || 0).toFixed(2)})</option>
+                  <option key={s.id} value={s.id}>{s.supplier_name} (Bal: {formatPKR(parseFloat(s.balance || 0))})</option>
                 ))}
               </SearchableSelect>
             </div>

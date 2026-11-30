@@ -1,11 +1,11 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Activity, Plus, Syringe, CheckCircle2, 
   AlertCircle, DollarSign, Clock, Bed, DoorOpen, Calendar, UserCheck, ShieldAlert
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -28,6 +28,13 @@ export default function OperationsPage() {
   const [admissions, setAdmissions] = useState([]);
   const [theaters, setTheaters] = useState([]);
   const [bookings, setBookings] = useState([]);
+  // Search states for tabs
+  const [reqSearch, setReqSearch] = useState('');
+  const [roomSearch, setRoomSearch] = useState('');
+  const [admSearch, setAdmSearch] = useState('');
+  const [otSearch, setOtSearch] = useState('');
+  const [srvSearch, setSrvSearch] = useState('');
+
 
   // Modals
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
@@ -111,6 +118,69 @@ export default function OperationsPage() {
     scheduled_end: '',
     notes: '',
   });
+
+    const filteredRequests = useMemo(() => {
+    if (!reqSearch.trim()) return requests;
+    const q = reqSearch.toLowerCase();
+    return requests.filter(r => 
+      (r.request_number || '').toLowerCase().includes(q) ||
+      (r.patient_name || '').toLowerCase().includes(q) ||
+      (r.mrn || '').toLowerCase().includes(q) ||
+      (r.service_name || '').toLowerCase().includes(q) ||
+      (r.department || '').toLowerCase().includes(q)
+    );
+  }, [requests, reqSearch]);
+  const reqPagination = usePagination(filteredRequests, 25);
+
+  const filteredRooms = useMemo(() => {
+    if (!roomSearch.trim()) return rooms;
+    const q = roomSearch.toLowerCase();
+    return rooms.filter(rm => 
+      (rm.room_number || '').toLowerCase().includes(q) ||
+      (rm.room_name || '').toLowerCase().includes(q) ||
+      (rm.room_type || '').toLowerCase().includes(q) ||
+      (rm.department || '').toLowerCase().includes(q)
+    );
+  }, [rooms, roomSearch]);
+  const roomPagination = usePagination(filteredRooms, 25);
+
+  const filteredAdmissions = useMemo(() => {
+    if (!admSearch.trim()) return admissions;
+    const q = admSearch.toLowerCase();
+    return admissions.filter(a => 
+      (a.admission_number || '').toLowerCase().includes(q) ||
+      (a.patient_name || '').toLowerCase().includes(q) ||
+      (a.mrn || '').toLowerCase().includes(q) ||
+      (a.room_number || '').toLowerCase().includes(q) ||
+      (a.bed_number || '').toLowerCase().includes(q)
+    );
+  }, [admissions, admSearch]);
+  const admPagination = usePagination(filteredAdmissions, 25);
+
+  const filteredBookings = useMemo(() => {
+    if (!otSearch.trim()) return bookings;
+    const q = otSearch.toLowerCase();
+    return bookings.filter(b => 
+      (b.booking_number || '').toLowerCase().includes(q) ||
+      (b.patient_name || '').toLowerCase().includes(q) ||
+      (b.mrn || '').toLowerCase().includes(q) ||
+      (b.theater_name || '').toLowerCase().includes(q) ||
+      (b.surgeon_name || '').toLowerCase().includes(q)
+    );
+  }, [bookings, otSearch]);
+  const otPagination = usePagination(filteredBookings, 25);
+
+  const filteredServices = useMemo(() => {
+    if (!srvSearch.trim()) return services;
+    const q = srvSearch.toLowerCase();
+    return services.filter(s => 
+      (s.service_code || '').toLowerCase().includes(q) ||
+      (s.service_name || '').toLowerCase().includes(q) ||
+      (s.department || '').toLowerCase().includes(q) ||
+      (s.description || '').toLowerCase().includes(q)
+    );
+  }, [services, srvSearch]);
+  const srvPagination = usePagination(filteredServices, 25);
 
   const fetchOperationsData = useCallback(async () => {
     try {
@@ -499,94 +569,117 @@ export default function OperationsPage() {
 
         {/* Tab 1: Requests */}
         {activeTab === 'requests' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Request #</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Patient Information</th>
-                    <th className="py-3 px-4">Procedure Service</th>
-                    <th className="py-3 px-4">Department</th>
-                    <th className="py-3 px-4 text-right">Fee (Rs.)</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={reqSearch}
+                onChange={(e) => setReqSearch(e.target.value)}
+                placeholder="Search procedure requests by #, patient name, MRN, service..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="8" className="text-center py-10">
-                        <LoadingSpinner text="Loading service requests..." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">Request #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Date</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Procedure Service</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Department</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Fee</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : requests.length === 0 ? (
-                    <tr>
-                      <td colSpan="8" className="py-6">
-                        <EmptyState
-                          icon={Activity}
-                          title="No procedure requests active"
-                          description="Click 'Request Clinical Procedure' to queue dressing, injection, or vaccination."
-                          action={
-                            <Button variant="primary" size="sm" onClick={() => setIsRequestModalOpen(true)}>
-                              <Syringe className="w-4 h-4 mr-1.5" /> Request Procedure
-                            </Button>
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    requests.map((r) => (
-                      <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{r.request_number}</td>
-                        <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{new Date(r.created_at).toLocaleDateString()}</td>
-                        <td className="py-2.5 px-4">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{r.patient_name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{r.mrn}</span>
-                        </td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{r.service_name}</td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{r.department}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(r.charge).toFixed(2)}</td>
-                        <td className="py-2.5 px-4 text-center">
-                          <Badge variant={
-                            r.status === 'completed' ? 'success' :
-                            r.status === 'in_progress' ? 'primary' : 'warning'
-                          }>
-                            {r.status.replace('_', ' ')}
-                          </Badge>
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {r.status === 'requested' && (
-                              <Button variant="primary" size="sm" onClick={() => handleUpdateStatus(r.id, 'in_progress')}>
-                                Start
-                              </Button>
-                            )}
-                            {r.status === 'in_progress' && (
-                              <Button variant="outline" size="sm" onClick={() => handleUpdateStatus(r.id, 'completed')}>
-                                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" /> Complete
-                              </Button>
-                            )}
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="8" className="text-center py-10">
+                          <LoadingSpinner text="Loading service requests..." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : reqPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-6">
+                          <EmptyState
+                            icon={Activity}
+                            title="No procedure requests active"
+                            description="Click 'Request Procedure' to queue dressing, injection, or vaccination."
+                            action={
+                              <Button variant="primary" size="sm" onClick={() => setIsRequestModalOpen(true)}>
+                                <Syringe className="w-4 h-4 mr-1.5" /> Request Procedure
+                              </Button>
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      reqPagination.paginatedItems.map((r) => (
+                        <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{r.request_number}</td>
+                          <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{new Date(r.created_at).toLocaleDateString()}</td>
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{r.patient_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{r.mrn}</span>
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">{r.service_name}</td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{r.department}</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatPKR(parseFloat(r.charge || 0))}</td>
+                          <td className="py-2.5 px-4 text-center">
+                            <Badge variant={
+                              r.status === 'completed' ? 'success' :
+                              r.status === 'in_progress' ? 'primary' : 'warning'
+                            }>
+                              {r.status ? r.status.replace(/_/g, ' ') : 'requested'}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {r.status === 'requested' && (
+                                <Button variant="primary" size="sm" onClick={() => handleUpdateStatus(r.id, 'in_progress')}>
+                                  Start
+                                </Button>
+                              )}
+                              {r.status === 'in_progress' && (
+                                <Button variant="outline" size="sm" onClick={() => handleUpdateStatus(r.id, 'completed')}>
+                                  <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600 dark:text-emerald-400" /> Complete
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={reqPagination.page}
+                totalPages={reqPagination.totalPages}
+                total={reqPagination.total}
+                limit={reqPagination.limit}
+                onPageChange={reqPagination.setPage}
+                onLimitChange={reqPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Tab 2: Rooms & Beds */}
         {activeTab === 'rooms' && (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Ward Rooms & Bed Occupancy</h3>
-                <p className="text-xs text-slate-500">Monitor real-time bed capacity and room allocation</p>
-              </div>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={roomSearch}
+                onChange={(e) => setRoomSearch(e.target.value)}
+                placeholder="Search rooms by number, name, department, or type..."
+                className="flex-1 w-full"
+              />
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setIsAddBedModalOpen(true)}>
                   <Plus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Add Bed
@@ -597,202 +690,244 @@ export default function OperationsPage() {
               </div>
             </div>
 
-            {rooms.length === 0 ? (
-              <EmptyState
-                icon={DoorOpen}
-                title="No hospital rooms configured"
-                description="Create ward rooms, private cabins, or ICU units to begin inpatient bed management."
-                action={
-                  <Button variant="primary" size="md" onClick={() => setIsAddRoomModalOpen(true)}>
-                    <Plus className="w-4 h-4 mr-1.5" /> Add First Room
-                  </Button>
-                }
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {rooms.map((rm) => {
-                  const roomBeds = beds.filter((b) => b.room_id === rm.id);
-                  return (
-                    <Card key={rm.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-all">
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <span className="font-mono text-xs bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
-                            Room {rm.room_number}
-                          </span>
-                          <span className="ml-2 text-xs font-semibold text-slate-900 dark:text-slate-100">{rm.room_name}</span>
-                        </div>
-                        <Badge variant={rm.room_type === 'icu' ? 'danger' : rm.room_type === 'private' ? 'primary' : 'neutral'}>
-                          {rm.room_type.toUpperCase()}
-                        </Badge>
-                      </div>
-
-                      <div className="text-xs text-slate-500 space-y-1 my-3">
-                        <div className="flex justify-between">
-                          <span>Department:</span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300">{rm.department} ({rm.floor})</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Daily Room Charge:</span>
-                          <span className="font-bold text-emerald-600 font-mono">Rs. {parseFloat(rm.charge_per_day).toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Capacity / Available:</span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">
-                            {rm.capacity} beds max ({rm.available_beds || 0} free)
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="border-t border-slate-100 dark:border-navy-800 pt-2.5">
-                        <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">Beds in Room:</span>
-                        {roomBeds.length === 0 ? (
-                          <span className="text-[11px] text-slate-400 italic">No beds added yet.</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5">
-                            {roomBeds.map((b) => (
-                              <span
-                                key={b.id}
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded-md border flex items-center gap-1 ${
-                                  b.status === 'available'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 border-emerald-200'
-                                    : b.status === 'occupied'
-                                    ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 border-rose-200'
-                                    : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 border-amber-200'
-                                }`}
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Room # & Name</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Type</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Department & Floor</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Daily Rate</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Capacity / Free</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Beds Inventory</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {roomPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-8">
+                          <EmptyState
+                            icon={DoorOpen}
+                            title="No hospital rooms found"
+                            description="Configure ward rooms, private cabins, or ICU units to begin inpatient bed management."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      roomPagination.paginatedItems.map((rm) => {
+                        const roomBeds = beds.filter((b) => b.room_id === rm.id);
+                        return (
+                          <tr key={rm.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2.5 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
+                                  Room {rm.room_number}
+                                </span>
+                                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{rm.room_name}</span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-4">
+                              <Badge variant={rm.room_type === 'icu' ? 'danger' : rm.room_type === 'private' ? 'primary' : 'neutral'}>
+                                {rm.room_type.toUpperCase()}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                              {rm.department} ({rm.floor})
+                            </td>
+                            <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600">
+                              {formatPKR(parseFloat(rm.charge_per_day || 0))}
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200">
+                              {rm.capacity} beds ({rm.available_beds || 0} free)
+                            </td>
+                            <td className="py-2.5 px-4">
+                              {roomBeds.length === 0 ? (
+                                <span className="text-[11px] text-slate-400 italic">No beds assigned</span>
+                              ) : (
+                                <div className="flex flex-wrap gap-1">
+                                  {roomBeds.map((b) => (
+                                    <span
+                                      key={b.id}
+                                      className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded border flex items-center gap-0.5 ${
+                                        b.status === 'available'
+                                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 border-emerald-200'
+                                          : b.status === 'occupied'
+                                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 border-rose-200'
+                                          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 border-amber-200'
+                                      }`}
+                                    >
+                                      <Bed className="w-2.5 h-2.5" />
+                                      {b.bed_number}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-4 text-right">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setBedForm({ ...bedForm, room_id: rm.id });
+                                  setIsAddBedModalOpen(true);
+                                }}
+                                title="Add Bed to this Room"
                               >
-                                <Bed className="w-3 h-3" />
-                                {b.bed_number} ({b.status})
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </Card>
-                  );
-                })}
+                                <Plus className="w-3 h-3 mr-0.5" /> Bed
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
-            )}
+
+              <Pagination
+                page={roomPagination.page}
+                totalPages={roomPagination.totalPages}
+                total={roomPagination.total}
+                limit={roomPagination.limit}
+                onPageChange={roomPagination.setPage}
+                onLimitChange={roomPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           </div>
         )}
 
         {/* Tab 3: Inpatient Admissions (IPD) */}
         {activeTab === 'admissions' && (
-          <Card noPadding>
-            <div className="p-4 border-b border-slate-200 dark:border-navy-700 flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Active Patient Inpatient Admissions</h3>
-                <p className="text-xs text-slate-500">Track current room stay, attending physician, and discharge billing</p>
-              </div>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={admSearch}
+                onChange={(e) => setAdmSearch(e.target.value)}
+                placeholder="Search admissions by #, patient name, MRN, or doctor..."
+                className="flex-1 w-full"
+              />
               <Button variant="primary" size="sm" onClick={() => setIsAdmitModalOpen(true)}>
                 <UserCheck className="w-4 h-4 mr-1.5" /> New Inpatient Admission
               </Button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Admission #</th>
-                    <th className="py-3 px-4">Patient Information</th>
-                    <th className="py-3 px-4">Room & Bed</th>
-                    <th className="py-3 px-4">Doctor / Department</th>
-                    <th className="py-3 px-4">Admitted At</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="7" className="text-center py-10">
-                        <LoadingSpinner text="Loading admissions..." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">Admission #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Room & Bed</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Doctor / Department</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Admitted At</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : admissions.length === 0 ? (
-                    <tr>
-                      <td colSpan="7" className="py-6">
-                        <EmptyState
-                          icon={UserCheck}
-                          title="No inpatient admissions recorded"
-                          description="Admit registered patients into available beds to begin inpatient tracking."
-                          action={
-                            <Button variant="primary" size="sm" onClick={() => setIsAdmitModalOpen(true)}>
-                              <UserCheck className="w-4 h-4 mr-1.5" /> Admit Patient
-                            </Button>
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    admissions.map((adm) => (
-                      <tr key={adm.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{adm.admission_number}</td>
-                        <td className="py-2.5 px-4">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{adm.patient_name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{adm.mrn}</span>
-                        </td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
-                          Room {adm.room_number} &bull; Bed {adm.bed_number}
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                          {adm.doctor_name || 'Staff Physician'} ({adm.department})
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-500 font-mono text-[11px]">{new Date(adm.admission_date).toLocaleString()}</td>
-                        <td className="py-2.5 px-4">
-                          <Badge variant={adm.status === 'admitted' ? 'warning' : 'success'}>
-                            {adm.status.toUpperCase()}
-                          </Badge>
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          {adm.status === 'admitted' ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedAdmission(adm);
-                                  setTransferForm({ destination_room_id: '', destination_bed_id: '', transfer_reason: '' });
-                                  setError('');
-                                  setIsTransferModalOpen(true);
-                                }}
-                              >
-                                Transfer
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedAdmission(adm);
-                                  setError('');
-                                  setIsDischargeModalOpen(true);
-                                }}
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Discharge & Bill
-                              </Button>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 font-mono">
-                              Invoiced: Rs. {parseFloat(adm.invoice_total || 0).toFixed(2)}
-                            </span>
-                          )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="8" className="text-center py-10">
+                          <LoadingSpinner text="Loading admissions..." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : admPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-6">
+                          <EmptyState
+                            icon={UserCheck}
+                            title="No inpatient admissions recorded"
+                            description="Admit registered patients into available beds to begin inpatient tracking."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      admPagination.paginatedItems.map((adm) => (
+                        <tr key={adm.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{adm.admission_number}</td>
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{adm.patient_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{adm.mrn}</span>
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                            Room {adm.room_number} &bull; Bed {adm.bed_number}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                            {adm.doctor_name || 'Staff Physician'} ({adm.department})
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-500 font-mono text-[11px]">{new Date(adm.admission_date).toLocaleString()}</td>
+                          <td className="py-2.5 px-4">
+                            <Badge variant={adm.status === 'admitted' ? 'warning' : 'success'}>
+                              {adm.status.toUpperCase()}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            {adm.status === 'admitted' ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedAdmission(adm);
+                                    setTransferForm({ destination_room_id: '', destination_bed_id: '', transfer_reason: '' });
+                                    setError('');
+                                    setIsTransferModalOpen(true);
+                                  }}
+                                >
+                                  Transfer
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedAdmission(adm);
+                                    setError('');
+                                    setIsDischargeModalOpen(true);
+                                  }}
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-600" /> Discharge
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 font-mono">
+                                Invoiced: {formatPKR(parseFloat(adm.invoice_total || 0))}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={admPagination.page}
+                totalPages={admPagination.totalPages}
+                total={admPagination.total}
+                limit={admPagination.limit}
+                onPageChange={admPagination.setPage}
+                onLimitChange={admPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Tab 4: Operation Theaters */}
         {activeTab === 'theaters' && (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Operation Theaters & Surgical Schedules</h3>
-                <p className="text-xs text-slate-500">Manage surgical suites and conflict-free procedure bookings</p>
-              </div>
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={otSearch}
+                onChange={(e) => setOtSearch(e.target.value)}
+                placeholder="Search OT schedules by #, theater, patient, procedure, surgeon..."
+                className="flex-1 w-full"
+              />
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setIsAddTheaterModalOpen(true)}>
                   <Plus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Add Theater
@@ -808,13 +943,14 @@ export default function OperationsPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4">Booking #</th>
-                      <th className="py-3 px-4">Theater</th>
-                      <th className="py-3 px-4">Patient Information</th>
-                      <th className="py-3 px-4">Procedure</th>
-                      <th className="py-3 px-4">Surgeon</th>
-                      <th className="py-3 px-4">Scheduled Start & End</th>
-                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Booking #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Theater</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Procedure</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Surgeon</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Scheduled Start & End</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -824,23 +960,18 @@ export default function OperationsPage() {
                           <LoadingSpinner text="Loading OT schedules..." />
                         </td>
                       </tr>
-                    ) : bookings.length === 0 ? (
+                    ) : otPagination.paginatedItems.length === 0 ? (
                       <tr>
                         <td colSpan="7" className="py-6">
                           <EmptyState
                             icon={Calendar}
                             title="No surgical bookings scheduled"
                             description="Reserve an operation theater for upcoming elective or emergency procedures."
-                            action={
-                              <Button variant="primary" size="sm" onClick={() => setIsBookTheaterModalOpen(true)}>
-                                <Calendar className="w-4 h-4 mr-1.5" /> Book Theater
-                              </Button>
-                            }
                           />
                         </td>
                       </tr>
                     ) : (
-                      bookings.map((bk) => (
+                      otPagination.paginatedItems.map((bk) => (
                         <tr key={bk.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                           <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{bk.booking_number}</td>
                           <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
@@ -863,49 +994,119 @@ export default function OperationsPage() {
                               {bk.status.toUpperCase()}
                             </Badge>
                           </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button variant="outline" size="xs" onClick={() => window.print()} title="Print Surgical Schedule">
+                              Print
+                            </Button>
+                          </td>
                         </tr>
                       ))
                     )}
                   </tbody>
                 </table>
               </div>
+
+              <Pagination
+                page={otPagination.page}
+                totalPages={otPagination.totalPages}
+                total={otPagination.total}
+                limit={otPagination.limit}
+                onPageChange={otPagination.setPage}
+                onLimitChange={otPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </Card>
           </div>
         )}
 
         {/* Tab 5: Services Catalogue */}
         {activeTab === 'services' && (
-          services.length === 0 ? (
-            <EmptyState
-              icon={Activity}
-              title="No clinical services configured yet"
-              description="Configure your clinic's outpatient consultation and nursing procedure catalogue."
-              action={
-                <Button variant="primary" size="md" onClick={() => setIsAddServiceModalOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1.5" /> Add First Service
-                </Button>
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {services.map((s) => (
-                <Card key={s.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-colors">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="font-mono text-[10px] bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
-                      {s.service_code}
-                    </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">Rs. {parseFloat(s.charge).toFixed(2)}</span>
-                  </div>
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{s.service_name}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{s.description || 'Clinical nursing procedure'}</p>
-                  <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 flex justify-between items-center text-xs">
-                    <span className="text-slate-400 dark:text-slate-500">Department:</span>
-                    <span className="font-medium text-slate-700 dark:text-slate-300">{s.department}</span>
-                  </div>
-                </Card>
-              ))}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={srvSearch}
+                onChange={(e) => setSrvSearch(e.target.value)}
+                placeholder="Search services catalogue by code, service name, or department..."
+                className="flex-1 w-full"
+              />
+              <Button variant="primary" size="sm" onClick={() => setIsAddServiceModalOpen(true)}>
+                <Plus className="w-4 h-4 mr-1.5" /> Add Service
+              </Button>
             </div>
-          )
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Service Code</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Service Name</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Department</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Scope / Description</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Base Price</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {srvPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-8">
+                          <EmptyState
+                            icon={Activity}
+                            title="No clinical services found"
+                            description="Configure outpatient consultation and nursing procedure catalogue."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      srvPagination.paginatedItems.map((s) => (
+                        <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">
+                            {s.service_code}
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
+                            {s.service_name}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                            {s.department}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">
+                            {s.description || 'Clinical nursing procedure'}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {formatPKR(parseFloat(s.charge || 0))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => {
+                                setReqForm({ ...reqForm, service_id: s.id });
+                                setIsRequestModalOpen(true);
+                              }}
+                              title="Create Procedure Request"
+                            >
+                              Request
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={srvPagination.page}
+                totalPages={srvPagination.totalPages}
+                total={srvPagination.total}
+                limit={srvPagination.limit}
+                onPageChange={srvPagination.setPage}
+                onLimitChange={srvPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Modal: Request Procedure */}

@@ -1,8 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Ticket, UserCheck, PhoneCall, CheckCircle2, AlertTriangle, Printer, Clock } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner, SearchableSelect, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -18,6 +18,9 @@ export default function ReceptionQueuePage() {
   const [formData, setFormData] = useState({ patient_id: '', doctor_id: '', department: 'General OPD', priority: 'normal' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+
 
   const fetchQueues = async () => {
     try {
@@ -76,6 +79,31 @@ export default function ReceptionQueuePage() {
   const withDoctorList = queues.filter(q => q.status === 'with_doctor');
   const completedList = queues.filter(q => q.status === 'completed');
 
+  const filteredQueues = useMemo(() => {
+    return queues.filter(q => {
+      const query = search.toLowerCase();
+      const matchSearch = !search ||
+        (q.token_number && q.token_number.toLowerCase().includes(query)) ||
+        (q.patient_name && q.patient_name.toLowerCase().includes(query)) ||
+        (q.mrn && q.mrn.toLowerCase().includes(query)) ||
+        (q.doctor_name && q.doctor_name.toLowerCase().includes(query));
+
+      const matchStatus = statusFilter === 'ALL' || q.status === statusFilter;
+      return matchSearch && matchStatus;
+    });
+  }, [queues, search, statusFilter]);
+
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    total,
+    totalPages,
+    paginatedItems: paginatedQueues,
+  } = usePagination(filteredQueues, 25);
+
+
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -123,6 +151,30 @@ export default function ReceptionQueuePage() {
           </div>
         </div>
 
+
+        {/* Search & Filter Bar */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+          <SearchInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search queue by token #, patient name, MRN, doctor..."
+            className="flex-1 w-full"
+          />
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+            aria-label="Filter by queue status"
+          >
+            <option value="ALL">All Queue Statuses</option>
+            <option value="waiting">Waiting</option>
+            <option value="calling">Calling</option>
+            <option value="with_doctor">With Doctor</option>
+            <option value="completed">Completed</option>
+            <option value="hold">On Hold</option>
+          </select>
+        </div>
+
         {/* Queue Table */}
         <Card title={`Active Queue (${queues.length} total today)`} noPadding>
           <div className="overflow-x-auto">
@@ -137,9 +189,9 @@ export default function ReceptionQueuePage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr><td colSpan="7" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
-                ) : queues.length === 0 ? (
+                ) : paginatedQueues.length === 0 ? (
                   <tr><td colSpan="7"><EmptyState icon={Ticket} title="No patients in queue" description="Check-in a patient to issue their first token." /></td></tr>
-                ) : queues.map((q) => (
+                ) : paginatedQueues.map((q) => (
                   <tr key={q.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3 font-mono text-lg font-extrabold text-teal-700 dark:text-[#087F8C]">{q.token_number}</td>
                     <td className="px-4 py-3">
@@ -174,6 +226,17 @@ export default function ReceptionQueuePage() {
               </tbody>
             </table>
           </div>
+
+          {/* Unified Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            limits={[10, 25, 50, 100]}
+          />
         </Card>
 
         {/* Check-in Modal */}

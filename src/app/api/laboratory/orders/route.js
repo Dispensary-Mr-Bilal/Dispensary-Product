@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -17,8 +18,40 @@ export async function GET(request) {
   const status = searchParams.get('status');
   const patientId = searchParams.get('patientId');
   const date = searchParams.get('date');
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (status) {
+      whereClause += ` AND lo.status = ?`;
+      params.push(status);
+    }
+    if (patientId) {
+      whereClause += ` AND lo.patient_id = ?`;
+      params.push(patientId);
+    }
+    if (date) {
+      whereClause += ` AND lo.order_date = ?`;
+      params.push(date);
+    }
+    if (search) {
+      whereClause += ` AND (lo.order_number LIKE ? OR p.mrn LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR d.full_name LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM lab_orders lo JOIN patients p ON lo.patient_id = p.id LEFT JOIN doctors d ON lo.doctor_id = d.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT lo.*,
              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.gender, p.dob, p.phone as patient_phone,
@@ -26,26 +59,17 @@ export async function GET(request) {
       FROM lab_orders lo
       JOIN patients p ON lo.patient_id = p.id
       LEFT JOIN doctors d ON lo.doctor_id = d.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY lo.id DESC
     `;
-    const params = [];
 
-    if (status) {
-      sql += ` AND lo.status = ?`;
-      params.push(status);
-    }
-    if (patientId) {
-      sql += ` AND lo.patient_id = ?`;
-      params.push(patientId);
-    }
-    if (date) {
-      sql += ` AND lo.order_date = ?`;
-      params.push(date);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` ORDER BY lo.id DESC`;
-
-    const orders = await query(sql, params);
+    const orders = await query(sql, dataParams);
 
     for (const ord of orders) {
       ord.items = await query(
@@ -57,7 +81,7 @@ export async function GET(request) {
       );
     }
 
-    return apiSuccess(orders);
+    return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch lab orders error:', err);
     return apiError(err.message, 500);

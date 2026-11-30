@@ -1,11 +1,11 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
-  Calendar, FileText, Printer, AlertCircle, Fingerprint 
+  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -18,10 +18,19 @@ export default function HRPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('employees');
 
+  // Filters
+  const [empSearch, setEmpSearch] = useState('');
+  const [empDept, setEmpDept] = useState('ALL');
+  const [empStatus, setEmpStatus] = useState('ALL');
+  const [attSearch, setAttSearch] = useState('');
+  const [prSearch, setPrSearch] = useState('');
+
   // Modals
   const [isAddEmpModalOpen, setIsAddEmpModalOpen] = useState(false);
+  const [isEditEmpModalOpen, setIsEditEmpModalOpen] = useState(false);
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState(null);
+  const [editingEmployee, setEditingEmployee] = useState(null);
 
   // Employee Form
   const [empForm, setEmpForm] = useState({
@@ -34,6 +43,20 @@ export default function HRPage() {
     phone: '',
     email: '',
     cnic: '',
+  });
+
+  // Edit Employee Form
+  const [editEmpForm, setEditEmpForm] = useState({
+    first_name: '',
+    last_name: '',
+    designation: '',
+    department: '',
+    hire_date: '',
+    basic_salary: 0,
+    phone: '',
+    email: '',
+    cnic: '',
+    status: 'active',
   });
 
   // Attendance Form
@@ -95,12 +118,82 @@ export default function HRPage() {
         setError(json.message || 'Failed to onboard employee');
       } else {
         setIsAddEmpModalOpen(false);
+        setSuccessMsg('Staff member onboarded successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       }
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleOpenEdit = (emp) => {
+    setEditingEmployee(emp);
+    setEditEmpForm({
+      first_name: emp.first_name || '',
+      last_name: emp.last_name || '',
+      designation: emp.designation || '',
+      department: emp.department || 'Nursing',
+      hire_date: emp.hire_date || '',
+      basic_salary: parseFloat(emp.basic_salary || 0),
+      phone: emp.phone || '',
+      email: emp.email || '',
+      cnic: emp.cnic || '',
+      status: emp.status || 'active',
+    });
+    setError('');
+    setIsEditEmpModalOpen(true);
+  };
+
+  const handleUpdateEmployee = async (e) => {
+    e.preventDefault();
+    if (!editingEmployee) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingEmployee.id,
+          ...editEmpForm,
+          basic_salary: parseFloat(editEmpForm.basic_salary),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update employee');
+      } else {
+        setIsEditEmpModalOpen(false);
+        setEditingEmployee(null);
+        setSuccessMsg('Employee record updated successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchHRData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTerminateEmployee = async (emp) => {
+    if (!window.confirm(`Are you sure you want to terminate / deactivate ${emp.first_name} ${emp.last_name}?`)) return;
+
+    try {
+      const res = await fetch(`/api/hr/employees?id=${emp.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (json.success) {
+        setSuccessMsg(`Employee ${emp.first_name} ${emp.last_name} marked as terminated.`);
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchHRData();
+      } else {
+        alert(json.message || 'Failed to terminate employee');
+      }
+    } catch (err) {
+      alert('Termination error: ' + err.message);
     }
   };
 
@@ -122,6 +215,8 @@ export default function HRPage() {
         setError(json.message || 'Failed to log attendance');
       } else {
         setIsAttendanceModalOpen(false);
+        setSuccessMsg('Attendance record logged.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       }
     } catch (err) {
@@ -143,6 +238,7 @@ export default function HRPage() {
       const json = await res.json();
       if (json.success) {
         setSuccessMsg(`Monthly payroll calculated for period ${curMonth}/${curYear}`);
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       }
     } catch (err) {
@@ -162,12 +258,58 @@ export default function HRPage() {
       const json = await res.json();
       if (json.success) {
         setSuccessMsg(`Payroll disbursed! Payout posted to accounting under ${json.data.journalEntry}`);
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       }
     } catch (err) {
       console.error('Error disbursing payroll:', err);
     }
   };
+
+  // Filtered employees
+  const filteredEmployees = useMemo(() => {
+    return employees.filter(emp => {
+      const q = empSearch.toLowerCase();
+      const matchSearch = !empSearch ||
+        (`${emp.first_name} ${emp.last_name}`.toLowerCase().includes(q)) ||
+        (emp.employee_code && emp.employee_code.toLowerCase().includes(q)) ||
+        (emp.designation && emp.designation.toLowerCase().includes(q)) ||
+        (emp.phone && emp.phone.toLowerCase().includes(q)) ||
+        (emp.cnic && emp.cnic.toLowerCase().includes(q));
+
+      const matchDept = empDept === 'ALL' || emp.department === empDept;
+      const matchStatus = empStatus === 'ALL' || emp.status === empStatus;
+
+      return matchSearch && matchDept && matchStatus;
+    });
+  }, [employees, empSearch, empDept, empStatus]);
+
+  // Filtered attendance
+  const filteredAttendance = useMemo(() => {
+    return attendance.filter(att => {
+      const q = attSearch.toLowerCase();
+      return !attSearch ||
+        (`${att.first_name} ${att.last_name}`.toLowerCase().includes(q)) ||
+        (att.employee_code && att.employee_code.toLowerCase().includes(q)) ||
+        (att.designation && att.designation.toLowerCase().includes(q));
+    });
+  }, [attendance, attSearch]);
+
+  // Filtered payroll
+  const filteredPayroll = useMemo(() => {
+    return payrolls.filter(pr => {
+      const q = prSearch.toLowerCase();
+      return !prSearch ||
+        (pr.payroll_number && pr.payroll_number.toLowerCase().includes(q)) ||
+        (`${pr.first_name} ${pr.last_name}`.toLowerCase().includes(q)) ||
+        (pr.designation && pr.designation.toLowerCase().includes(q));
+    });
+  }, [payrolls, prSearch]);
+
+  // Pagination hooks
+  const empPagination = usePagination(filteredEmployees, 25);
+  const attPagination = usePagination(filteredAttendance, 25);
+  const prPagination = usePagination(filteredPayroll, 25);
 
   const tabs = [
     { id: 'employees', label: 'Staff Directory', badge: employees.length || undefined },
@@ -181,11 +323,11 @@ export default function HRPage() {
         <PageHeader
           title="Human Resources, Attendance & Payroll"
           subtitle="Workflow F: Staff directory, biometric verification, overtime rules and automated payroll disbursements"
-          breadcrumb="Operations / HR & Payroll"
+          breadcrumb={['Operations', 'HR & Payroll']}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
-                <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C] dark:text-[#087F8C]" /> Log Attendance
+                <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C]" /> Log Attendance
               </Button>
               <Button variant="secondary" size="md" onClick={handleGeneratePayroll}>
                 <DollarSign className="w-4 h-4 mr-1" /> Calculate Monthly Payroll
@@ -198,7 +340,7 @@ export default function HRPage() {
         />
 
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium">
+          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -206,110 +348,288 @@ export default function HRPage() {
 
         <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
-        {/* Tab 1: Employees */}
+        {/* Tab 1: Staff Directory */}
         {activeTab === 'employees' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {loading ? (
-              <div className="col-span-full py-12 flex justify-center">
-                <LoadingSpinner text="Loading staff directory..." />
+          <div className="space-y-4">
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={empSearch}
+                onChange={(e) => setEmpSearch(e.target.value)}
+                placeholder="Search staff by Name, Employee Code, Phone, CNIC..."
+                className="flex-1 w-full"
+              />
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <select
+                  value={empDept}
+                  onChange={(e) => setEmpDept(e.target.value)}
+                  className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+                  aria-label="Filter by department"
+                >
+                  <option value="ALL">All Departments</option>
+                  <option value="Nursing">Nursing</option>
+                  <option value="Pharmacy">Pharmacy</option>
+                  <option value="Laboratory">Laboratory</option>
+                  <option value="Reception & Front Desk">Reception & Front Desk</option>
+                  <option value="Administration">Administration</option>
+                  <option value="Housekeeping & Facility">Housekeeping & Facility</option>
+                </select>
+
+                <select
+                  value={empStatus}
+                  onChange={(e) => setEmpStatus(e.target.value)}
+                  className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+                  aria-label="Filter by status"
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="terminated">Terminated</option>
+                </select>
               </div>
-            ) : employees.length === 0 ? (
-              <div className="col-span-full">
-                <Card>
-                  <EmptyState
-                    icon={Users}
-                    title="No employees registered yet"
-                    description="Click 'Onboard Employee' above to register clinic staff members."
-                    action={
-                      <Button variant="primary" size="sm" onClick={() => setIsAddEmpModalOpen(true)}>
-                        <Plus className="w-4 h-4 mr-1" /> Onboard Employee
-                      </Button>
-                    }
-                  />
-                </Card>
+            </div>
+
+            {/* Staff Table */}
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold">
+                      <th className="px-4 py-3 uppercase tracking-wider">Employee</th>
+                      <th className="px-4 py-3 uppercase tracking-wider">Designation & Department</th>
+                      <th className="px-4 py-3 uppercase tracking-wider">Contact</th>
+                      <th className="px-4 py-3 uppercase tracking-wider">Hire Date</th>
+                      <th className="px-4 py-3 uppercase tracking-wider font-mono">Basic Salary</th>
+                      <th className="px-4 py-3 uppercase tracking-wider">Status</th>
+                      <th className="px-4 py-3 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="7" className="py-16 text-center">
+                          <LoadingSpinner size="lg" className="mx-auto" />
+                          <p className="text-xs text-slate-400 mt-2">Loading staff records...</p>
+                        </td>
+                      </tr>
+                    ) : empPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="7">
+                          <EmptyState
+                            icon={Users}
+                            title="No staff members found"
+                            description={empSearch || empDept !== 'ALL' || empStatus !== 'ALL' ? 'No staff match the active filters.' : 'Click "Onboard Employee" to register staff members.'}
+                            action={
+                              !empSearch && empDept === 'ALL' && empStatus === 'ALL' && (
+                                <Button variant="primary" size="sm" onClick={() => setIsAddEmpModalOpen(true)}>
+                                  <Plus className="w-4 h-4 mr-1" /> Onboard Employee
+                                </Button>
+                              )
+                            }
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      empPagination.paginatedItems.map((emp) => {
+                        const isActive = emp.status === 'active';
+                        return (
+                          <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] shrink-0 font-bold text-xs">
+                                  {emp.first_name[0]}{emp.last_name[0]}
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{emp.first_name} {emp.last_name}</span>
+                                    <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-bold">{emp.employee_code}</span>
+                                  </div>
+                                  {emp.cnic && <span className="font-mono text-[10px] text-slate-400 block mt-0.5">CNIC: {emp.cnic}</span>}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 block text-xs">{emp.designation}</span>
+                              <span className="text-[11px] text-teal-700 dark:text-[#087F8C] font-medium">{emp.department}</span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                                <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-slate-400" />{emp.phone}</div>
+                                {emp.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3 text-slate-400" />{emp.email}</div>}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 text-xs">
+                              {emp.hire_date || 'N/A'}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                              {formatPKR(parseFloat(emp.basic_salary || 0))}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Badge variant={isActive ? 'success' : emp.status === 'on_leave' ? 'warning' : 'neutral'}>
+                                {emp.status ? emp.status.replace(/_/g, ' ') : 'active'}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setAttForm(prev => ({ ...prev, employee_id: emp.id }));
+                                    setIsAttendanceModalOpen(true);
+                                  }}
+                                  title="Log attendance for this employee"
+                                >
+                                  <Clock className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Attend
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleOpenEdit(emp)}
+                                  title="Edit staff record"
+                                >
+                                  <Edit className="w-3.5 h-3.5 mr-1" /> Edit
+                                </Button>
+                                {isActive && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleTerminateEmployee(emp)}
+                                    title="Terminate / Deactivate staff"
+                                    className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
-            ) : (
-              employees.map((emp) => (
-                <Card key={emp.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-colors">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="font-mono text-[10px] bg-slate-100 dark:bg-[#0E1B33] text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded font-bold">
-                      {emp.employee_code}
-                    </span>
-                    <Badge variant={emp.status === 'active' ? 'success' : 'default'}>
-                      {emp.status}
-                    </Badge>
-                  </div>
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{emp.first_name} {emp.last_name}</h3>
-                  <p className="text-xs text-teal-700 dark:text-[#087F8C] font-medium">{emp.designation} • {emp.department}</p>
-                  <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 text-xs space-y-1 text-slate-600 dark:text-slate-400">
-                    <p>Phone: <strong className="text-slate-800 dark:text-slate-200">{emp.phone}</strong></p>
-                    <p>Hire Date: <strong className="text-slate-800 dark:text-slate-200">{emp.hire_date}</strong></p>
-                    <p>Basic Salary: <strong className="text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(emp.basic_salary).toFixed(2)}</strong></p>
-                  </div>
-                </Card>
-              ))
-            )}
+
+              {/* Unified Pagination */}
+              <Pagination
+                page={empPagination.page}
+                totalPages={empPagination.totalPages}
+                total={empPagination.total}
+                limit={empPagination.limit}
+                onPageChange={empPagination.setPage}
+                onLimitChange={empPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           </div>
         )}
 
         {/* Tab 2: Attendance */}
         {activeTab === 'attendance' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Employee</th>
-                    <th className="py-3 px-4">Designation</th>
-                    <th className="py-3 px-4">Clock In</th>
-                    <th className="py-3 px-4">Clock Out</th>
-                    <th className="py-3 px-4 text-center">Total Hours</th>
-                    <th className="py-3 px-4">Verification</th>
-                    <th className="py-3 px-4 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {attendance.length === 0 ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={attSearch}
+                onChange={(e) => setAttSearch(e.target.value)}
+                placeholder="Search attendance by employee name or code..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="7" className="py-6">
-                        <EmptyState icon={Clock} title="No attendance logged today" description="Click 'Log Attendance' to log staff clock-in." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">Employee</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Designation</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Clock In</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Clock Out</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Total Hours</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Verification</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : (
-                    attendance.map((att) => (
-                      <tr key={att.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{att.first_name} {att.last_name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{att.employee_code}</span>
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{att.designation} ({att.department})</td>
-                        <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200">{att.clock_in || '-'}</td>
-                        <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{att.clock_out || '-'}</td>
-                        <td className="py-2.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200 font-mono">{att.total_hours} hrs</td>
-                        <td className="py-2.5 px-4 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#087F8C]">
-                          {att.verification_method}
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <Badge variant={att.status === 'present' ? 'success' : 'warning'}>
-                            {att.status}
-                          </Badge>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {attPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-8">
+                          <EmptyState icon={Clock} title="No attendance logged today" description="Click 'Log Attendance' to log staff clock-in." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : (
+                      attPagination.paginatedItems.map((att) => (
+                        <tr key={att.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{att.first_name} {att.last_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{att.employee_code}</span>
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{att.designation} ({att.department})</td>
+                          <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200">{att.clock_in || '-'}</td>
+                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{att.clock_out || '-'}</td>
+                          <td className="py-2.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200 font-mono">{att.total_hours} hrs</td>
+                          <td className="py-2.5 px-4 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#087F8C]">
+                            {att.verification_method}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Badge variant={att.status === 'present' ? 'success' : 'warning'}>
+                              {att.status}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => {
+                                setAttForm({
+                                  employee_id: att.employee_id,
+                                  attendance_date: att.attendance_date,
+                                  clock_in: att.clock_in,
+                                  clock_out: new Date().toTimeString().slice(0, 5),
+                                  status: 'present',
+                                  verification_method: 'manual',
+                                  notes: 'Clocked out via attendance roster',
+                                });
+                                setIsAttendanceModalOpen(true);
+                              }}
+                              title="Clock Out / Update Attendance"
+                            >
+                              Clock Out
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={attPagination.page}
+                totalPages={attPagination.totalPages}
+                total={attPagination.total}
+                limit={attPagination.limit}
+                onPageChange={attPagination.setPage}
+                onLimitChange={attPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* Tab 3: Payroll */}
         {activeTab === 'payroll' && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-center gap-3 bg-white dark:bg-[#0E1B33]/80 p-3 rounded-xl border border-slate-200 dark:border-navy-700">
-              <span className="text-xs text-slate-600 dark:text-slate-400">
-                Total Payroll Records: <strong className="text-slate-900 dark:text-slate-100">{payrolls.length}</strong>
-              </span>
+              <SearchInput
+                value={prSearch}
+                onChange={(e) => setPrSearch(e.target.value)}
+                placeholder="Search payroll by number or employee..."
+                className="w-full sm:w-72"
+              />
               <Button variant="primary" size="sm" onClick={handleDisbursePayroll}>
                 Disburse & Post All Approved Payroll to Accounting
               </Button>
@@ -320,26 +640,26 @@ export default function HRPage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4">Payroll #</th>
-                      <th className="py-3 px-4">Period</th>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4 text-right">Basic Salary</th>
-                      <th className="py-3 px-4 text-right">Allowances</th>
-                      <th className="py-3 px-4 text-right">Deductions</th>
-                      <th className="py-3 px-4 text-right">Net Payout</th>
-                      <th className="py-3 px-4 text-center">Status</th>
-                      <th className="py-3 px-4 text-right">Payslip</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Payroll #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Period</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Employee</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Basic Salary</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Allowances</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Deductions</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Net Payout</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {payrolls.length === 0 ? (
+                    {prPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="9" className="py-6">
+                        <td colSpan="9" className="py-8">
                           <EmptyState icon={DollarSign} title="No payroll calculated yet" description="Click 'Calculate Monthly Payroll' above to calculate." />
                         </td>
                       </tr>
                     ) : (
-                      payrolls.map((pr) => (
+                      prPagination.paginatedItems.map((pr) => (
                         <tr key={pr.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                           <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{pr.payroll_number}</td>
                           <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{pr.month}/{pr.year}</td>
@@ -347,16 +667,16 @@ export default function HRPage() {
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{pr.first_name} {pr.last_name}</span>
                             <span className="text-[10px] text-slate-400">{pr.designation}</span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(pr.basic_salary).toFixed(2)}</td>
-                          <td className="py-2.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400">+${parseFloat(pr.allowances || 0).toFixed(2)}</td>
-                          <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">-${parseFloat(pr.deductions || 0).toFixed(2)}</td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(pr.net_salary).toFixed(2)}</td>
+                          <td className="py-2.5 px-4 text-right font-mono">{formatPKR(parseFloat(pr.basic_salary))}</td>
+                          <td className="py-2.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400">+{formatPKR(parseFloat(pr.allowances || 0))}</td>
+                          <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">-{formatPKR(parseFloat(pr.deductions || 0))}</td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatPKR(parseFloat(pr.net_salary))}</td>
                           <td className="py-2.5 px-4 text-center">
                             <Badge variant={pr.status === 'paid' ? 'success' : 'warning'}>{pr.status}</Badge>
                           </td>
                           <td className="py-2.5 px-4 text-right">
-                            <Button variant="outline" size="sm" onClick={() => setSelectedPayslip(pr)}>
-                              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+                            <Button variant="outline" size="sm" onClick={() => setSelectedPayslip(pr)} title="View & Print Payslip">
+                              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 mr-1" /> Slip
                             </Button>
                           </td>
                         </tr>
@@ -365,6 +685,16 @@ export default function HRPage() {
                   </tbody>
                 </table>
               </div>
+
+              <Pagination
+                page={prPagination.page}
+                totalPages={prPagination.totalPages}
+                total={prPagination.total}
+                limit={prPagination.limit}
+                onPageChange={prPagination.setPage}
+                onLimitChange={prPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
             </Card>
           </div>
         )}
@@ -440,7 +770,7 @@ export default function HRPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className={labelCls}>Basic Monthly Salary (Rs.) *</label>
                 <input
@@ -460,7 +790,17 @@ export default function HRPage() {
                   required
                   value={empForm.phone}
                   onChange={(e) => setEmpForm({ ...empForm, phone: e.target.value })}
-                  placeholder="+1 (555) 0182"
+                  placeholder="+92 300 1234567"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>CNIC / National ID</label>
+                <input
+                  type="text"
+                  value={empForm.cnic}
+                  onChange={(e) => setEmpForm({ ...empForm, cnic: e.target.value })}
+                  placeholder="42101-1234567-1"
                   className={inputCls}
                 />
               </div>
@@ -475,7 +815,121 @@ export default function HRPage() {
           </form>
         </Modal>
 
-        {/* 2. Log Attendance Modal */}
+        {/* 2. Edit Employee Modal */}
+        <Modal
+          isOpen={isEditEmpModalOpen}
+          onClose={() => { setIsEditEmpModalOpen(false); setEditingEmployee(null); }}
+          title={editingEmployee ? `Edit Staff — ${editingEmployee.first_name} ${editingEmployee.last_name}` : 'Edit Employee'}
+          size="lg"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleUpdateEmployee} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>First Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.first_name}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, first_name: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Last Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.last_name}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, last_name: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Designation *</label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.designation}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, designation: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Department *</label>
+                <SearchableSelect
+                  value={editEmpForm.department}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, department: e.target.value })}
+                  placeholder="Select Department"
+                  searchPlaceholder="Search departments..."
+                  required
+                >
+                  <option value="Nursing">Nursing</option>
+                  <option value="Pharmacy">Pharmacy</option>
+                  <option value="Laboratory">Laboratory</option>
+                  <option value="Reception & Front Desk">Reception & Front Desk</option>
+                  <option value="Administration">Administration</option>
+                  <option value="Housekeeping & Facility">Housekeeping & Facility</option>
+                </SearchableSelect>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Basic Monthly Salary (Rs.) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={editEmpForm.basic_salary}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, basic_salary: e.target.value })}
+                  className={`${inputCls} font-bold`}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Phone Number *</label>
+                <input
+                  type="text"
+                  required
+                  value={editEmpForm.phone}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, phone: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Status</label>
+                <select
+                  value={editEmpForm.status}
+                  onChange={(e) => setEditEmpForm({ ...editEmpForm, status: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="terminated">Terminated</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" onClick={() => { setIsEditEmpModalOpen(false); setEditingEmployee(null); }}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>
+                Update Staff Record
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* 3. Log Attendance Modal */}
         <Modal
           isOpen={isAttendanceModalOpen}
           onClose={() => setIsAttendanceModalOpen(false)}
@@ -545,7 +999,7 @@ export default function HRPage() {
           </form>
         </Modal>
 
-        {/* 3. Payslip Print Modal */}
+        {/* 4. Payslip Print Modal */}
         <Modal
           isOpen={!!selectedPayslip}
           onClose={() => setSelectedPayslip(null)}
@@ -571,19 +1025,19 @@ export default function HRPage() {
                 <div className="border-y border-slate-200 dark:border-navy-700 py-2 space-y-1">
                   <div className="flex justify-between">
                     <span>Basic Salary:</span>
-                    <span className="font-mono font-bold">Rs. {parseFloat(selectedPayslip.basic_salary).toFixed(2)}</span>
+                    <span className="font-mono font-bold">{formatPKR(parseFloat(selectedPayslip.basic_salary))}</span>
                   </div>
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                     <span>Allowances:</span>
-                    <span className="font-mono">+${parseFloat(selectedPayslip.allowances || 0).toFixed(2)}</span>
+                    <span className="font-mono">+{formatPKR(parseFloat(selectedPayslip.allowances || 0))}</span>
                   </div>
                   <div className="flex justify-between text-rose-600 dark:text-rose-400">
                     <span>Deductions:</span>
-                    <span className="font-mono">-${parseFloat(selectedPayslip.deductions || 0).toFixed(2)}</span>
+                    <span className="font-mono">-{formatPKR(parseFloat(selectedPayslip.deductions || 0))}</span>
                   </div>
                   <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-slate-100 border-t border-slate-200 dark:border-navy-700 pt-1">
                     <span>Net Take-home Payout:</span>
-                    <span className="font-mono">Rs. {parseFloat(selectedPayslip.net_salary).toFixed(2)}</span>
+                    <span className="font-mono">{formatPKR(parseFloat(selectedPayslip.net_salary))}</span>
                   </div>
                 </div>
                 <div className="pt-4 text-center text-[10px] text-slate-400">

@@ -1,10 +1,10 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge
+  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -15,9 +15,20 @@ export default function PatientsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingPatient, setEditingPatient] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
+    phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
+    guardian_name: '', guardian_phone: '', emergency_contact_name: '',
+    emergency_contact_phone: '', referral_source: 'Walk-in',
+    allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+  });
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [patientDetails, setPatientDetails] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
@@ -42,18 +53,19 @@ export default function PatientsPage() {
   const fetchPatients = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=15`);
+      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}`);
       const json = await res.json();
       if (json.success) {
         setPatients(json.data.patients || []);
         setTotalPages(json.data.pagination?.totalPages || 1);
+        setTotal(json.data.pagination?.total || 0);
       }
     } catch (err) {
       console.error('Error fetching patients:', err);
     } finally {
       setLoading(false);
     }
-  }, [search, page]);
+  }, [search, page, limit]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
 
@@ -124,7 +136,69 @@ export default function PatientsPage() {
     }
   };
 
+
+  const handleOpenEdit = async (patient) => {
+    setEditingPatient(patient);
+    setFormError('');
+    try {
+      const res = await fetch(`/api/patients/${patient.id}`);
+      const json = await res.json();
+      const p = json.data?.patient || patient;
+      setEditFormData({
+        first_name: p.first_name || '',
+        last_name: p.last_name || '',
+        gender: p.gender || 'Male',
+        dob: p.dob || '1990-01-01',
+        phone: p.phone || '',
+        cnic: p.cnic || '',
+        email: p.email || '',
+        address: p.address || '',
+        city: p.city || 'Local',
+        blood_group: p.blood_group || 'O+',
+        guardian_name: p.guardian_name || '',
+        guardian_phone: p.guardian_phone || '',
+        emergency_contact_name: p.emergency_contact_name || '',
+        emergency_contact_phone: p.emergency_contact_phone || '',
+        referral_source: p.referral_source || 'Walk-in',
+        allergies: p.allergies || '',
+        chronic_conditions: p.chronic_conditions || '',
+        notes: p.notes || '',
+        consent_agreed: true,
+      });
+      setIsEditModalOpen(true);
+    } catch (err) {
+      console.error('Error fetching patient for edit:', err);
+    }
+  };
+
+  const handleUpdatePatient = async (e) => {
+    e.preventDefault();
+    if (!editingPatient) return;
+    setFormError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/patients/${editingPatient.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editFormData),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFormError(json.message || 'Failed to update patient profile');
+        return;
+      }
+      setIsEditModalOpen(false);
+      setEditingPatient(null);
+      fetchPatients();
+    } catch (err) {
+      setFormError('Update error: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const setF = (key, val) => setFormData(prev => ({ ...prev, [key]: val }));
+  const setEF = (key, val) => setEditFormData(prev => ({ ...prev, [key]: val }));
 
   return (
     <AppLayout>
@@ -208,8 +282,11 @@ export default function PatientsPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button variant="outline" size="sm" onClick={() => handleOpenDetails(p)}>
-                          <Eye className="w-3 h-3" /> View
+                        <Button variant="outline" size="sm" onClick={() => handleOpenDetails(p)} title="View clinical chart">
+                          <Eye className="w-3 h-3 mr-0.5" /> View
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => handleOpenEdit(p)} title="Edit patient profile">
+                          <Edit className="w-3 h-3 mr-0.5" /> Edit
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setPrintCardPatient(p)} title="Print Patient Card">
                           <Printer className="w-3.5 h-3.5" />
@@ -221,16 +298,16 @@ export default function PatientsPage() {
               </tbody>
             </table>
           </div>
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-navy-800 flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Page {page} of {totalPages}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
-                <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
-              </div>
-            </div>
-          )}
+          {/* Unified Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={(l) => { setLimit(l); setPage(1); }}
+            limits={[10, 25, 50, 100]}
+          />
         </Card>
 
         {/* Register Patient Modal */}
@@ -483,6 +560,56 @@ export default function PatientsPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Edit Patient Modal */}
+        <Modal
+          isOpen={isEditModalOpen}
+          onClose={() => { setIsEditModalOpen(false); setEditingPatient(null); setFormError(''); }}
+          title={editingPatient ? `Edit Patient Profile — ${editingPatient.mrn}` : 'Edit Patient'}
+          size="lg"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setIsEditModalOpen(false); setEditingPatient(null); }}>Cancel</Button>
+              <Button variant="primary" loading={submitting} onClick={handleUpdatePatient}>Save Changes</Button>
+            </>
+          }
+        >
+          {formError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" /><span>{formError}</span>
+            </div>
+          )}
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>First Name <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.first_name} onChange={(e) => setEF('first_name', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Last Name <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.last_name} onChange={(e) => setEF('last_name', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Gender <span className="text-rose-500">*</span></label>
+                <select value={editFormData.gender} onChange={(e) => setEF('gender', e.target.value)} className={inputCls}>
+                  <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>Date of Birth <span className="text-rose-500">*</span></label><input type="date" required value={editFormData.dob} onChange={(e) => setEF('dob', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Phone <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.phone} onChange={(e) => setEF('phone', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>CNIC / National ID</label><input type="text" value={editFormData.cnic} onChange={(e) => setEF('cnic', e.target.value)} className={inputCls} /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div><label className={labelCls}>Blood Group</label>
+                <select value={editFormData.blood_group} onChange={(e) => setEF('blood_group', e.target.value)} className={inputCls}>
+                  {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(bg => <option key={bg} value={bg}>{bg}</option>)}
+                </select>
+              </div>
+              <div><label className={labelCls}>Email</label><input type="email" value={editFormData.email} onChange={(e) => setEF('email', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>City</label><input type="text" value={editFormData.city} onChange={(e) => setEF('city', e.target.value)} className={inputCls} /></div>
+            </div>
+            <div><label className={labelCls}>Address</label><input type="text" value={editFormData.address} onChange={(e) => setEF('address', e.target.value)} className={inputCls} /></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label className={labelCls}>Known Allergies</label><input type="text" value={editFormData.allergies} onChange={(e) => setEF('allergies', e.target.value)} className={inputCls} placeholder="Penicillin, NSAIDs, etc." /></div>
+              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={editFormData.chronic_conditions} onChange={(e) => setEF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Hypertension, Type 2 Diabetes, etc." /></div>
+            </div>
+          </div>
         </Modal>
       </div>
     </AppLayout>

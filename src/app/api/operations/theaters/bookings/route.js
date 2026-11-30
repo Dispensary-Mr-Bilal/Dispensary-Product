@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,6 +16,34 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const theaterId = searchParams.get('theaterId');
     const status = searchParams.get('status');
+    const search = (searchParams.get('search') || '').trim();
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (theaterId) {
+      whereClause += ' AND tb.theater_id = ?';
+      params.push(theaterId);
+    }
+    if (status) {
+      whereClause += ' AND tb.status = ?';
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ' AND (tb.booking_number LIKE ? OR p.mrn LIKE ? OR CONCAT(p.first_name, \' \', p.last_name) LIKE ? OR ot.theater_name LIKE ? OR d.full_name LIKE ?)';
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM theater_bookings tb JOIN operation_theaters ot ON tb.theater_id = ot.id JOIN patients p ON tb.patient_id = p.id JOIN doctors d ON tb.doctor_id = d.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
 
     let sql = `
       SELECT tb.*,
@@ -25,23 +54,18 @@ export async function GET(request) {
       JOIN operation_theaters ot ON tb.theater_id = ot.id
       JOIN patients p ON tb.patient_id = p.id
       JOIN doctors d ON tb.doctor_id = d.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY tb.scheduled_start DESC
     `;
-    const params = [];
 
-    if (theaterId) {
-      sql += ' AND tb.theater_id = ?';
-      params.push(theaterId);
-    }
-    if (status) {
-      sql += ' AND tb.status = ?';
-      params.push(status);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ' LIMIT ? OFFSET ?';
+      dataParams.push(limit, offset);
     }
 
-    sql += ' ORDER BY tb.scheduled_start DESC';
-
-    const bookings = await query(sql, params);
-    return apiSuccess(bookings);
+    const bookings = await query(sql, dataParams);
+    return apiSuccess(bookings, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
       return apiSuccess([]);

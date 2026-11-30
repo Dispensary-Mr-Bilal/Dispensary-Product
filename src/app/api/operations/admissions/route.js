@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generateInvoiceNumber } from '@/lib/utilities';
 import { postInvoiceAccrualJournal } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -17,6 +18,34 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const patientId = searchParams.get('patientId');
+    const search = (searchParams.get('search') || '').trim();
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (status) {
+      whereClause += ' AND pa.status = ?';
+      params.push(status);
+    }
+    if (patientId) {
+      whereClause += ' AND pa.patient_id = ?';
+      params.push(patientId);
+    }
+    if (search) {
+      whereClause += ' AND (pa.admission_number LIKE ? OR p.mrn LIKE ? OR CONCAT(p.first_name, \' \', p.last_name) LIKE ? OR r.room_number LIKE ? OR b.bed_number LIKE ?)';
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM patient_admissions pa JOIN patients p ON pa.patient_id = p.id JOIN rooms r ON pa.room_id = r.id JOIN beds b ON pa.bed_id = b.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
 
     let sql = `
       SELECT pa.*,
@@ -32,22 +61,17 @@ export async function GET(request) {
       JOIN beds b ON pa.bed_id = b.id
       LEFT JOIN doctors d ON pa.doctor_id = d.id
       LEFT JOIN invoices inv ON pa.invoice_id = inv.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY pa.id DESC
     `;
-    const params = [];
 
-    if (status) {
-      sql += ' AND pa.status = ?';
-      params.push(status);
-    }
-    if (patientId) {
-      sql += ' AND pa.patient_id = ?';
-      params.push(patientId);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ' LIMIT ? OFFSET ?';
+      dataParams.push(limit, offset);
     }
 
-    sql += ' ORDER BY pa.id DESC';
-
-    const admissions = await query(sql, params);
+    const admissions = await query(sql, dataParams);
     if (admissions.length > 0) {
       const admIds = admissions.map(a => a.id);
       const placeholders = admIds.map(() => '?').join(',');
@@ -69,7 +93,7 @@ export async function GET(request) {
         adm.assignments = byAdm.get(adm.id) || [];
       }
     }
-    return apiSuccess(admissions);
+    return apiSuccess(admissions, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     if (err?.code === 'ER_NO_SUCH_TABLE' || err?.message?.includes("doesn't exist")) {
       return apiSuccess([]);

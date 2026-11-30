@@ -1,11 +1,11 @@
-﻿'use client';
-import { useState, useEffect, useCallback } from 'react';
+'use client';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   FlaskConical, CheckCircle2, AlertTriangle, 
   ShieldCheck, Printer, TestTube2, AlertCircle, Plus
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintLabReport } from '@/components/print/PrintTemplates';
 
@@ -16,6 +16,9 @@ export default function LaboratoryPage() {
   const [catalog, setCatalog] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('orders');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [catalogSearch, setCatalogSearch] = useState('');
+
 
   // Modals
   const [selectedOrderForAction, setSelectedOrderForAction] = useState(null);
@@ -190,6 +193,32 @@ export default function LaboratoryPage() {
     }
   };
 
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter(ord => {
+      const q = orderSearch.toLowerCase();
+      return !orderSearch ||
+        (ord.order_number && ord.order_number.toLowerCase().includes(q)) ||
+        (ord.patient_name && ord.patient_name.toLowerCase().includes(q)) ||
+        (ord.mrn && ord.mrn.toLowerCase().includes(q)) ||
+        (ord.status && ord.status.toLowerCase().includes(q));
+    });
+  }, [orders, orderSearch]);
+
+  const filteredCatalog = useMemo(() => {
+    return catalog.filter(t => {
+      const q = catalogSearch.toLowerCase();
+      return !catalogSearch ||
+        (t.test_code && t.test_code.toLowerCase().includes(q)) ||
+        (t.test_name && t.test_name.toLowerCase().includes(q)) ||
+        (t.category && t.category.toLowerCase().includes(q)) ||
+        (t.sample_type && t.sample_type.toLowerCase().includes(q));
+    });
+  }, [catalog, catalogSearch]);
+
+  const orderPagination = usePagination(filteredOrders, 25);
+  const catalogPagination = usePagination(filteredCatalog, 25);
+
   const tabs = [
     { id: 'orders', label: 'Diagnostic Orders', badge: orders.length || undefined },
     { id: 'catalog', label: 'Test Catalogue', badge: catalog.length || undefined },
@@ -212,131 +241,223 @@ export default function LaboratoryPage() {
         <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
         {activeTab === 'orders' ? (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Order #</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Patient Information</th>
-                    <th className="py-3 px-4">Investigative Tests Ordered</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Workflow Stages</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="Search diagnostic orders by order #, patient name, MRN, status..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="6" className="text-center py-10">
-                        <LoadingSpinner text="Loading diagnostic test orders..." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">Order #</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Date</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Investigative Tests Ordered</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Status</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Workflow Stages</th>
                     </tr>
-                  ) : orders.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" className="py-6">
-                        <EmptyState
-                          icon={FlaskConical}
-                          title="No laboratory orders requested yet"
-                          description="Orders are created during physician consultations or requested directly."
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    orders.map((ord) => (
-                      <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{ord.order_number}</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">{ord.order_date}</td>
-                        <td className="py-3 px-4">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 block">{ord.patient_name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{ord.mrn} • {ord.patient_phone}</span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex flex-wrap gap-1">
-                            {ord.items?.map((it) => (
-                              <span key={it.id} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0E1B33] text-[10px] font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-navy-700">
-                                {it.test_name}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge variant={
-                            ord.status === 'released' ? 'success' :
-                            ord.status === 'verified' ? 'primary' :
-                            ord.status === 'in_process' ? 'primary' :
-                            ord.status === 'sample_collected' ? 'warning' : 'default'
-                          }>
-                            {ord.status.replace('_', ' ')}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {ord.status === 'requested' && (
-                              <Button variant="primary" size="sm" onClick={() => handleCollectSample(ord.id)}>
-                                <TestTube2 className="w-3.5 h-3.5 mr-1" /> Collect Sample
-                              </Button>
-                            )}
-                            {(ord.status === 'sample_collected' || ord.status === 'in_process') && (
-                              <Button variant="outline" size="sm" onClick={() => handleOpenEnterResults(ord)}>
-                                Enter Results
-                              </Button>
-                            )}
-                            {ord.status === 'in_process' && (
-                              <Button variant="secondary" size="sm" onClick={() => handleVerify(ord.id)}>
-                                <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Verify
-                              </Button>
-                            )}
-                            {ord.status === 'verified' && (
-                              <Button variant="primary" size="sm" onClick={() => handleRelease(ord.id)}>
-                                Release Report
-                              </Button>
-                            )}
-                            {ord.status === 'released' && (
-                              <Button variant="outline" size="sm" onClick={() => setSelectedPrintOrder(ord)}>
-                                <Printer className="w-3.5 h-3.5 mr-1 text-[#087F8C] dark:text-[#087F8C]" /> Print Report
-                              </Button>
-                            )}
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="6" className="text-center py-10">
+                          <LoadingSpinner text="Loading diagnostic test orders..." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        ) : catalog.length === 0 ? (
-          <EmptyState
-            icon={FlaskConical}
-            title="No laboratory tests configured yet"
-            description="Configure your laboratory's diagnostic investigation catalogue, sample types, reference ranges, and pricing."
-            action={
-              <Button variant="primary" size="md" onClick={() => setIsAddTestModalOpen(true)}>
-                <Plus className="w-4 h-4 mr-1.5" /> Add First Lab Test
-              </Button>
-            }
-          />
+                    ) : orderPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-6">
+                          <EmptyState
+                            icon={FlaskConical}
+                            title="No laboratory orders requested yet"
+                            description="Clinical doctors can order investigations from consultations or direct admissions."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      orderPagination.paginatedItems.map((ord) => (
+                        <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{ord.order_number}</td>
+                          <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{new Date(ord.order_date).toLocaleDateString()}</td>
+                          <td className="py-3 px-4">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{ord.patient_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{ord.mrn}</span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap gap-1">
+                              {ord.items && ord.items.map((it, idx) => (
+                                <span key={idx} className="bg-slate-100 dark:bg-[#0E1B33] text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded text-[10px] border border-slate-200 dark:border-navy-700 font-medium">
+                                  {it.test_name}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <Badge variant={
+                              ord.status === 'released' ? 'success' :
+                              ord.status === 'verified' ? 'primary' :
+                              ord.status === 'in_process' ? 'warning' : 'neutral'
+                            }>
+                              {ord.status.replace(/_/g, ' ')}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {ord.status === 'requested' && (
+                                <Button variant="primary" size="sm" onClick={() => handleCollectSample(ord.id)}>
+                                  <TestTube2 className="w-3.5 h-3.5 mr-1" /> Collect Sample
+                                </Button>
+                              )}
+                              {(ord.status === 'sample_collected' || ord.status === 'in_process') && (
+                                <Button variant="outline" size="sm" onClick={() => handleOpenEnterResults(ord)}>
+                                  Enter Results
+                                </Button>
+                              )}
+                              {ord.status === 'in_process' && (
+                                <Button variant="secondary" size="sm" onClick={() => handleVerify(ord.id)}>
+                                  <ShieldCheck className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Verify
+                                </Button>
+                              )}
+                              {ord.status === 'verified' && (
+                                <Button variant="primary" size="sm" onClick={() => handleRelease(ord.id)}>
+                                  Release Report
+                                </Button>
+                              )}
+                              {ord.status === 'released' && (
+                                <Button variant="outline" size="sm" onClick={() => setSelectedPrintOrder(ord)}>
+                                  <Printer className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Print Report
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={orderPagination.page}
+                totalPages={orderPagination.totalPages}
+                total={orderPagination.total}
+                limit={orderPagination.limit}
+                onPageChange={orderPagination.setPage}
+                onLimitChange={orderPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         ) : (
-          /* Test Catalogue */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {catalog.map((t) => (
-              <Card key={t.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-colors">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="font-mono font-bold text-xs bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded">
-                    {t.test_code}
-                  </span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">Rs. {parseFloat(t.price).toFixed(2)}</span>
-                </div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{t.test_name}</h3>
-                <div className="space-y-1 text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-navy-800">
-                  <p>Category: <strong className="text-slate-700 dark:text-slate-300">{t.category}</strong></p>
-                  <p>Sample: <strong className="text-slate-700 dark:text-slate-300">{t.sample_type}</strong></p>
-                  <p>Normal: <span className="text-slate-600 dark:text-slate-400 font-mono">{t.normal_range}</span></p>
-                  <p>TAT: <strong>{t.turnaround_hours} hours</strong></p>
-                </div>
-              </Card>
-            ))}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search test catalogue by code, test name, category, sample type..."
+                className="flex-1 w-full"
+              />
+              <Button variant="primary" size="sm" onClick={() => setIsAddTestModalOpen(true)}>
+                <Plus className="w-4 h-4 mr-1.5" /> Add Lab Test
+              </Button>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3 px-4 uppercase tracking-wider">Test Code</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Investigation Name</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Sample Type</th>
+                      <th className="py-3 px-4 uppercase tracking-wider font-mono">Reference Range</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Turnaround</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Price</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {catalogPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-8">
+                          <EmptyState
+                            icon={FlaskConical}
+                            title="No laboratory tests found"
+                            description="Configure your laboratory diagnostic investigation catalogue and pricing."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      catalogPagination.paginatedItems.map((t) => (
+                        <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">
+                            {t.test_code}
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
+                            {t.test_name}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <Badge variant="primary">{t.category}</Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                            {t.sample_type}
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">
+                            {t.normal_range || 'Standard'}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                            {t.turnaround_hours} hours
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {formatPKR(parseFloat(t.price || 0))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => {
+                                setTestForm({
+                                  test_code: t.test_code,
+                                  test_name: t.test_name,
+                                  category: t.category,
+                                  sample_type: t.sample_type,
+                                  price: t.price,
+                                  turnaround_hours: t.turnaround_hours,
+                                  normal_range: t.normal_range || '',
+                                  units: t.units || '',
+                                });
+                                setIsAddTestModalOpen(true);
+                              }}
+                              title="Edit Test Definition"
+                            >
+                              Edit
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={catalogPagination.page}
+                totalPages={catalogPagination.totalPages}
+                total={catalogPagination.total}
+                limit={catalogPagination.limit}
+                onPageChange={catalogPagination.setPage}
+                onLimitChange={catalogPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
           </div>
         )}
 

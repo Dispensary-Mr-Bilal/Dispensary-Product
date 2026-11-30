@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry, mapPaymentMethodToAssetAccount, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -15,18 +16,41 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const patientId = searchParams.get('patient_id');
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+    if (patientId) {
+      whereClause += ` AND pa.patient_id = ?`;
+      params.push(patientId);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM patient_advances pa ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT pa.*, CONCAT(p.first_name, ' ', p.last_name) AS patient_name, p.mrn
       FROM patient_advances pa
       JOIN patients p ON pa.patient_id = p.id
+      ${whereClause}
+      ORDER BY pa.id DESC
     `;
-    const params = [];
-    if (patientId) {
-      sql += ` WHERE pa.patient_id = ?`;
-      params.push(patientId);
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    } else {
+      sql += ` LIMIT 100`;
     }
-    sql += ` ORDER BY pa.id DESC LIMIT 100`;
-    const advances = await query(sql, params);
+
+    const advances = await query(sql, dataParams);
     const ids = advances.map((a) => a.id);
     let refundsByAdv = new Map();
     if (ids.length > 0) {
@@ -43,7 +67,8 @@ export async function GET(request) {
         refundsByAdv.get(rf.advance_id).push(rf);
       }
     }
-    return apiSuccess(advances.map((a) => ({ ...a, refunds: refundsByAdv.get(a.id) || [] })));
+    const result = advances.map((a) => ({ ...a, refunds: refundsByAdv.get(a.id) || [] }));
+    return apiSuccess(result, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError('Failed to fetch patient advances: ' + err.message, 500);
   }

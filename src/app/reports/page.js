@@ -5,7 +5,7 @@ import {
   Download, Printer, Filter, Calendar, RefreshCw 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -37,6 +37,10 @@ export default function ReportsPage() {
   useEffect(() => {
     fetchReport();
   }, [fetchReport]);
+
+
+  const pharmacyStockPagination = usePagination(data?.stockValuation || [], 25);
+  const labVolumesPagination = usePagination(data?.testVolumes || [], 25);
 
   const handleExportCSV = () => {
     if (!data) return;
@@ -291,7 +295,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {data.stockValuation.map((s) => (
+                      {pharmacyStockPagination.paginatedItems.map((s) => (
                         <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                           <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{s.brand_name}</td>
                           <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{s.generic_name}</td>
@@ -303,6 +307,16 @@ export default function ReportsPage() {
                       ))}
                     </tbody>
                   </table>
+
+                  <Pagination
+                    page={pharmacyStockPagination.page}
+                    totalPages={pharmacyStockPagination.totalPages}
+                    total={pharmacyStockPagination.total}
+                    limit={pharmacyStockPagination.limit}
+                    onPageChange={pharmacyStockPagination.setPage}
+                    onLimitChange={pharmacyStockPagination.setLimit}
+                    limits={[10, 25, 50, 100]}
+                  />
                 </div>
               </Card>
             )}
@@ -325,7 +339,7 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {data.testVolumes.map((t, idx) => (
+                      {labVolumesPagination.paginatedItems.map((t, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                           <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{t.test_name}</td>
                           <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{t.category}</td>

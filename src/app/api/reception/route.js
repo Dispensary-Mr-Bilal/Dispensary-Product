@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { QueueCheckInSchema } from '@/lib/validation';
 import { generateTokenNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,36 @@ export async function GET(request) {
   const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
   const doctorId = searchParams.get('doctorId');
   const status = searchParams.get('status');
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE q.queue_date = ?';
+    const params = [date];
+
+    if (doctorId) {
+      whereClause += ` AND q.doctor_id = ?`;
+      params.push(doctorId);
+    }
+    if (status) {
+      whereClause += ` AND q.status = ?`;
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ` AND (q.token_number LIKE ? OR p.mrn LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR d.full_name LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM queues q JOIN patients p ON q.patient_id = p.id JOIN doctors d ON q.doctor_id = d.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT q.*,
              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.gender, p.dob, p.phone as patient_phone,
@@ -27,24 +56,18 @@ export async function GET(request) {
       FROM queues q
       JOIN patients p ON q.patient_id = p.id
       JOIN doctors d ON q.doctor_id = d.id
-      WHERE q.queue_date = ?
+      ${whereClause}
+      ORDER BY FIELD(q.priority, 'emergency', 'elderly', 'vip', 'normal'), q.id ASC
     `;
-    const params = [date];
 
-    if (doctorId) {
-      sql += ` AND q.doctor_id = ?`;
-      params.push(doctorId);
-    }
-    if (status) {
-      sql += ` AND q.status = ?`;
-      params.push(status);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    // Sort order: Emergency first, then priority, then token number / created_at
-    sql += ` ORDER BY FIELD(q.priority, 'emergency', 'elderly', 'vip', 'normal'), q.id ASC`;
-
-    const queues = await query(sql, params);
-    return apiSuccess(queues);
+    const queues = await query(sql, dataParams);
+    return apiSuccess(queues, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch queues error:', err);
     return apiError('Failed to fetch queues: ' + err.message, 500);

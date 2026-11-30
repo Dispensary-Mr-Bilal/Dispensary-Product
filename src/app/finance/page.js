@@ -1,13 +1,12 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   DollarSign, Plus, BookOpen, Layers, TrendingDown, 
-  CheckCircle2, AlertCircle, Scale 
+  CheckCircle2, AlertCircle, Scale, Printer 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
-import { formatPKR } from '@/lib/currency';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -23,6 +22,10 @@ export default function FinancePage() {
   const [taxCodes, setTaxCodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('accounts');
+  const [accSearch, setAccSearch] = useState('');
+  const [jnlSearch, setJnlSearch] = useState('');
+  const [expSearch, setExpSearch] = useState('');
+
 
   // Modals
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
@@ -329,6 +332,42 @@ export default function FinancePage() {
     if (json.success) setReconciliation(json.data);
   };
 
+
+  const filteredAccounts = useMemo(() => {
+    return accounts.filter(acc => {
+      const q = accSearch.toLowerCase();
+      return !accSearch ||
+        (acc.account_code && acc.account_code.toLowerCase().includes(q)) ||
+        (acc.account_name && acc.account_name.toLowerCase().includes(q)) ||
+        (acc.account_type && acc.account_type.toLowerCase().includes(q));
+    });
+  }, [accounts, accSearch]);
+
+  const filteredJournals = useMemo(() => {
+    return journals.filter(j => {
+      const q = jnlSearch.toLowerCase();
+      return !jnlSearch ||
+        (j.entry_number && j.entry_number.toLowerCase().includes(q)) ||
+        (j.narration && j.narration.toLowerCase().includes(q)) ||
+        (j.reference_type && j.reference_type.toLowerCase().includes(q)) ||
+        (j.reference_id && String(j.reference_id).toLowerCase().includes(q));
+    });
+  }, [journals, jnlSearch]);
+
+  const filteredExpenses = useMemo(() => {
+    return expenses.filter(e => {
+      const q = expSearch.toLowerCase();
+      return !expSearch ||
+        (e.voucher_number && e.voucher_number.toLowerCase().includes(q)) ||
+        (e.payee_name && e.payee_name.toLowerCase().includes(q)) ||
+        (e.description && e.description.toLowerCase().includes(q));
+    });
+  }, [expenses, expSearch]);
+
+  const accPagination = usePagination(filteredAccounts, 25);
+  const jnlPagination = usePagination(filteredJournals, 25);
+  const expPagination = usePagination(filteredExpenses, 25);
+
   const tabs = [
     { id: 'accounts', label: 'Chart of Accounts', badge: accounts.length || undefined },
     { id: 'journals', label: 'Posted General Journals', badge: journals.length || undefined },
@@ -378,59 +417,106 @@ export default function FinancePage() {
 
         {/* 1. Chart of Accounts Tab */}
         {activeTab === 'accounts' && (
-          <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
-                  <tr>
-                    <th className="py-3 px-4">Code</th>
-                    <th className="py-3 px-4">Account Name</th>
-                    <th className="py-3 px-4">Classification</th>
-                    <th className="py-3 px-4 text-right">Current Balance</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {loading ? (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={accSearch}
+                onChange={(e) => setAccSearch(e.target.value)}
+                placeholder="Search Chart of Accounts by Code, Account Name, Classification..."
+                className="flex-1 w-full"
+              />
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <td colSpan="4" className="text-center py-10">
-                        <LoadingSpinner text="Loading accounts..." />
-                      </td>
+                      <th className="py-3 px-4 uppercase tracking-wider">Account Code</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Account Title / Name</th>
+                      <th className="py-3 px-4 uppercase tracking-wider">Classification</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Current Balance</th>
+                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
                     </tr>
-                  ) : accounts.length === 0 ? (
-                    <tr>
-                      <td colSpan="4" className="py-6">
-                        <EmptyState icon={BookOpen} title="No accounts found" description="The chart of accounts is currently empty." />
-                      </td>
-                    </tr>
-                  ) : (
-                    accounts.map((acc) => (
-                      <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{acc.account_code}</td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{acc.account_name}</td>
-                        <td className="py-2.5 px-4">
-                          <Badge variant={
-                            acc.account_type === 'Asset' ? 'primary' :
-                            acc.account_type === 'Liability' ? 'danger' :
-                            acc.account_type === 'Revenue' ? 'success' :
-                            acc.account_type === 'Expense' ? 'warning' : 'primary'
-                          }>
-                            {acc.account_type}
-                          </Badge>
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">Rs. {parseFloat(acc.current_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="5" className="text-center py-10">
+                          <LoadingSpinner text="Loading accounts..." />
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    ) : accPagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="py-6">
+                          <EmptyState icon={BookOpen} title="No accounts found" description="No accounts match your search filter." />
+                        </td>
+                      </tr>
+                    ) : (
+                      accPagination.paginatedItems.map((acc) => (
+                        <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{acc.account_code}</td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{acc.account_name}</td>
+                          <td className="py-2.5 px-4">
+                            <Badge variant={
+                              acc.account_type === 'Asset' ? 'primary' :
+                              acc.account_type === 'Liability' ? 'danger' :
+                              acc.account_type === 'Revenue' ? 'success' :
+                              acc.account_type === 'Expense' ? 'warning' : 'primary'
+                            }>
+                              {acc.account_type}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
+                            {formatPKR(parseFloat(acc.current_balance || 0))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() => {
+                                setJournalLines([
+                                  { account_id: acc.id, debit: '', credit: '', description: `Adjustment for ${acc.account_name}` },
+                                  { account_id: '', debit: '', credit: '', description: '' },
+                                ]);
+                                setIsJournalModalOpen(true);
+                              }}
+                              title="Create Journal Entry for this Account"
+                            >
+                              Post Entry
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={accPagination.page}
+                totalPages={accPagination.totalPages}
+                total={accPagination.total}
+                limit={accPagination.limit}
+                onPageChange={accPagination.setPage}
+                onLimitChange={accPagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
         )}
 
         {/* 2. Posted Journals Tab */}
         {activeTab === 'journals' && (
           <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={jnlSearch}
+                onChange={(e) => setJnlSearch(e.target.value)}
+                placeholder="Search journal entries by entry #, narration, reference..."
+                className="flex-1 w-full"
+              />
+            </div>
             {journals.length === 0 ? (
               <Card>
                 <EmptyState
@@ -440,7 +526,7 @@ export default function FinancePage() {
                 />
               </Card>
             ) : (
-              journals.map((j) => (
+              jnlPagination.paginatedItems.map((j) => (
                 <Card key={j.id} className="hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
                   <div className="flex justify-between items-start mb-2 border-b border-slate-100 dark:border-navy-800 pb-2">
                     <div>
@@ -488,6 +574,20 @@ export default function FinancePage() {
                 </Card>
               ))
             )}
+
+            {filteredJournals.length > 0 && (
+              <Card noPadding>
+                <Pagination
+                  page={jnlPagination.page}
+                  totalPages={jnlPagination.totalPages}
+                  total={jnlPagination.total}
+                  limit={jnlPagination.limit}
+                  onPageChange={jnlPagination.setPage}
+                  onLimitChange={jnlPagination.setLimit}
+                  limits={[10, 25, 50, 100]}
+                />
+              </Card>
+            )}
           </div>
         )}
 
@@ -509,7 +609,7 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {expenses.length === 0 ? (
                     <tr>
-                      <td colSpan="6" className="py-6">
+                      <td colSpan="7" className="py-6">
                         <EmptyState icon={TrendingDown} title="No expenses recorded" description="Record an operational expense payout to disburse funds." />
                       </td>
                     </tr>
@@ -523,6 +623,11 @@ export default function FinancePage() {
                         <td className="py-2.5 px-4 text-right font-bold text-rose-600 dark:text-rose-400 font-mono">Rs. {parseFloat(exp.amount).toFixed(2)}
                         </td>
                         <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{exp.account_code} - {exp.account_name}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          <Button variant="outline" size="xs" onClick={() => window.print()} title="Print Expense Voucher">
+                            <Printer className="w-3 h-3 mr-1" /> Voucher
+                          </Button>
+                        </td>
                       </tr>
                     ))
                   )}

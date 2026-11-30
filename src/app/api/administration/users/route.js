@@ -5,6 +5,7 @@ import { normalizeRole } from '@/lib/permissions-config';
 import { hashPassword } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,21 +15,61 @@ export async function GET(request) {
   const { authorized, user } = await authorize('administration', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get('search') || '').trim();
+  const role = searchParams.get('role');
+  const status = searchParams.get('status');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
   try {
-    const users = await query(
-      `SELECT u.id, u.username, u.email, u.full_name, u.role, u.phone, u.status,
-              u.employee_id, u.designation_id, u.department_id, u.branch_id,
-              u.last_login, u.created_at, u.failed_logins, u.locked_until,
-              d.name as designation_name,
-              dept.name as department_name,
-              b.name as branch_name
-       FROM users u
-       LEFT JOIN designations d ON u.designation_id = d.id
-       LEFT JOIN departments dept ON u.department_id = dept.id
-       LEFT JOIN branches b ON u.branch_id = b.id
-       ORDER BY u.id ASC`
-    );
-    return apiSuccess(users);
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (role) {
+      whereClause += ` AND u.role = ?`;
+      params.push(role);
+    }
+    if (status) {
+      whereClause += ` AND u.status = ?`;
+      params.push(status);
+    }
+    if (search) {
+      whereClause += ` AND (u.username LIKE ? OR u.email LIKE ? OR u.full_name LIKE ? OR u.phone LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM users u ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `
+      SELECT u.id, u.username, u.email, u.full_name, u.role, u.phone, u.status,
+             u.employee_id, u.designation_id, u.department_id, u.branch_id,
+             u.last_login, u.created_at, u.failed_logins, u.locked_until,
+             d.name as designation_name,
+             dept.name as department_name,
+             b.name as branch_name
+      FROM users u
+      LEFT JOIN designations d ON u.designation_id = d.id
+      LEFT JOIN departments dept ON u.department_id = dept.id
+      LEFT JOIN branches b ON u.branch_id = b.id
+      ${whereClause}
+      ORDER BY u.id ASC
+    `;
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const users = await query(sql, dataParams);
+    return apiSuccess(users, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Users GET error:', err);
     return apiError(err.message, 500);

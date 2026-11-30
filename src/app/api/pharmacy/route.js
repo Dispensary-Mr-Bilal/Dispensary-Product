@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { MedicineSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,32 +15,49 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   const { searchParams } = new URL(request.url);
-  const search = searchParams.get('search') || '';
+  const search = (searchParams.get('search') || '').trim();
   const category = searchParams.get('category');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (category) {
+      whereClause += ` AND m.category = ?`;
+      params.push(category);
+    }
+    if (search) {
+      whereClause += ` AND (m.brand_name LIKE ? OR m.generic_name LIKE ? OR m.item_code LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(DISTINCT m.id) as total FROM medicines m ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT m.*,
              COALESCE(SUM(b.current_qty), 0) as total_stock,
              COALESCE(SUM(b.current_qty * b.selling_price), 0) as stock_valuation
       FROM medicines m
       LEFT JOIN medicine_batches b ON m.id = b.medicine_id AND b.status = 'available' AND b.current_qty > 0
-      WHERE 1=1
+      ${whereClause}
+      GROUP BY m.id ORDER BY m.brand_name ASC
     `;
-    const params = [];
 
-    if (category) {
-      sql += ` AND m.category = ?`;
-      params.push(category);
-    }
-    if (search) {
-      sql += ` AND (m.brand_name LIKE ? OR m.generic_name LIKE ? OR m.item_code LIKE ?)`;
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` GROUP BY m.id ORDER BY m.brand_name ASC`;
-
-    const medicines = await query(sql, params);
+    const medicines = await query(sql, dataParams);
 
     // Attach active batches sorted by FEFO (First Expired First Out)
     for (const med of medicines) {
@@ -52,7 +70,7 @@ export async function GET(request) {
       );
     }
 
-    return apiSuccess(medicines);
+    return apiSuccess(medicines, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch medicines error:', err);
     return apiError('Failed to fetch medicines: ' + err.message, 500);

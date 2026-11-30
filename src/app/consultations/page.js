@@ -1,11 +1,11 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   FileText, Plus, Stethoscope, Pill, FlaskConical, AlertCircle, 
   Trash2, Printer, HeartPulse
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintPrescription } from '@/components/print/PrintTemplates';
 
@@ -19,6 +19,7 @@ export default function ConsultationsPage() {
   const [medicines, setMedicines] = useState([]);
   const [labTests, setLabTests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
 
   // New consultation modal & print modal
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -194,6 +195,30 @@ export default function ConsultationsPage() {
     }
   };
 
+
+  const filteredConsultations = useMemo(() => {
+    return consultations.filter(c => {
+      const q = search.toLowerCase();
+      return !search ||
+        (c.consultation_number && c.consultation_number.toLowerCase().includes(q)) ||
+        (c.patient_name && c.patient_name.toLowerCase().includes(q)) ||
+        (c.mrn && c.mrn.toLowerCase().includes(q)) ||
+        (c.doctor_name && c.doctor_name.toLowerCase().includes(q)) ||
+        (c.chief_complaint && c.chief_complaint.toLowerCase().includes(q)) ||
+        (c.diagnosis && c.diagnosis.toLowerCase().includes(q));
+    });
+  }, [consultations, search]);
+
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    total,
+    totalPages,
+    paginatedItems: paginatedConsultations,
+  } = usePagination(filteredConsultations, 25);
+
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -207,6 +232,17 @@ export default function ConsultationsPage() {
             </Button>
           }
         />
+
+
+        {/* Search & Filter Bar */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+          <SearchInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search consultations by Visit #, Patient Name, MRN, Doctor, Diagnosis..."
+            className="flex-1 w-full"
+          />
+        </div>
 
         {/* Consultations Master List */}
         <Card noPadding>
@@ -230,7 +266,7 @@ export default function ConsultationsPage() {
                       <LoadingSpinner text="Loading consultation records..." />
                     </td>
                   </tr>
-                ) : consultations.length === 0 ? (
+                ) : paginatedConsultations.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="py-6">
                       <EmptyState
@@ -246,7 +282,7 @@ export default function ConsultationsPage() {
                     </td>
                   </tr>
                 ) : (
-                  consultations.map((c) => (
+                  paginatedConsultations.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{c.consultation_number}</td>
                       <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">{c.visit_date}</td>
@@ -276,6 +312,17 @@ export default function ConsultationsPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Unified Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            limits={[10, 25, 50, 100]}
+          />
         </Card>
 
         {/* 1. New Consultation Visit Modal */}

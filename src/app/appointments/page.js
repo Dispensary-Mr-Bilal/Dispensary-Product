@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Plus, Clock, AlertCircle } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -78,6 +78,17 @@ export default function AppointmentsPage() {
 
   const statusVariant = { completed: 'success', arrived: 'primary', cancelled: 'danger', no_show: 'warning' };
 
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    total,
+    totalPages,
+    paginatedItems: paginatedAppointments,
+  } = usePagination(appointments, 25);
+
+
   return (
     <AppLayout>
       <div className="space-y-6">
@@ -132,9 +143,9 @@ export default function AppointmentsPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr><td colSpan="7" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
-                ) : appointments.length === 0 ? (
+                ) : paginatedAppointments.length === 0 ? (
                   <tr><td colSpan="7"><EmptyState icon={Calendar} title="No appointments" description="Book an appointment using the button above." /></td></tr>
-                ) : appointments.map((apt) => (
+                ) : paginatedAppointments.map((apt) => (
                   <tr key={apt.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-slate-100">
                       <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#087F8C] dark:text-[#087F8C]" />{apt.slot_time}</div>
@@ -164,6 +175,17 @@ export default function AppointmentsPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Unified Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            limits={[10, 25, 50, 100]}
+          />
         </Card>
 
         {/* Book Modal */}

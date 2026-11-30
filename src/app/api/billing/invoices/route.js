@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generateInvoiceNumber } from '@/lib/utilities';
 import { postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -18,39 +19,56 @@ export async function GET(request) {
   const status = searchParams.get('status');
   const patientId = searchParams.get('patientId');
   const type = searchParams.get('type');
-  const search = searchParams.get('search') || '';
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (status) {
+      whereClause += ` AND i.payment_status = ?`;
+      params.push(status);
+    }
+    if (patientId) {
+      whereClause += ` AND i.patient_id = ?`;
+      params.push(patientId);
+    }
+    if (type) {
+      whereClause += ` AND i.invoice_type = ?`;
+      params.push(type);
+    }
+    if (search) {
+      whereClause += ` AND (i.invoice_number LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ? OR p.mrn LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM invoices i JOIN patients p ON i.patient_id = p.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT i.*,
              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.phone as patient_phone
       FROM invoices i
       JOIN patients p ON i.patient_id = p.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY i.id DESC
     `;
-    const params = [];
 
-    if (status) {
-      sql += ` AND i.payment_status = ?`;
-      params.push(status);
-    }
-    if (patientId) {
-      sql += ` AND i.patient_id = ?`;
-      params.push(patientId);
-    }
-    if (type) {
-      sql += ` AND i.invoice_type = ?`;
-      params.push(type);
-    }
-    if (search) {
-      sql += ` AND (i.invoice_number LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ? OR p.mrn LIKE ?)`;
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` ORDER BY i.id DESC`;
-
-    const invoices = await query(sql, params);
-    return apiSuccess(invoices);
+    const invoices = await query(sql, dataParams);
+    return apiSuccess(invoices, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch invoices error:', err);
     return apiError(err.message, 500);

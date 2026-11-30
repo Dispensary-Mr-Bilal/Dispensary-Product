@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { ExpenseSchema } from '@/lib/validation';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,15 +15,50 @@ export async function GET(request) {
   const { authorized, user } = await authorize('finance', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
+  const { searchParams } = new URL(request.url);
+  const search = (searchParams.get('search') || '').trim();
+  const category = searchParams.get('category');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
   try {
-    const expenses = await query(
-      `SELECT e.*, coa.account_name, coa.account_code, u.full_name as created_by_name
-       FROM expenses e
-       JOIN chart_of_accounts coa ON e.account_id = coa.id
-       LEFT JOIN users u ON e.created_by = u.id
-       ORDER BY e.id DESC`
-    );
-    return apiSuccess(expenses);
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (category) {
+      whereClause += ` AND e.expense_category = ?`;
+      params.push(category);
+    }
+    if (search) {
+      whereClause += ` AND (e.expense_number LIKE ? OR e.payee LIKE ? OR e.description LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM expenses e ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `
+      SELECT e.*, coa.account_name, coa.account_code, u.full_name as created_by_name
+      FROM expenses e
+      JOIN chart_of_accounts coa ON e.account_id = coa.id
+      LEFT JOIN users u ON e.created_by = u.id
+      ${whereClause}
+      ORDER BY e.id DESC
+    `;
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    }
+
+    const expenses = await query(sql, dataParams);
+    return apiSuccess(expenses, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError(err.message, 500);
   }

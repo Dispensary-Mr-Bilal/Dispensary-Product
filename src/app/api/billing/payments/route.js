@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { InvoicePaymentSchema } from '@/lib/validation';
 import { generatePaymentNumber, postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -17,20 +18,43 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const invoiceId = searchParams.get('invoice_id');
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+    if (invoiceId) {
+      whereClause += ' AND p.invoice_id = ?';
+      params.push(invoiceId);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM payments p JOIN invoices i ON p.invoice_id = i.id JOIN patients pt ON i.patient_id = pt.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT p.*, i.invoice_number, CONCAT(pt.first_name, ' ', pt.last_name) as patient_name
       FROM payments p
       JOIN invoices i ON p.invoice_id = i.id
       JOIN patients pt ON i.patient_id = pt.id
+      ${whereClause}
+      ORDER BY p.id DESC
     `;
-    const params = [];
-    if (invoiceId) {
-      sql += ' WHERE p.invoice_id = ?';
-      params.push(invoiceId);
+
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ' LIMIT ? OFFSET ?';
+      dataParams.push(limit, offset);
+    } else {
+      sql += ' LIMIT 50';
     }
-    sql += ' ORDER BY p.id DESC LIMIT 50';
-    const rows = await query(sql, params);
-    return apiSuccess(rows);
+
+    const rows = await query(sql, dataParams);
+    return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError('Failed to fetch payments: ' + err.message, 500);
   }

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
+import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react';
 import { SearchableSelect, Combobox } from './SearchableSelect';
 import { formatCurrency, formatPKR, DEFAULT_CURRENCY } from '@/lib/currency';
 export { SearchableSelect, Combobox, formatCurrency, formatPKR, DEFAULT_CURRENCY };
@@ -524,6 +524,210 @@ export function Tabs({ tabs, active, activeTab, onChange }) {
       })}
     </div>
   );
+}
+
+// ─── Pagination Component ──────────────────────────────────────────────────────
+export function Pagination({
+  page = 1,
+  totalPages = 1,
+  total = 0,
+  limit = 25,
+  onPageChange,
+  onLimitChange,
+  limits = [10, 25, 50, 100],
+  className = '',
+  showPageSize = true,
+  showRange = true
+}) {
+  const currentPage = Math.max(1, Math.min(page, Math.max(1, totalPages)));
+  const calculatedTotalPages = Math.max(1, totalPages);
+  
+  // Calculate range: e.g. "Showing 1–25 of 248 records"
+  const startRecord = total === 0 ? 0 : (currentPage - 1) * limit + 1;
+  const endRecord = Math.min(currentPage * limit, total);
+
+  // Generate numbered pages with ellipsis
+  const getPageNumbers = () => {
+    const pages = [];
+    if (calculatedTotalPages <= 7) {
+      for (let i = 1; i <= calculatedTotalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (currentPage > 3) pages.push('...');
+      const start = Math.max(2, currentPage - 1);
+      const end = Math.min(calculatedTotalPages - 1, currentPage + 1);
+      for (let i = start; i <= end; i++) {
+        if (!pages.includes(i)) pages.push(i);
+      }
+      if (currentPage < calculatedTotalPages - 2) pages.push('...');
+      if (!pages.includes(calculatedTotalPages)) pages.push(calculatedTotalPages);
+    }
+    return pages;
+  };
+
+  const pages = getPageNumbers();
+
+  return (
+    <div className={`flex flex-col sm:flex-row items-center justify-between gap-3 px-3 py-2.5 border-t border-[#E2E8F0] dark:border-[#1E3A63]/60 bg-slate-50/60 dark:bg-[#071629]/40 text-xs text-[#64748B] dark:text-slate-400 select-none ${className}`}>
+      {/* Left: Range and Page Size */}
+      <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+        {showRange && (
+          <span className="font-medium text-[11.5px] whitespace-nowrap">
+            {total > 0 ? (
+              <>Showing <span className="font-semibold text-[#102746] dark:text-slate-200">{startRecord}–{endRecord}</span> of <span className="font-semibold text-[#102746] dark:text-slate-200">{total}</span> records</>
+            ) : (
+              '0 records'
+            )}
+          </span>
+        )}
+
+        {showPageSize && onLimitChange && (
+          <div className="flex items-center gap-1.5 text-[11.5px]">
+            <span className="hidden md:inline whitespace-nowrap">Rows per page:</span>
+            <select
+              value={limit}
+              onChange={(e) => {
+                const newLimit = parseInt(e.target.value, 10);
+                if (onLimitChange) onLimitChange(newLimit);
+              }}
+              className="h-7 px-2 bg-white dark:bg-[#102746] border border-[#CBD5E1] dark:border-[#1E3A63] rounded-lg text-xs font-semibold text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Rows per page"
+            >
+              {limits.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Right: Controls (First, Prev, Numbers, Next, Last) */}
+      <div className="flex items-center gap-1 w-full sm:w-auto justify-center sm:justify-end overflow-x-auto">
+        {/* First Page */}
+        <button
+          type="button"
+          onClick={() => onPageChange && onPageChange(1)}
+          disabled={currentPage <= 1}
+          aria-label="First page"
+          title="First page"
+          className="h-7 px-2 min-w-[28px] rounded-lg border border-slate-200 dark:border-[#1E3A63] bg-white dark:bg-[#102746] text-[#64748B] dark:text-slate-300 hover:text-[#102746] hover:bg-slate-100 dark:hover:bg-[#163359] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium flex items-center justify-center cursor-pointer"
+        >
+          <ChevronsLeft className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline ml-1 text-[11px]">First</span>
+        </button>
+
+        {/* Previous Page */}
+        <button
+          type="button"
+          onClick={() => onPageChange && onPageChange(currentPage - 1)}
+          disabled={currentPage <= 1}
+          aria-label="Previous page"
+          title="Previous page"
+          className="h-7 px-2 min-w-[28px] rounded-lg border border-slate-200 dark:border-[#1E3A63] bg-white dark:bg-[#102746] text-[#64748B] dark:text-slate-300 hover:text-[#102746] hover:bg-slate-100 dark:hover:bg-[#163359] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium flex items-center justify-center cursor-pointer"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline ml-1 text-[11px]">Prev</span>
+        </button>
+
+        {/* Page Numbers */}
+        <div className="flex items-center gap-0.5 mx-0.5">
+          {pages.map((p, idx) => {
+            if (p === '...') {
+              return (
+                <span key={`ellipsis-${idx}`} className="px-1 text-slate-400 select-none text-[11px]">
+                  …
+                </span>
+              );
+            }
+            const isCurrent = p === currentPage;
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange && onPageChange(p)}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`h-7 min-w-[28px] px-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center cursor-pointer ${
+                  isCurrent
+                    ? 'bg-[#087F8C] text-white shadow-sm'
+                    : 'bg-white dark:bg-[#102746] border border-slate-200 dark:border-[#1E3A63] text-[#64748B] dark:text-slate-300 hover:text-[#102746] hover:bg-slate-100 dark:hover:bg-[#163359]'
+                }`}
+              >
+                {p}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Next Page */}
+        <button
+          type="button"
+          onClick={() => onPageChange && onPageChange(currentPage + 1)}
+          disabled={currentPage >= calculatedTotalPages}
+          aria-label="Next page"
+          title="Next page"
+          className="h-7 px-2 min-w-[28px] rounded-lg border border-slate-200 dark:border-[#1E3A63] bg-white dark:bg-[#102746] text-[#64748B] dark:text-slate-300 hover:text-[#102746] hover:bg-slate-100 dark:hover:bg-[#163359] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium flex items-center justify-center cursor-pointer"
+        >
+          <span className="hidden lg:inline mr-1 text-[11px]">Next</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+
+        {/* Last Page */}
+        <button
+          type="button"
+          onClick={() => onPageChange && onPageChange(calculatedTotalPages)}
+          disabled={currentPage >= calculatedTotalPages}
+          aria-label="Last page"
+          title="Last page"
+          className="h-7 px-2 min-w-[28px] rounded-lg border border-slate-200 dark:border-[#1E3A63] bg-white dark:bg-[#102746] text-[#64748B] dark:text-slate-300 hover:text-[#102746] hover:bg-slate-100 dark:hover:bg-[#163359] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium flex items-center justify-center cursor-pointer"
+        >
+          <span className="hidden lg:inline mr-1 text-[11px]">Last</span>
+          <ChevronsRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── usePagination Hook ────────────────────────────────────────────────────────
+export function usePagination(items = [], defaultLimit = 25, options = {}) {
+  const [page, setPage] = useState(options.page || 1);
+  const [limit, setLimit] = useState(options.limit || defaultLimit);
+
+  const isServer = options.server === true || options.total !== undefined;
+  const total = isServer ? (options.total || 0) : (items ? items.length : 0);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  
+  // Safe page clamp
+  const safePage = Math.max(1, Math.min(page, totalPages));
+
+  const paginatedItems = isServer ? (items || []) : (items || []).slice((safePage - 1) * limit, safePage * limit);
+
+  const handlePageChange = (newPage) => {
+    const clamped = Math.max(1, Math.min(newPage, totalPages));
+    setPage(clamped);
+    if (options.onPageChange) options.onPageChange(clamped);
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setLimit(newLimit);
+    setPage(1);
+    if (options.onLimitChange) options.onLimitChange(newLimit);
+    if (options.onPageChange) options.onPageChange(1);
+  };
+
+  return {
+    page: safePage,
+    setPage: handlePageChange,
+    limit,
+    setLimit: handleLimitChange,
+    onPageChange: handlePageChange,
+    onLimitChange: handleLimitChange,
+    total,
+    totalPages,
+    paginatedItems,
+  };
 }
 
 

@@ -6,6 +6,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { ConsultationSchema } from '@/lib/validation';
 import { generatePrescriptionNumber, generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +20,40 @@ export async function GET(request) {
   const patientId = searchParams.get('patientId');
   const doctorId = searchParams.get('doctorId');
   const date = searchParams.get('date');
+  const search = (searchParams.get('search') || '').trim();
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (patientId) {
+      whereClause += ` AND c.patient_id = ?`;
+      params.push(patientId);
+    }
+    if (doctorId) {
+      whereClause += ` AND c.doctor_id = ?`;
+      params.push(doctorId);
+    }
+    if (date) {
+      whereClause += ` AND c.visit_date = ?`;
+      params.push(date);
+    }
+    if (search) {
+      whereClause += ` AND (c.visit_number LIKE ? OR p.mrn LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR d.full_name LIKE ? OR c.diagnosis LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn, ptn);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM consultations c JOIN patients p ON c.patient_id = p.id JOIN doctors d ON c.doctor_id = d.id ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT c.*,
              CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.gender, p.dob, p.allergies,
@@ -28,27 +61,18 @@ export async function GET(request) {
       FROM consultations c
       JOIN patients p ON c.patient_id = p.id
       JOIN doctors d ON c.doctor_id = d.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY c.visit_date DESC, c.id DESC
     `;
-    const params = [];
 
-    if (patientId) {
-      sql += ` AND c.patient_id = ?`;
-      params.push(patientId);
-    }
-    if (doctorId) {
-      sql += ` AND c.doctor_id = ?`;
-      params.push(doctorId);
-    }
-    if (date) {
-      sql += ` AND c.visit_date = ?`;
-      params.push(date);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
     }
 
-    sql += ` ORDER BY c.visit_date DESC, c.id DESC`;
-
-    const consultations = await query(sql, params);
-    return apiSuccess(consultations);
+    const consultations = await query(sql, dataParams);
+    return apiSuccess(consultations, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch consultations error:', err);
     return apiError('Failed to fetch consultations: ' + err.message, 500);

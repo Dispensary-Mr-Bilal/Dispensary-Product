@@ -4,22 +4,44 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export async function GET() {
+export async function GET(request) {
   const { authorized, user } = await authorize('pharmacy', 'view');
   if (!authorized) return apiError(user ? 'Access forbidden' : 'Unauthorized', user ? 403 : 401);
   try {
-    const rows = await query(`
+    const { searchParams } = new URL(request?.url || 'http://localhost');
+    const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM inventory_adjustments ia JOIN medicines m ON ia.medicine_id = m.id JOIN medicine_batches mb ON ia.batch_id = mb.id`
+      );
+      total = countRows?.total || 0;
+    }
+
+    let sql = `
       SELECT ia.*, m.brand_name, mb.batch_number
       FROM inventory_adjustments ia
       JOIN medicines m ON ia.medicine_id = m.id
       JOIN medicine_batches mb ON ia.batch_id = mb.id
-      ORDER BY ia.id DESC LIMIT 100
-    `);
-    return apiSuccess(rows);
+      ORDER BY ia.id DESC
+    `;
+
+    const params = [];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      params.push(limit, offset);
+    } else {
+      sql += ` LIMIT 100`;
+    }
+
+    const rows = await query(sql, params);
+    return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     return apiError('Failed to fetch inventory adjustments: ' + err.message, 500);
   }

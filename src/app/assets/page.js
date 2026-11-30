@@ -1,11 +1,11 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Package, Plus, Wrench, ShieldCheck, DollarSign, 
-  Trash2, TrendingDown, CheckCircle2, AlertCircle, Calendar 
+  Trash2, TrendingDown, CheckCircle2, AlertCircle, Calendar, Eye, Search, Filter 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -14,10 +14,14 @@ const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300
 export default function AssetsPage() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [selectedStatus, setSelectedStatus] = useState('ALL');
 
   // Modals
   const [isAddAssetOpen, setIsAddAssetOpen] = useState(false);
   const [isMaintenanceOpen, setIsMaintenanceOpen] = useState(false);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState(null);
 
   // Asset Form
@@ -84,6 +88,8 @@ export default function AssetsPage() {
         setError(json.message || 'Failed to register asset');
       } else {
         setIsAddAssetOpen(false);
+        setSuccessMsg('Asset registered successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchAssets();
       }
     } catch (err) {
@@ -95,6 +101,7 @@ export default function AssetsPage() {
 
   const handleRecordMaintenance = async (e) => {
     e.preventDefault();
+    if (!selectedAsset) return;
     setError('');
     setSubmitting(true);
     try {
@@ -113,6 +120,8 @@ export default function AssetsPage() {
         setError(json.message || 'Failed to record maintenance');
       } else {
         setIsMaintenanceOpen(false);
+        setSuccessMsg('Maintenance and calibration record logged.');
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchAssets();
       }
     } catch (err) {
@@ -122,22 +131,80 @@ export default function AssetsPage() {
     }
   };
 
-  const handleDepreciateAsset = async (assetId, depAmount) => {
+  const handleDepreciateAsset = async (ast) => {
+    const annualDep = (parseFloat(ast.purchase_cost) - parseFloat(ast.salvage_value || 0)) / (ast.useful_life_years || 5);
+    const confirmMsg = `Post annual depreciation of ${formatPKR(annualDep)} on ${ast.asset_name} (${ast.asset_code})?`;
+    if (!window.confirm(confirmMsg)) return;
+
     try {
       const res = await fetch('/api/assets', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: assetId, action: 'depreciate', depreciation_amount: depAmount }),
+        body: JSON.stringify({ id: ast.id, action: 'depreciate', depreciation_amount: annualDep }),
       });
       const json = await res.json();
       if (json.success) {
-        setSuccessMsg(`Depreciation recorded! New book value: Rs. ${json.data.newBookValue.toFixed(2)}`);
+        setSuccessMsg(`Depreciation recorded! New book value: ${formatPKR(json.data.newBookValue)}`);
+        setTimeout(() => setSuccessMsg(''), 4000);
         fetchAssets();
+      } else {
+        alert(json.message || 'Depreciation could not be posted');
       }
     } catch (err) {
-      console.error('Depreciation error:', err);
+      alert('Depreciation error: ' + err.message);
     }
   };
+
+  const handleDisposeAsset = async (ast) => {
+    if (!window.confirm(`Are you sure you want to retire / dispose ${ast.asset_name} (${ast.asset_code})?`)) return;
+
+    try {
+      const res = await fetch('/api/assets', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: ast.id, action: 'dispose' }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setSuccessMsg(`Asset ${ast.asset_code} marked as disposed and written off.`);
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchAssets();
+      } else {
+        alert(json.message || 'Failed to dispose asset');
+      }
+    } catch (err) {
+      alert('Disposal error: ' + err.message);
+    }
+  };
+
+  // Filtered Assets
+  const filteredAssets = useMemo(() => {
+    return assets.filter(ast => {
+      const q = search.toLowerCase();
+      const matchSearch = !search ||
+        (ast.asset_name && ast.asset_name.toLowerCase().includes(q)) ||
+        (ast.asset_code && ast.asset_code.toLowerCase().includes(q)) ||
+        (ast.serial_number && ast.serial_number.toLowerCase().includes(q)) ||
+        (ast.location && ast.location.toLowerCase().includes(q)) ||
+        (ast.custodian && ast.custodian.toLowerCase().includes(q));
+
+      const matchCat = selectedCategory === 'ALL' || ast.category === selectedCategory;
+      const matchStatus = selectedStatus === 'ALL' || ast.status === selectedStatus;
+
+      return matchSearch && matchCat && matchStatus;
+    });
+  }, [assets, search, selectedCategory, selectedStatus]);
+
+  // Pagination hook
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    total,
+    totalPages,
+    paginatedItems: paginatedAssets,
+  } = usePagination(filteredAssets, 25);
 
   return (
     <AppLayout>
@@ -145,7 +212,7 @@ export default function AssetsPage() {
         <PageHeader
           title="Fixed Assets & Maintenance Registry"
           subtitle="Workflow G: Medical equipment, serial tracking, calibration logs, depreciation and asset lifecycle"
-          breadcrumb="Operations / Fixed Assets"
+          breadcrumb={['Operations', 'Fixed Assets']}
           actions={
             <Button variant="primary" size="md" onClick={() => setIsAddAssetOpen(true)}>
               <Plus className="w-4 h-4 mr-1.5" /> Register Fixed Asset
@@ -154,104 +221,206 @@ export default function AssetsPage() {
         />
 
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium">
+          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        {/* Assets Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {loading ? (
-            <div className="col-span-full py-12 flex justify-center">
-              <LoadingSpinner text="Loading fixed asset register..." />
-            </div>
-          ) : assets.length === 0 ? (
-            <div className="col-span-full">
-              <Card>
-                <EmptyState
-                  icon={Package}
-                  title="No assets registered yet"
-                  description="Click 'Register Fixed Asset' above to add medical devices, computers, or clinical fixtures."
-                  action={
-                    <Button variant="primary" size="sm" onClick={() => setIsAddAssetOpen(true)}>
-                      <Plus className="w-4 h-4 mr-1.5" /> Register Fixed Asset
-                    </Button>
-                  }
-                />
-              </Card>
-            </div>
-          ) : (
-            assets.map((ast) => {
-              const annualDep = (parseFloat(ast.purchase_cost) - parseFloat(ast.salvage_value || 0)) / (ast.useful_life_years || 5);
-              return (
-                <Card key={ast.id} className="hover:border-teal-300 dark:hover:border-teal-700 transition-colors flex flex-col justify-between">
-                  <div>
-                    <div className="flex justify-between items-start mb-2">
-                      <span className="font-mono text-[10px] bg-slate-100 dark:bg-[#0E1B33] text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded font-bold">
-                        {ast.asset_code}
-                      </span>
-                      <Badge variant={ast.status === 'in_use' ? 'success' : 'warning'}>
-                        {ast.status.replace('_', ' ')}
-                      </Badge>
-                    </div>
+        {/* Filter & Search Bar */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+          <SearchInput
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by Asset Name, Code, Serial #, Location, Custodian..."
+            className="flex-1 w-full"
+          />
 
-                    <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm mb-1">{ast.asset_name}</h3>
-                    <p className="text-[11px] text-teal-700 dark:text-[#087F8C] font-semibold uppercase">{ast.category.replace('_', ' ')}</p>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Filter by category"
+            >
+              <option value="ALL">All Categories</option>
+              <option value="medical_equipment">Medical Equipment</option>
+              <option value="IT">IT Hardware & Computers</option>
+              <option value="furniture">Furniture & Fixtures</option>
+              <option value="building">Facility & Building</option>
+              <option value="vehicle">Ambulance & Vehicles</option>
+            </select>
 
-                    <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Location:</span>
-                        <span className="font-medium text-slate-800 dark:text-slate-200">{ast.location}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Serial #:</span>
-                        <span className="font-mono text-slate-700 dark:text-slate-300">{ast.serial_number || 'N/A'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Purchase Cost:</span>
-                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">Rs. {parseFloat(ast.purchase_cost).toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-slate-400">Current Book Value:</span>
-                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">Rs. {parseFloat(ast.current_book_value).toFixed(2)}</span>
-                      </div>
-                    </div>
-
-                    {/* Maintenance history preview */}
-                    {ast.maintenances && ast.maintenances.length > 0 && (
-                      <div className="mt-3 pt-2 border-t border-slate-100 dark:border-navy-800">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase block mb-1">Last Calibration / Service:</span>
-                        <div className="text-[11px] bg-slate-50 dark:bg-[#0E1B33]/50 p-2 rounded border border-slate-200 dark:border-navy-700">
-                          <span className="font-bold text-slate-800 dark:text-slate-200">{ast.maintenances[0].maintenance_type}</span>
-                          <span className="text-slate-500 dark:text-slate-400 block">{ast.maintenances[0].maintenance_date} • {ast.maintenances[0].performed_by}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-navy-800 flex justify-between items-center text-xs">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDepreciateAsset(ast.id, annualDep)}
-                      title={`Post annual depreciation (-Rs. ${annualDep.toFixed(2)})`}
-                    >
-                      <TrendingDown className="w-3.5 h-3.5 mr-1 text-slate-500" /> Depreciate
-                    </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => { setSelectedAsset(ast); setIsMaintenanceOpen(true); }}
-                    >
-                      <Wrench className="w-3.5 h-3.5 mr-1" /> Log Service
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })
-          )}
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Filter by status"
+            >
+              <option value="ALL">All Status</option>
+              <option value="in_use">In Use</option>
+              <option value="under_maintenance">Under Maintenance</option>
+              <option value="disposed">Disposed / Retired</option>
+            </select>
+          </div>
         </div>
+
+        {/* Professional Data Table */}
+        <Card noPadding>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold">
+                  <th className="px-4 py-3 uppercase tracking-wider">Asset Tag & Description</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Category</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Location & Custodian</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Purchase Cost</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Book Value</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Last Service / Calib.</th>
+                  <th className="px-4 py-3 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 uppercase tracking-wider text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {loading ? (
+                  <tr>
+                    <td colSpan="8" className="py-16 text-center">
+                      <LoadingSpinner size="lg" className="mx-auto" />
+                      <p className="text-xs text-slate-400 mt-2">Loading asset registry...</p>
+                    </td>
+                  </tr>
+                ) : paginatedAssets.length === 0 ? (
+                  <tr>
+                    <td colSpan="8">
+                      <EmptyState
+                        icon={Package}
+                        title="No assets registered"
+                        description={search || selectedCategory !== 'ALL' || selectedStatus !== 'ALL' ? 'No assets match the active search and filters.' : 'Click "Register Fixed Asset" to add medical devices, computers, or fixtures.'}
+                        action={
+                          !search && selectedCategory === 'ALL' && selectedStatus === 'ALL' && (
+                            <Button variant="primary" size="sm" onClick={() => setIsAddAssetOpen(true)}>
+                              <Plus className="w-4 h-4 mr-1.5" /> Register Fixed Asset
+                            </Button>
+                          )
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedAssets.map((ast) => {
+                    const isDisposed = ast.status === 'disposed';
+                    const lastMaint = ast.maintenances && ast.maintenances.length > 0 ? ast.maintenances[0] : null;
+
+                    return (
+                      <tr key={ast.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] shrink-0 font-bold text-xs">
+                              <Package className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 text-teal-800 dark:text-teal-300 px-1.5 py-0.5 rounded font-bold">
+                                  {ast.asset_code}
+                                </span>
+                                <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{ast.asset_name}</span>
+                              </div>
+                              <span className="font-mono text-[10.5px] text-slate-400 dark:text-slate-500 block mt-0.5">
+                                SN: {ast.serial_number || 'N/A'}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant="primary" className="capitalize">
+                            {ast.category.replace(/_/g, ' ')}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="font-medium text-slate-800 dark:text-slate-200 block text-xs">{ast.location}</span>
+                          <span className="text-[11px] text-slate-400 dark:text-slate-500">Custodian: {ast.custodian || 'Unassigned'}</span>
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                          {formatPKR(parseFloat(ast.purchase_cost || 0))}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                          {formatPKR(parseFloat(ast.current_book_value || 0))}
+                        </td>
+                        <td className="px-4 py-3">
+                          {lastMaint ? (
+                            <div>
+                              <span className="font-medium text-slate-800 dark:text-slate-200 block text-[11px] capitalize">{lastMaint.maintenance_type}</span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">{lastMaint.maintenance_date}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">No logs</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={ast.status === 'in_use' ? 'success' : isDisposed ? 'neutral' : 'warning'}>
+                            {ast.status ? ast.status.replace(/_/g, ' ') : 'Unknown'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => { setSelectedAsset(ast); setIsDetailsOpen(true); }}
+                              title="View asset details and maintenance history"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </Button>
+                            {!isDisposed && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => { setSelectedAsset(ast); setIsMaintenanceOpen(true); }}
+                                  title="Log calibration or repair"
+                                >
+                                  <Wrench className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Service
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDepreciateAsset(ast)}
+                                  title="Post depreciation"
+                                >
+                                  <TrendingDown className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDisposeAsset(ast)}
+                                  title="Dispose / Retire Asset"
+                                  className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Unified Pagination */}
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={total}
+            limit={limit}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            limits={[10, 25, 50, 100]}
+          />
+        </Card>
 
         {/* 1. Register Asset Modal */}
         <Modal
@@ -381,7 +550,7 @@ export default function AssetsPage() {
         <Modal
           isOpen={isMaintenanceOpen}
           onClose={() => setIsMaintenanceOpen(false)}
-          title={selectedAsset ? `Log Service / Calibration - ${selectedAsset.asset_name}` : ''}
+          title={selectedAsset ? `Log Service / Calibration — ${selectedAsset.asset_name}` : ''}
           subtitle="Record routine inspection, recalibration or corrective repairs"
           size="md"
         >
@@ -451,6 +620,80 @@ export default function AssetsPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* 3. Asset Details & History Modal */}
+        <Modal
+          isOpen={isDetailsOpen}
+          onClose={() => { setIsDetailsOpen(false); setSelectedAsset(null); }}
+          title={selectedAsset ? `${selectedAsset.asset_code} — ${selectedAsset.asset_name}` : 'Asset Details'}
+          size="lg"
+        >
+          {selectedAsset && (
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 dark:bg-[#0E1B33]/60 p-3 rounded-xl border border-slate-200 dark:border-navy-700">
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Category</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{selectedAsset.category.replace(/_/g, ' ')}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Location</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedAsset.location}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Serial #</span>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{selectedAsset.serial_number || 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">Status</span>
+                  <Badge variant={selectedAsset.status === 'in_use' ? 'success' : 'default'} className="mt-0.5">
+                    {selectedAsset.status.replace(/_/g, ' ')}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="p-3 bg-white dark:bg-[#102746] rounded-xl border border-slate-200 dark:border-navy-700">
+                  <span className="text-slate-400 block text-[11px]">Original Cost</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 text-sm">{formatPKR(parseFloat(selectedAsset.purchase_cost || 0))}</span>
+                </div>
+                <div className="p-3 bg-white dark:bg-[#102746] rounded-xl border border-slate-200 dark:border-navy-700">
+                  <span className="text-slate-400 block text-[11px]">Current Book Value</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">{formatPKR(parseFloat(selectedAsset.current_book_value || 0))}</span>
+                </div>
+                <div className="p-3 bg-white dark:bg-[#102746] rounded-xl border border-slate-200 dark:border-navy-700">
+                  <span className="text-slate-400 block text-[11px]">Salvage Value</span>
+                  <span className="font-mono font-bold text-slate-700 dark:text-slate-300 text-sm">{formatPKR(parseFloat(selectedAsset.salvage_value || 0))}</span>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-900 dark:text-slate-100 text-xs mb-2">Maintenance & Calibration History</h4>
+                {selectedAsset.maintenances && selectedAsset.maintenances.length > 0 ? (
+                  <div className="border border-slate-200 dark:border-navy-700 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
+                    {selectedAsset.maintenances.map((m) => (
+                      <div key={m.id} className="p-3 flex items-center justify-between bg-white dark:bg-[#102746]">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{m.maintenance_type}</span>
+                            <span className="text-slate-400">• {m.maintenance_date}</span>
+                          </div>
+                          <span className="text-slate-500 dark:text-slate-400 block text-[11px] mt-0.5">{m.description || 'Routine service'}</span>
+                          <span className="text-[10px] text-slate-400">By: {m.performed_by}</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200 block">{formatPKR(parseFloat(m.cost || 0))}</span>
+                          {m.next_due_date && <span className="text-[10px] text-amber-600 dark:text-amber-400">Next: {m.next_due_date}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-center text-slate-400 py-6 border border-dashed border-slate-200 dark:border-navy-700 rounded-xl">No maintenance history recorded for this asset.</p>
+                )}
+              </div>
+            </div>
+          )}
         </Modal>
       </div>
     </AppLayout>

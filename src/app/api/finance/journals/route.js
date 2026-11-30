@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry, reverseJournalEntry } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { parsePaginationParams } from '@/lib/pagination';
 
 
 export const dynamic = 'force-dynamic';
@@ -17,28 +18,47 @@ export async function GET(request) {
   const accountId = searchParams.get('accountId');
   const fromDate = searchParams.get('fromDate');
   const toDate = searchParams.get('toDate');
+  const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    let whereClause = 'WHERE 1=1';
+    const params = [];
+
+    if (fromDate) {
+      whereClause += ` AND je.entry_date >= ?`;
+      params.push(fromDate);
+    }
+    if (toDate) {
+      whereClause += ` AND je.entry_date <= ?`;
+      params.push(toDate);
+    }
+
+    let total = null;
+    if (isPaginated) {
+      const [countRows] = await query(
+        `SELECT COUNT(*) as total FROM journal_entries je ${whereClause}`,
+        params
+      );
+      total = countRows?.total || 0;
+    }
+
     let sql = `
       SELECT je.*, u.full_name as created_by_name
       FROM journal_entries je
       LEFT JOIN users u ON je.created_by = u.id
-      WHERE 1=1
+      ${whereClause}
+      ORDER BY je.id DESC
     `;
-    const params = [];
 
-    if (fromDate) {
-      sql += ` AND je.entry_date >= ?`;
-      params.push(fromDate);
-    }
-    if (toDate) {
-      sql += ` AND je.entry_date <= ?`;
-      params.push(toDate);
+    const dataParams = [...params];
+    if (isPaginated) {
+      sql += ` LIMIT ? OFFSET ?`;
+      dataParams.push(limit, offset);
+    } else {
+      sql += ` LIMIT 50`;
     }
 
-    sql += ` ORDER BY je.id DESC LIMIT 50`;
-
-    const entries = await query(sql, params);
+    const entries = await query(sql, dataParams);
 
     for (const jrn of entries) {
       jrn.lines = await query(
@@ -50,7 +70,7 @@ export async function GET(request) {
       );
     }
 
-    return apiSuccess(entries);
+    return apiSuccess(entries, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch journals error:', err);
     return apiError(err.message, 500);
