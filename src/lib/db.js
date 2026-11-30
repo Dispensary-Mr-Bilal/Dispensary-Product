@@ -13,7 +13,13 @@ let _poolInstance = null;
  */
 export function resolveCaCertificate(raw) {
   if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
+  let trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Strip wrapping quotes if provided in .env
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
   if (!trimmed) return null;
 
   // 1. Base64 prefix format
@@ -57,13 +63,12 @@ export function resolveCaCertificate(raw) {
  * Never disables certificate validation (rejectUnauthorized is strictly true).
  */
 export function getSslConfig() {
-  const isSslEnabled = process.env.MYSQL_SSL === 'true' || process.env.MYSQL_SSL === '1';
+  const rawCa = process.env.MYSQL_SSL_CA || process.env.MYSQL_CA_CERT;
+  const caContent = resolveCaCertificate(rawCa);
+  const isSslEnabled = process.env.MYSQL_SSL === 'true' || process.env.MYSQL_SSL === '1' || Boolean(caContent);
   if (!isSslEnabled) {
     return null;
   }
-
-  const rawCa = process.env.MYSQL_SSL_CA || process.env.MYSQL_CA_CERT;
-  const caContent = resolveCaCertificate(rawCa);
 
   const sslConfig = {
     minVersion: 'TLSv1.2',

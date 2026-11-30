@@ -24,13 +24,14 @@ export default function LoginPage() {
         const json = await res.json();
         if (json.success && json.data?.needsSetup) {
           setNeedsSetup(true);
+          router.replace('/setup');
         }
       } catch {
         // Ignore
       }
     }
     checkSetup();
-  }, []);
+  }, [router]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
