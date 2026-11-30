@@ -26,7 +26,7 @@ export async function GET() {
     });
   } catch (err) {
     console.error('Setup status check error:', err);
-    return apiError('Database service is initializing or unreachable. Please verify MySQL service is running: ' + err.message, 500);
+    return apiError('Database service is initializing or unreachable. Please check server logs.', 503);
   }
 }
 

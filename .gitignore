@@ -18,6 +18,9 @@ dist/
 .env.*
 .env*.local
 !.env.example
+certs/
+*.pem
+*.key
 
 # Backups & Database Dumps (Preserves src/lib/schema.sql)
 backups/

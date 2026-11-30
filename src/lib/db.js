@@ -1,11 +1,85 @@
 // Dispensary ERP Database Pool Connection Manager
 import mysql from 'mysql2/promise';
+import fs from 'fs';
 
 let _poolInstance = null;
 
+/**
+ * Resolves CA certificate from environment variables or file path
+ * Supports:
+ * - Direct PEM strings (with real newlines or escaped \n)
+ * - Base64 encoded PEM strings (prefixed with 'base64:' or raw)
+ * - Local file paths
+ */
+export function resolveCaCertificate(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // 1. Base64 prefix format
+  if (trimmed.startsWith('base64:')) {
+    try {
+      const decoded = Buffer.from(trimmed.slice(7).trim(), 'base64').toString('utf8');
+      if (decoded.includes('-----BEGIN CERTIFICATE-----')) {
+        return decoded;
+      }
+    } catch {}
+  }
+
+  // 2. Direct PEM format (with real newlines or escaped \n)
+  if (trimmed.includes('-----BEGIN CERTIFICATE-----')) {
+    return trimmed.replace(/\\n/g, '\n');
+  }
+
+  // 3. File path check
+  try {
+    if (fs.existsSync(trimmed)) {
+      const fileContent = fs.readFileSync(trimmed, 'utf8');
+      if (fileContent.includes('-----BEGIN CERTIFICATE-----')) {
+        return fileContent;
+      }
+    }
+  } catch {}
+
+  // 4. Raw base64 string without prefix
+  try {
+    const decoded = Buffer.from(trimmed, 'base64').toString('utf8');
+    if (decoded.includes('-----BEGIN CERTIFICATE-----')) {
+      return decoded;
+    }
+  } catch {}
+
+  return null;
+}
+
+/**
+ * Builds the SSL configuration object for mysql2.
+ * Never disables certificate validation (rejectUnauthorized is strictly true).
+ */
+export function getSslConfig() {
+  const isSslEnabled = process.env.MYSQL_SSL === 'true' || process.env.MYSQL_SSL === '1';
+  if (!isSslEnabled) {
+    return null;
+  }
+
+  const rawCa = process.env.MYSQL_SSL_CA || process.env.MYSQL_CA_CERT;
+  const caContent = resolveCaCertificate(rawCa);
+
+  const sslConfig = {
+    minVersion: 'TLSv1.2',
+    rejectUnauthorized: true,
+  };
+
+  if (caContent) {
+    sslConfig.ca = [caContent];
+  }
+
+  return sslConfig;
+}
+
 export function getPool() {
   if (!_poolInstance) {
-    const isSslEnabled = process.env.MYSQL_SSL === 'true';
+    const ssl = getSslConfig();
 
     _poolInstance = mysql.createPool({
       host: process.env.MYSQL_HOST || '127.0.0.1',
@@ -21,7 +95,7 @@ export function getPool() {
       enableKeepAlive: true,
       keepAliveInitialDelay: 0,
       dateStrings: true,
-      ...(isSslEnabled ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
+      ...(ssl ? { ssl } : {}),
     });
   }
   return _poolInstance;

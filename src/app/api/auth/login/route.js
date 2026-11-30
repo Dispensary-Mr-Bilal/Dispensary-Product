@@ -140,6 +140,6 @@ export async function POST(request) {
     }, 'Signed in successfully');
   } catch (err) {
     console.error('Login error:', err);
-    return apiError('Authentication processing failure: ' + err.message, 500);
+    return apiError('Authentication processing failure: Service temporarily unavailable. Please check system status.', 500);
   }
 }
