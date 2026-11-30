@@ -255,18 +255,18 @@ export default function DoctorsPage() {
 
         {/* Professional Data Table */}
         <Card noPadding>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-[14px]">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold">
-                  <th className="px-4 py-3 uppercase tracking-wider">Doctor / Specialist</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Department & Specialty</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Qualification</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Chamber Room</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Fee</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Weekly Roster</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 uppercase tracking-wider text-right">Actions</th>
+                <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap">Doctor / Specialist</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap">Department & Specialty</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap">Qualification</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap">Chamber Room</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap text-right">Fee</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap">Weekly Roster</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider whitespace-nowrap text-center">Status</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider text-right whitespace-nowrap sticky right-0 bg-[#F8FAFC] dark:bg-[#0E1B33] shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -298,44 +298,44 @@ export default function DoctorsPage() {
                   paginatedDoctors.map((doc) => {
                     const isActive = doc.is_active === 1 || doc.is_active === true;
                     return (
-                      <tr key={doc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="px-4 py-3">
+                      <tr key={doc.id} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[60px]">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] shrink-0 font-bold text-xs">
                               <Stethoscope className="w-4 h-4" />
                             </div>
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5">
                                 <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{doc.full_name}</span>
                                 <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded font-bold">{doc.doctor_code}</span>
                               </div>
                               <div className="flex items-center gap-2 text-[10.5px] text-slate-400 dark:text-slate-500 mt-0.5">
                                 {doc.phone && <span className="flex items-center gap-1"><Phone className="w-2.5 h-2.5" />{doc.phone}</span>}
-                                {doc.email && <span className="flex items-center gap-1"><Mail className="w-2.5 h-2.5" />{doc.email}</span>}
+                                {doc.email && <span className="hidden xl:flex items-center gap-1"><Mail className="w-2.5 h-2.5" />{doc.email}</span>}
                               </div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-medium text-slate-800 dark:text-slate-200 block text-xs">{doc.department}</span>
                           <span className="text-[11px] text-teal-700 dark:text-[#087F8C] font-semibold">{doc.specialty}</span>
                         </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300 text-xs">
+                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300 text-xs whitespace-nowrap">
                           {doc.qualification}
                         </td>
-                        <td className="px-4 py-3 text-slate-800 dark:text-slate-200 font-semibold text-xs">
+                        <td className="px-4 py-3 text-slate-800 dark:text-slate-200 font-medium text-xs whitespace-nowrap">
                           {doc.room_number || 'TBA'}
                         </td>
-                        <td className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-400 text-xs font-mono">
+                        <td className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-400 text-xs font-mono whitespace-nowrap text-right">
                           {formatPKR(parseFloat(doc.consultation_fee || 0))}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="max-w-[200px] flex flex-wrap items-center gap-1">
                             {doc.rosters && doc.rosters.length > 0 ? (
                               doc.rosters.map(r => (
                                 <span
                                   key={r.id}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border leading-tight shrink-0 ${
                                     r.status === 'active'
                                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
                                       : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
@@ -346,22 +346,23 @@ export default function DoctorsPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-slate-400 text-[11px]">No roster set</span>
+                              <span className="text-slate-400 text-[11px] italic">No roster set</span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
                           <Badge variant={isActive ? 'success' : 'neutral'}>
                             {isActive ? 'Active' : 'Inactive'}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right whitespace-nowrap sticky right-0 bg-white dark:bg-[#102746] group-hover:bg-slate-50 dark:group-hover:bg-[#132c4e] transition-colors shadow-[-4px_0_8px_-2px_rgba(0,0,0,0.06)]">
                           <div className="flex items-center justify-end gap-1.5">
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => { setSelectedDoctor(doc); setIsRosterModalOpen(true); }}
                               title="View & manage duty roster"
+                              className="h-8 px-2.5 text-xs"
                             >
                               <Clock className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Roster
                             </Button>
@@ -370,6 +371,7 @@ export default function DoctorsPage() {
                               size="sm"
                               onClick={() => handleOpenEdit(doc)}
                               title="Edit doctor profile"
+                              className="h-8 px-2.5 text-xs"
                             >
                               <Edit className="w-3.5 h-3.5 mr-1" /> Edit
                             </Button>
@@ -378,7 +380,7 @@ export default function DoctorsPage() {
                               size="sm"
                               onClick={() => handleToggleActive(doc)}
                               title={isActive ? 'Deactivate doctor' : 'Reactivate doctor'}
-                              className={isActive ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}
+                              className={`h-8 px-2 text-xs ${isActive ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>

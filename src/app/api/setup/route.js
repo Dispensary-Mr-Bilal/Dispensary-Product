@@ -11,18 +11,32 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const rows = await query(`SELECT COUNT(*) as adminCount FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin'`);
+    const rows = await query(`SELECT COUNT(*) as adminCount FROM users WHERE (LOWER(role) = 'superadmin' OR role = 'SuperAdmin') AND (status = 'active' OR status IS NULL)`);
     const totalUsers = await query(`SELECT COUNT(*) as userCount FROM users`);
-    const hasSuperAdmin = (rows[0]?.adminCount || 0) > 0 || (totalUsers[0]?.userCount || 0) > 0;
-    const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
+    const adminCount = Number(rows[0]?.adminCount || 0);
+    const userCount = Number(totalUsers[0]?.userCount || 0);
 
-    // A setup token is ALWAYS required (fail-closed). `setupConfigured` only tells the UI
-    // whether the server owner has provisioned a secret; the secret itself is never exposed.
+    const hasActiveSuperAdmin = adminCount > 0;
+    const hasUsers = userCount > 0;
+    const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
+    const isConfigured = requiredSetupSecret.length > 0;
+
+    // Distinguish States:
+    // State A: INITIALIZED - Active SuperAdmin exists
+    // State B: UNINITIALIZED - 0 users exist, setup configured
+    // State C: RECOVERY_REQUIRED - users exist, but no active SuperAdmin
+    // State E: SETUP_CONFIGURATION_REQUIRED - 0 users, but no SETUP_SECRET configured
+    const recoveryRequired = hasUsers && !hasActiveSuperAdmin;
+    const needsSetup = !hasUsers && !hasActiveSuperAdmin;
+
     return apiSuccess({
-      needsSetup: !hasSuperAdmin,
-      hasSuperAdmin,
+      needsSetup: needsSetup && isConfigured,
+      hasSuperAdmin: hasActiveSuperAdmin || hasUsers,
+      hasActiveSuperAdmin,
+      recoveryRequired,
       tokenRequired: true,
-      setupConfigured: requiredSetupSecret.length > 0,
+      setupConfigured: isConfigured,
+      userCount,
     });
   } catch (err) {
     console.error('Setup status check error:', err);
@@ -120,7 +134,8 @@ export async function POST(request) {
 
     // 2. Strict Check: If ANY SuperAdmin or user already exists, permanently reject!
     const existingAdmin = await query(`SELECT id FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin' LIMIT 1`);
-    if (existingAdmin && existingAdmin.length > 0) {
+    const existingUser = await query(`SELECT id FROM users LIMIT 1`);
+    if ((existingAdmin && existingAdmin.length > 0) || (existingUser && existingUser.length > 0)) {
       return apiError('Initial system setup is already completed. Public registration of SuperAdmin is permanently locked.', 403);
     }
 
@@ -155,7 +170,7 @@ export async function POST(request) {
     await connection.beginTransaction();
 
     // Double check inside transaction with row lock
-    const [txCheck] = await connection.query(`SELECT id FROM users WHERE LOWER(role) = 'superadmin' OR role = 'SuperAdmin' FOR UPDATE`);
+    const [txCheck] = await connection.query(`SELECT id FROM users LIMIT 1 FOR UPDATE`);
     if (txCheck && txCheck.length > 0) {
       await connection.rollback();
       return apiError('Setup already completed. Concurrency lock prevented duplicate SuperAdmin creation.', 403);

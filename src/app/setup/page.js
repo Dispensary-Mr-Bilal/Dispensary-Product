@@ -14,7 +14,8 @@ export default function SetupPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [formError, setFormError] = useState('');
+  const [systemError, setSystemError] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -30,27 +31,32 @@ export default function SetupPage() {
     setupToken: '',
   });
 
-  useEffect(() => {
-    async function checkSetup() {
-      try {
-        const res = await fetch('/api/setup', { cache: 'no-store' });
-        const json = await res.json();
-        if (json.success) {
-          const isPreview = typeof window !== 'undefined' && window.location.search.includes('preview');
-          if (isPreview) {
-            setStatus({ needsSetup: true, hasSuperAdmin: false });
-          } else {
-            setStatus(json.data);
-          }
+  const checkSetup = async () => {
+    setSystemError('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/setup', { cache: 'no-store' });
+      const json = await res.json();
+      if (res.status === 503 || (!res.ok && res.status >= 500)) {
+        setSystemError(json.message || 'Database service is initializing or unreachable. Please check server logs.');
+      } else if (json.success) {
+        const isPreview = typeof window !== 'undefined' && window.location.search.includes('preview');
+        if (isPreview) {
+          setStatus({ needsSetup: true, hasSuperAdmin: false, setupConfigured: true });
         } else {
-          setError(json.message || 'Failed to check system status');
+          setStatus(json.data);
         }
-      } catch (err) {
-        setError('Database service initializing or unreachable: ' + err.message);
-      } finally {
-        setLoading(false);
+      } else {
+        setSystemError(json.message || 'Failed to check system status');
       }
+    } catch (err) {
+      setSystemError('Database service initializing or unreachable: ' + err.message);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
     checkSetup();
   }, []);
 
@@ -63,19 +69,19 @@ export default function SetupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
+    setFormError('');
     setMessage('');
 
-    if (!formData.fullName.trim()) return setError('Full Name is required');
-    if (!formData.email.trim()) return setError('Email Address is required');
-    if (!formData.username.trim()) return setError('Username is required');
+    if (!formData.fullName.trim()) return setFormError('Full Name is required');
+    if (!formData.email.trim()) return setFormError('Email Address is required');
+    if (!formData.username.trim()) return setFormError('Username is required');
 
     if (formData.password.length < 8) {
-      return setError('Password must be at least 8 characters long for healthcare data security');
+      return setFormError('Password must be at least 8 characters long for healthcare data security');
     }
 
     if (formData.password !== formData.confirmPassword) {
-      return setError('Password and confirmation password do not match');
+      return setFormError('Password and confirmation password do not match');
     }
 
     setSubmitting(true);
@@ -87,7 +93,7 @@ export default function SetupPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setError(data.message || 'Initial setup failed');
+        setFormError(data.message || 'Initial setup failed');
       } else {
         setMessage('SuperAdmin account created and authenticated! Redirecting to Dashboard...');
         setTimeout(() => {
@@ -95,7 +101,7 @@ export default function SetupPage() {
         }, 500);
       }
     } catch (err) {
-      setError('Setup failed: ' + err.message);
+      setFormError('Setup failed: ' + err.message);
     } finally {
       setSubmitting(false);
     }
@@ -157,10 +163,10 @@ export default function SetupPage() {
             />
           </div>
 
-          {error && (
+          {formError && (
             <div className="mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2 relative z-10">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{error}</span>
+              <span>{formError}</span>
             </div>
           )}
 
@@ -171,29 +177,70 @@ export default function SetupPage() {
             </div>
           )}
 
-          {error ? (
+          {systemError ? (
             <div className="text-center py-6 space-y-3 relative z-10">
               <div className="w-10 h-10 rounded-full bg-rose-100 border border-rose-200 flex items-center justify-center mx-auto text-rose-600">
                 <AlertCircle className="w-5 h-5" />
               </div>
               <h3 className="text-xs sm:text-sm font-bold text-[#102746]">Database Service Notice</h3>
               <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
-                {error}
+                {systemError}
               </p>
               <div className="pt-2 flex items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.location.reload()}
-                  className="px-3 py-1.5 rounded-lg bg-[#087F8C] text-white font-bold text-xs hover:bg-[#076F7B] transition-colors"
+                  onClick={() => checkSetup()}
+                  className="px-3.5 py-2 rounded-xl bg-[#087F8C] text-white font-bold text-xs hover:bg-[#076F7B] transition-colors cursor-pointer"
                 >
                   Retry Connection
                 </button>
                 <Link
                   href="/login"
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 text-[#102746] font-semibold text-xs hover:bg-slate-200 transition-colors"
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 text-[#102746] font-semibold text-xs hover:bg-slate-200 transition-colors"
                 >
                   Go to Login
                 </Link>
+              </div>
+            </div>
+          ) : status?.recoveryRequired ? (
+            <div className="text-center py-5 space-y-3 relative z-10">
+              <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center mx-auto text-amber-700">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <h3 className="text-xs sm:text-sm font-bold text-[#102746]">Administrator Recovery Required</h3>
+              <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+                Existing operational accounts exist in the connected database, but no active SuperAdmin account was detected.
+                Public self-registration is locked to protect existing records. Please contact system administration for authorized account recovery.
+              </p>
+              <div className="pt-2">
+                <Link href="/login">
+                  <button
+                    type="button"
+                    className="w-full h-10 rounded-xl bg-gradient-to-r from-[#1DD1A1] via-[#16C79A] to-[#0A8A64] hover:from-[#16C79A] hover:to-[#087352] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <span>Proceed to Login Screen</span>
+                    <ArrowRight className="w-4 h-4 ml-1" />
+                  </button>
+                </Link>
+              </div>
+            </div>
+          ) : status?.needsSetup && status?.setupConfigured === false ? (
+            <div className="text-center py-5 space-y-3 relative z-10">
+              <div className="w-10 h-10 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center mx-auto text-sky-700">
+                <KeyRound className="w-5 h-5" />
+              </div>
+              <h3 className="text-xs sm:text-sm font-bold text-[#102746]">Setup Authorization Configuration Required</h3>
+              <p className="text-xs text-slate-600 leading-relaxed max-w-md mx-auto">
+                The database is uninitialized and ready for first-time provisioning. However, initial SuperAdmin creation is locked until <code className="bg-slate-100 px-1.5 py-0.5 rounded text-[11px] font-mono font-bold">SETUP_SECRET</code> is configured in the server environment.
+              </p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => checkSetup()}
+                  className="px-3.5 py-2 rounded-xl bg-[#087F8C] text-white font-bold text-xs hover:bg-[#076F7B] transition-colors cursor-pointer"
+                >
+                  Recheck Server Configuration
+                </button>
               </div>
             </div>
           ) : status?.hasSuperAdmin ? (

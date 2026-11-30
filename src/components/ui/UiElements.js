@@ -30,22 +30,39 @@ export function Card({ children, title, subtitle, action, className = '', varian
 
 // ─── Badge ─────────────────────────────────────────────────────────────────────
 export function Badge({ children, variant = 'default', size = 'md', className = '' }) {
+  const norm = String(variant || '').toLowerCase().trim();
   const variants = {
-    default:  'bg-slate-100 dark:bg-navy-800 text-[#102746] dark:text-slate-300 border border-slate-200 dark:border-navy-700',
-    primary:  'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    cyan:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    teal:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    aqua:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    success:  'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
-    mint:     'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
-    green:    'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
-    warning:  'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
-    peach:    'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
-    danger:   'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
-    coral:    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
-    purple:   'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    violet:   'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
-    info:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    default:    'bg-slate-100 dark:bg-navy-800 text-[#102746] dark:text-slate-300 border border-slate-200 dark:border-navy-700',
+    neutral:    'bg-slate-100 dark:bg-navy-800 text-[#102746] dark:text-slate-300 border border-slate-200 dark:border-navy-700',
+    primary:    'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    cyan:       'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    teal:       'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    aqua:       'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    info:       'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    occupied:   'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    success:    'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    active:     'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    approved:   'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    completed:  'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    paid:       'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    available:  'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    mint:       'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    green:      'bg-[#16C79A]/15 text-[#16C79A] border border-[#16C79A]/30',
+    warning:    'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    pending:    'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    partial:    'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    'low stock':'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    lowstock:   'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    peach:      'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30',
+    danger:     'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    inactive:   'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    rejected:   'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    cancelled:  'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    unpaid:     'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    expired:    'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    coral:      'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30',
+    purple:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
+    violet:     'bg-[#087F8C]/15 text-[#087F8C] border border-[#087F8C]/30',
   };
   const sizes = {
     sm: 'text-[9.5px] px-2 py-0.5',
@@ -53,7 +70,7 @@ export function Badge({ children, variant = 'default', size = 'md', className = 
     lg: 'text-[11.5px] px-3 py-0.5',
   };
   return (
-    <span className={`inline-flex items-center font-semibold rounded-full ${variants[variant] || variants.default} ${sizes[size] || sizes.md} ${className}`}>
+    <span className={`inline-flex items-center font-semibold rounded-full select-none ${variants[norm] || variants[variant] || variants.default} ${sizes[size] || sizes.md} ${className}`}>
       {children}
     </span>
   );
@@ -85,11 +102,11 @@ export function Button({
       ? 'w-8 h-8 min-w-[32px] min-h-[32px] p-0 text-xs'
       : 'min-h-[32px] h-8 px-3 py-1.5 text-xs font-medium gap-1.5 [&>svg]:w-3.5 [&>svg]:h-3.5',
     md: isSquare
-      ? 'w-9 h-9 min-w-[36px] min-h-[36px] p-0 text-xs'
-      : 'min-h-[36px] h-9 px-4 py-2 text-xs font-semibold gap-2 [&>svg]:w-4 [&>svg]:h-4',
+      ? 'w-10 h-10 min-w-[40px] min-h-[40px] p-0 text-xs'
+      : 'min-h-[40px] h-10 px-4 py-2 text-xs sm:text-[13px] font-semibold gap-2 [&>svg]:w-4 [&>svg]:h-4',
     lg: isSquare
-      ? 'w-10 h-10 min-w-[40px] min-h-[40px] p-0 text-sm'
-      : 'min-h-[40px] h-10 px-5 py-2.5 text-sm font-semibold gap-2.5 [&>svg]:w-4.5 [&>svg]:h-4.5',
+      ? 'w-11 h-11 min-w-[44px] min-h-[44px] p-0 text-sm'
+      : 'min-h-[44px] h-11 px-5 py-2.5 text-sm font-semibold gap-2.5 [&>svg]:w-4.5 [&>svg]:h-4.5',
   };
 
   const variants = {
@@ -217,7 +234,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search...', classN
         value={value}
         onChange={onChange}
         placeholder={placeholder}
-        className="w-full pl-10 pr-3.5 h-9 text-[12px] bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] shadow-none transition-all"
+        className="w-full pl-10 pr-3.5 h-10 text-xs sm:text-[13px] bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] shadow-none transition-all"
       />
     </div>
   );
@@ -229,7 +246,7 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-2">
         <Loader2 className="w-6 h-6 animate-spin text-[#087F8C]" />
-        <p className="table-text text-[11.5px] text-[#657A9D] font-medium">Loading records...</p>
+        <p className="table-text text-xs text-[#657A9D] font-medium">Loading records...</p>
       </div>
     );
   }
@@ -237,19 +254,19 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
     return (
       <div className="flex flex-col items-center justify-center py-12 gap-2 text-[#657A9D]">
         <AlertCircle className="w-7 h-7 opacity-30 text-[#087F8C]" />
-        <p className="table-text text-[11.5px] font-semibold">{emptyMessage}</p>
+        <p className="table-text text-xs font-semibold">{emptyMessage}</p>
       </div>
     );
   }
   return (
     <div className="overflow-x-auto rounded-[14px] border border-[#E2EDF8] dark:border-[#1E3A63]">
-      <table className="w-full text-left table-text text-[11.5px]">
+      <table className="w-full text-left table-text text-xs">
         <thead>
           <tr className="border-b border-[#E2EDF8] dark:border-[#1E3A63] bg-[#F8FAFC] dark:bg-navy-950/60">
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`px-3.5 py-2.5 text-[10.5px] font-semibold text-[#657A9D] uppercase tracking-wider whitespace-nowrap ${col.className || ''}`}
+                className={`px-3.5 py-3 text-xs font-semibold text-[#64748B] dark:text-slate-300 uppercase tracking-wider whitespace-nowrap ${col.className || ''}`}
               >
                 {col.label}
               </th>
@@ -258,11 +275,11 @@ export function DataTable({ columns, data, loading, emptyMessage = 'No records f
         </thead>
         <tbody className="divide-y divide-[#E2EDF8]/70 dark:divide-navy-800">
           {data.map((row, ri) => (
-            <tr key={row.id || ri} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors">
+            <tr key={row.id || ri} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors h-[56px]">
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-3.5 py-2 text-[#102746] dark:text-slate-200 ${col.className || ''}`}
+                  className={`px-3.5 py-2.5 text-[#102746] dark:text-slate-200 ${col.className || ''}`}
                 >
                   {col.render ? col.render(row[col.key], row) : (row[col.key] ?? '—')}
                 </td>
@@ -284,8 +301,8 @@ export function EmptyState({ icon: Icon, title, description, action }) {
           <Icon className="w-5 h-5" />
         </div>
       )}
-      <h3 className="card-title text-[13px] font-semibold text-[#102746] dark:text-slate-200 mb-1">{title}</h3>
-      {description && <p className="body-text text-[11.5px] text-[#657A9D] max-w-xs">{description}</p>}
+      <h3 className="card-title text-sm font-semibold text-[#102746] dark:text-slate-100">{title}</h3>
+      {description && <p className="caption-text text-xs text-[#64748B] dark:text-slate-400 mt-1 max-w-sm">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -297,16 +314,16 @@ export function LoadingSpinner({ size = 'md', className = '' }) {
   return <Loader2 className={`animate-spin text-[#087F8C] ${sizes[size] || sizes.md} ${className}`} />;
 }
 
-// ─── PageHeader (20px Title, Compact Actions) ──────────────────────────────────
+// ─── PageHeader (20px-26px Responsive Title, Compact Actions) ──────────────────────────────────
 export function PageHeader({ title, subtitle, breadcrumb, actions, children }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
       <div className="min-w-0">
         {breadcrumb && (
-          <div className="flex items-center gap-1.5 text-[11px] text-[#657A9D] mb-0.5">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
             {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
               <span key={i} className="flex items-center gap-1.5">
-                {i > 0 && <span>/</span>}
+                {i > 0 && <span className="text-slate-400">/</span>}
                 <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
                   {crumb}
                 </span>
@@ -314,11 +331,11 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, children }) {
             ))}
           </div>
         )}
-        <h1 className="page-title text-[20px] font-bold text-[#102746] dark:text-white tracking-tight leading-tight">{title}</h1>
-        {subtitle && <p className="caption-text text-[11px] text-[#657A9D] mt-0.5">{subtitle}</p>}
+        <h1 className="page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold text-[#0B2D5B] dark:text-white tracking-tight leading-tight font-heading">{title}</h1>
+        {subtitle && <p className="caption-text text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5">{subtitle}</p>}
       </div>
       {(actions || children) && (
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           {actions}
           {children}
         </div>
@@ -327,7 +344,7 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, children }) {
   );
 }
 
-// ─── Input (form primitive with robust icon alignment) ─────────────────────────
+// ─── Input (form primitive with robust icon alignment: 40px height) ────────
 export function Input({
   label,
   required,
@@ -347,7 +364,7 @@ export function Input({
   return (
     <div className={wrapperClassName}>
       {label && (
-        <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300 mb-1">
+        <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">
           {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
         </label>
       )}
@@ -358,7 +375,7 @@ export function Input({
           </div>
         )}
         <input
-          className={`w-full h-9 text-[12px] bg-white dark:bg-[#071629] border ${
+          className={`w-full min-h-[40px] h-10 text-xs sm:text-[13px] bg-white dark:bg-[#071629] border ${
             error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
           } rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none ${
             hasLeading ? 'pl-10' : 'pl-3.5'
@@ -378,7 +395,7 @@ export function Input({
   );
 }
 
-// ─── PasswordInput (standardized open/closed eye behavior) ────────────────────
+// ─── PasswordInput (standardized open/closed eye behavior: 40px height) ───────
 export function PasswordInput({
   label,
   required,
@@ -397,8 +414,8 @@ export function PasswordInput({
   return (
     <div className={wrapperClassName}>
       {label && (
-        <div className="flex items-center justify-between mb-1">
-          <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300">
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-300">
             {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
           </label>
           {helper && <div>{helper}</div>}
@@ -415,7 +432,7 @@ export function PasswordInput({
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className={`w-full h-9 text-[12px] bg-white dark:bg-[#071629] border ${
+          className={`w-full min-h-[40px] h-10 text-xs sm:text-[13px] bg-white dark:bg-[#071629] border ${
             error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
           } rounded-xl text-[#102746] dark:text-slate-100 placeholder-[#657A9D]/70 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none pl-10 pr-10 ${className}`}
           {...props}
@@ -435,7 +452,7 @@ export function PasswordInput({
   );
 }
 
-// ─── Select (form primitive: 36px height, 12px text) ───────────────────────────
+// ─── Select (form primitive: 40px standard height, 12-13px text) ───────────────
 export function Select({ label, required, error, children, className = '', searchable = false, options, ...props }) {
   if (searchable) {
     return (
@@ -455,12 +472,12 @@ export function Select({ label, required, error, children, className = '', searc
   return (
     <div>
       {label && (
-        <label className="form-label block text-[11.5px] font-medium text-[#102746] dark:text-slate-300 mb-1">
+        <label className="form-label block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">
           {label}{required && <span className="text-[#FF8178] ml-0.5">*</span>}
         </label>
       )}
       <select
-        className={`w-full px-3 h-9 text-[12px] bg-white dark:bg-[#071629] border ${
+        className={`w-full px-3.5 min-h-[40px] h-10 text-xs sm:text-[13px] bg-white dark:bg-[#071629] border ${
           error ? 'border-[#FF8178]' : 'border-[#E2EDF8] dark:border-navy-700'
         } rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all disabled:opacity-60 shadow-none ${className}`}
         {...props}
@@ -529,7 +546,7 @@ export function Tabs({ tabs, active, activeTab, onChange }) {
 // ─── Pagination Component ──────────────────────────────────────────────────────
 export function Pagination({
   page = 1,
-  totalPages = 1,
+  totalPages,
   total = 0,
   limit = 25,
   onPageChange,
@@ -539,8 +556,20 @@ export function Pagination({
   showPageSize = true,
   showRange = true
 }) {
-  const currentPage = Math.max(1, Math.min(page, Math.max(1, totalPages)));
-  const calculatedTotalPages = Math.max(1, totalPages);
+  const derivedTotalPages = total > 0 && limit > 0 ? Math.ceil(total / limit) : 1;
+  const calculatedTotalPages = Math.max(1, (typeof totalPages === 'number' && totalPages > 1) ? totalPages : (total > 0 && limit > 0 ? derivedTotalPages : (totalPages || 1)));
+  const currentPage = Math.max(1, Math.min(page, calculatedTotalPages));
+
+  // MANDATORY CONDITIONAL PAGINATION:
+  // The entire pagination footer must remain completely hidden when:
+  // - Total records equal zero.
+  // - Total records equal one.
+  // - Total records are less than the selected page size.
+  // - Total records equal the selected page size.
+  // - Total pages are less than or equal to one.
+  if (total <= limit || calculatedTotalPages <= 1 || total <= 1) {
+    return null;
+  }
   
   // Calculate range: e.g. "Showing 1–25 of 248 records"
   const startRecord = total === 0 ? 0 : (currentPage - 1) * limit + 1;
@@ -699,7 +728,7 @@ export function usePagination(items = [], defaultLimit = 25, options = {}) {
   const total = isServer ? (options.total || 0) : (items ? items.length : 0);
   const totalPages = Math.max(1, Math.ceil(total / limit));
   
-  // Safe page clamp
+  // Safe page clamp: if filters/search/deletions reduce total pages, clamp to valid range
   const safePage = Math.max(1, Math.min(page, totalPages));
 
   const paginatedItems = isServer ? (items || []) : (items || []).slice((safePage - 1) * limit, safePage * limit);
@@ -717,6 +746,8 @@ export function usePagination(items = [], defaultLimit = 25, options = {}) {
     if (options.onPageChange) options.onPageChange(1);
   };
 
+  const showPagination = total > limit && totalPages > 1 && total > 1;
+
   return {
     page: safePage,
     setPage: handlePageChange,
@@ -727,6 +758,7 @@ export function usePagination(items = [], defaultLimit = 25, options = {}) {
     total,
     totalPages,
     paginatedItems,
+    showPagination,
   };
 }
 

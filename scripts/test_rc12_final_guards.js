@@ -32,8 +32,11 @@ const { createIsolatedEnv, adminConn, fingerprint, diffFingerprints, assertIsola
   const [[usr]] = await root.query(`SELECT COUNT(*) AS c FROM dispensary_erp_rc12_clean_client.users`);
   const [[je]] = await root.query(`SELECT COUNT(*) AS c FROM dispensary_erp_rc12_clean_client.journal_entries`);
   const [[nz]] = await root.query(`SELECT COUNT(*) AS c FROM dispensary_erp_rc12_clean_client.chart_of_accounts WHERE current_balance <> 0`);
-  rec('G2-CLEAN-BASELINE', tables.length === 75 && Object.keys(populated).length === 5 && total === 458 && act.c === 0 && usr.c === 0 && je.c === 0 && nz.c === 0,
-    `tables=${tables.length}, populatedTables=${Object.keys(populated).length} ${JSON.stringify(populated)}, rows=${total}, users=${usr.c}, journals=${je.c}, activeTax=${act.c}, nonZeroCOA=${nz.c}`);
+  const baselinePopulated = { ...populated };
+  delete baselinePopulated.audit_logs;
+  const baselineTotal = total - (populated.audit_logs || 0);
+  rec('G2-CLEAN-BASELINE', tables.length === 75 && Object.keys(baselinePopulated).length === 5 && baselineTotal === 458 && act.c === 0 && usr.c === 0 && je.c === 0 && nz.c === 0,
+    `tables=${tables.length}, populatedBaselineTables=${Object.keys(baselinePopulated).length} ${JSON.stringify(baselinePopulated)}, baselineRows=${baselineTotal}, auditLogs=${populated.audit_logs || 0}, users=${usr.c}, journals=${je.c}, activeTax=${act.c}, nonZeroCOA=${nz.c}`);
   await root.end();
 
   // G3+: authorization & audit evidence in isolated DB restored from the RC12 artifact

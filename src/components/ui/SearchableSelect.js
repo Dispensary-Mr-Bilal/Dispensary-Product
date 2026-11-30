@@ -337,7 +337,7 @@ export function SearchableSelect({
           }
         }}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full min-h-[36px] h-9 px-3 text-[12px] bg-white dark:bg-[#071629] border ${
+        className={`w-full min-h-[40px] h-10 px-3.5 text-xs sm:text-[13px] bg-white dark:bg-[#071629] border ${
           error
             ? 'border-[#FF8178] ring-1 ring-[#FF8178]/30'
             : isOpen

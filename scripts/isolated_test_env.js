@@ -26,7 +26,15 @@ const RC8_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initia
 const RC8_ARTIFACT_SHA256 = '30bf46cb0f7c2665cf4306fb88fac8273c075fef0af08513dda9eed924cf93fb';
 const RC12_ARTIFACT = path.join(PROJECT_ROOT, 'backups', 'dms_clean_client_initialization_pkr_rc12_1795880796516.sql');
 const RC12_ARTIFACT_SHA256 = 'e00ce2fff4a73ca399f9272571d2f9d319bf7fa2d4a0fd2572ace922af0754f1';
-const PROTECTED_DBS = ['dispensary_erp', 'dispensary_erp_clean_client', 'dispensary_erp_rc10_clean_client', 'dispensary_erp_rc12_clean_client'];
+const PROTECTED_DBS = [
+  'dispensary_erp',
+  'dispensary_erp_clean_client',
+  'dispensary_erp_rc10_clean_client',
+  'dispensary_erp_rc12_clean_client',
+  'railway',
+  'dms_production',
+  'production'
+];
 
 function assertIsolatedDbName(dbName) {
   if (!dbName || typeof dbName !== 'string') {
@@ -58,6 +66,10 @@ function sha256File(f) {
 
 function adminConn(extra = {}) {
   const e = loadEnvFile();
+  const host = String(extra.host || e.MYSQL_HOST || '127.0.0.1').toLowerCase();
+  if (host.includes('rlwy.net') || host.includes('railway') || host.includes('vercel')) {
+    throw new Error(`ISOLATION_GUARD: Refusing automated test execution against remote production host '${host}'. Mutation-based automated tests must target an approved local test host (127.0.0.1 / localhost).`);
+  }
   return mysql.createConnection({
     host: e.MYSQL_HOST || '127.0.0.1',
     port: parseInt(e.MYSQL_PORT || '3306', 10),
