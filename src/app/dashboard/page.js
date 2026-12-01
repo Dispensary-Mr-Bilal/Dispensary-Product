@@ -250,7 +250,7 @@ export default function DashboardPage() {
                   <span>New Bill</span>
                 </Button>
               </Link>
-              <Link href="/pharmacy">
+              <Link href="/pharmacy?tab=dispense">
                 <Button size="md" variant="outline" className="bg-white/90 dark:bg-[#102746]">
                   <Package className="w-4 h-4 text-[#087F8C]" />
                   <span>Dispense</span>
@@ -734,7 +734,10 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="pt-2 border-t border-[#E2EDF8]/50 dark:border-navy-800/50 flex items-center justify-end mt-auto shrink-0">
-              <Link href="/pharmacy" className="text-[11px] font-semibold text-[#087F8C] hover:underline">
+              <Link
+                href={alertTab === 'expiry' ? '/pharmacy?tab=batches' : '/pharmacy?tab=low_stock'}
+                className="text-[11px] font-semibold text-[#087F8C] hover:underline"
+              >
                 Manage Pharmacy Stock →
               </Link>
             </div>

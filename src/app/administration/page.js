@@ -4,7 +4,7 @@ import {
   ShieldCheck, UserPlus, Settings, FileText, Lock, 
   CheckCircle2, AlertCircle, RefreshCw, Key, Search,
   Filter, Edit2, Shield, Plus, Check, Save, UserCheck, UserX, Trash2,
-  Building2, Briefcase, GitFork, AlertTriangle, Eye, EyeOff
+  Building2, Briefcase, GitFork, AlertTriangle, Eye, EyeOff, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination } from '@/components/ui/UiElements';
@@ -41,8 +41,11 @@ export default function AdministrationPage() {
   const [isEditUserOpen, setIsEditUserOpen] = useState(false);
   const [isResetPassOpen, setIsResetPassOpen] = useState(false);
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false);
+  const [editingDept, setEditingDept] = useState(null);
   const [isAddDesigOpen, setIsAddDesigOpen] = useState(false);
+  const [editingDesig, setEditingDesig] = useState(null);
   const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
+  const [editingBranch, setEditingBranch] = useState(null);
 
   const [selectedUserForEdit, setSelectedUserForEdit] = useState(null);
   const [selectedUserForPass, setSelectedUserForPass] = useState(null);
@@ -337,26 +340,31 @@ export default function AdministrationPage() {
     }
   };
 
-  // Handle Create Department
-  const handleCreateDepartment = async (e) => {
+  // Handle Create / Edit Department
+  const resetDeptModal = () => {
+    setIsAddDeptOpen(false);
+    setEditingDept(null);
+    setDeptForm({ name: '', code: '', description: '', status: 'active' });
+  };
+
+  const handleSaveDepartment = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/administration/departments', {
-        method: 'POST',
+        method: editingDept ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(deptForm),
+        body: JSON.stringify(editingDept ? { id: editingDept.id, ...deptForm } : deptForm),
       });
       const json = await res.json();
       if (json.success) {
-        setIsAddDeptOpen(false);
-        setDeptForm({ name: '', code: '', description: '', status: 'active' });
-        setSuccessMsg('Department created successfully');
+        resetDeptModal();
+        setSuccessMsg(`Department ${editingDept ? 'updated' : 'created'} successfully`);
         fetchAllData();
       } else {
-        setError(json.message || 'Failed to create department');
+        setError(json.message || `Failed to ${editingDept ? 'update' : 'create'} department`);
       }
     } catch (err) {
       setError(err.message);
@@ -365,26 +373,31 @@ export default function AdministrationPage() {
     }
   };
 
-  // Handle Create Designation
-  const handleCreateDesignation = async (e) => {
+  // Handle Create / Edit Designation
+  const resetDesigModal = () => {
+    setIsAddDesigOpen(false);
+    setEditingDesig(null);
+    setDesigForm({ name: '', department_id: '', description: '', status: 'active' });
+  };
+
+  const handleSaveDesignation = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/administration/designations', {
-        method: 'POST',
+        method: editingDesig ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(desigForm),
+        body: JSON.stringify(editingDesig ? { id: editingDesig.id, ...desigForm } : desigForm),
       });
       const json = await res.json();
       if (json.success) {
-        setIsAddDesigOpen(false);
-        setDesigForm({ name: '', department_id: '', description: '', status: 'active' });
-        setSuccessMsg('Designation created successfully');
+        resetDesigModal();
+        setSuccessMsg(`Designation ${editingDesig ? 'updated' : 'created'} successfully`);
         fetchAllData();
       } else {
-        setError(json.message || 'Failed to create designation');
+        setError(json.message || `Failed to ${editingDesig ? 'update' : 'create'} designation`);
       }
     } catch (err) {
       setError(err.message);
@@ -393,31 +406,58 @@ export default function AdministrationPage() {
     }
   };
 
-  // Handle Create Branch
-  const handleCreateBranch = async (e) => {
+  // Handle Create / Edit Branch
+  const resetBranchModal = () => {
+    setIsAddBranchOpen(false);
+    setEditingBranch(null);
+    setBranchForm({ name: '', code: '', address: '', phone: '', status: 'active' });
+  };
+
+  const handleSaveBranch = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/administration/branches', {
-        method: 'POST',
+        method: editingBranch ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(branchForm),
+        body: JSON.stringify(editingBranch ? { id: editingBranch.id, ...branchForm } : branchForm),
       });
       const json = await res.json();
       if (json.success) {
-        setIsAddBranchOpen(false);
-        setBranchForm({ name: '', code: '', address: '', phone: '', status: 'active' });
-        setSuccessMsg('Branch site registered successfully');
+        resetBranchModal();
+        setSuccessMsg(`Branch site ${editingBranch ? 'updated' : 'registered'} successfully`);
         fetchAllData();
       } else {
-        setError(json.message || 'Failed to create branch');
+        setError(json.message || `Failed to ${editingBranch ? 'update' : 'create'} branch`);
       }
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleToggleAdminStatus = async (endpoint, item, label) => {
+    setError('');
+    const nextStatus = item.status === 'active' ? 'inactive' : 'active';
+    try {
+      const res = await fetch(`/api/administration/${endpoint}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id: item.id, status: nextStatus }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setSuccessMsg(`${label} status changed to '${nextStatus}'.`);
+        fetchAllData();
+      } else {
+        setError(json.message || `Failed to update ${label} status`);
+      }
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -835,7 +875,7 @@ export default function AdministrationPage() {
                 <h3 className="text-sm font-bold text-[#102746] dark:text-white">Hospital &amp; Clinic Departments</h3>
                 <p className="text-[11px] text-[#657A9D]">Organizational units for clinical, diagnostic, and administrative staff</p>
               </div>
-              <Button variant="primary" size="sm" onClick={() => setIsAddDeptOpen(true)}>
+              <Button variant="primary" size="sm" onClick={() => { setEditingDept(null); setError(''); setDeptForm({ name: '', code: '', description: '', status: 'active' }); setIsAddDeptOpen(true); }}>
                 <Plus className="w-3.5 h-3.5 mr-1" /> New Department
               </Button>
             </div>
@@ -850,6 +890,7 @@ export default function AdministrationPage() {
                       <th className="py-3 px-4">Description</th>
                       <th className="py-3 px-4">Assigned Staff</th>
                       <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
@@ -861,6 +902,40 @@ export default function AdministrationPage() {
                         <td className="py-2.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">{d.staff_count || 0}</td>
                         <td className="py-2.5 px-4">
                           <Badge variant={d.status === 'active' ? 'success' : 'default'}>{d.status}</Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingDept(d);
+                                setError('');
+                                setDeptForm({
+                                  name: d.name || '',
+                                  code: d.code || '',
+                                  description: d.description || '',
+                                  status: d.status || 'active',
+                                });
+                                setIsAddDeptOpen(true);
+                              }}
+                              title="Edit Department"
+                              aria-label="Edit Department"
+                              className="h-7 w-7 p-0 text-slate-600 hover:bg-slate-100 rounded-lg"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleAdminStatus('departments', d, `Department ${d.name}`)}
+                              title={d.status === 'active' ? 'Deactivate Department' : 'Activate Department'}
+                              aria-label={d.status === 'active' ? 'Deactivate Department' : 'Activate Department'}
+                              className={`h-7 w-7 p-0 rounded-lg ${d.status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -879,7 +954,7 @@ export default function AdministrationPage() {
                 <h3 className="text-sm font-bold text-[#102746] dark:text-white">Staff Designations &amp; Job Titles</h3>
                 <p className="text-[11px] text-[#657A9D]">Professional job titles independent from primary system roles</p>
               </div>
-              <Button variant="primary" size="sm" onClick={() => setIsAddDesigOpen(true)}>
+              <Button variant="primary" size="sm" onClick={() => { setEditingDesig(null); setError(''); setDesigForm({ name: '', department_id: '', description: '', status: 'active' }); setIsAddDesigOpen(true); }}>
                 <Plus className="w-3.5 h-3.5 mr-1" /> New Designation
               </Button>
             </div>
@@ -894,6 +969,7 @@ export default function AdministrationPage() {
                       <th className="py-3 px-4">Description</th>
                       <th className="py-3 px-4">Active Staff</th>
                       <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
@@ -905,6 +981,40 @@ export default function AdministrationPage() {
                         <td className="py-2.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">{des.staff_count || 0}</td>
                         <td className="py-2.5 px-4">
                           <Badge variant={des.status === 'active' ? 'success' : 'default'}>{des.status}</Badge>
+                        </td>
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingDesig(des);
+                                setError('');
+                                setDesigForm({
+                                  name: des.name || '',
+                                  department_id: des.department_id ? String(des.department_id) : '',
+                                  description: des.description || '',
+                                  status: des.status || 'active',
+                                });
+                                setIsAddDesigOpen(true);
+                              }}
+                              title="Edit Designation"
+                              aria-label="Edit Designation"
+                              className="h-7 w-7 p-0 text-slate-600 hover:bg-slate-100 rounded-lg"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleToggleAdminStatus('designations', des, `Designation ${des.name}`)}
+                              title={des.status === 'active' ? 'Deactivate Designation' : 'Activate Designation'}
+                              aria-label={des.status === 'active' ? 'Deactivate Designation' : 'Activate Designation'}
+                              className={`h-7 w-7 p-0 rounded-lg ${des.status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -981,7 +1091,7 @@ export default function AdministrationPage() {
                 <h3 className="text-sm font-bold text-[#102746] dark:text-white">Operating Branches &amp; Dispensary Sites</h3>
                 <p className="text-[11px] text-[#657A9D]">Physical healthcare facilities, clinics, and regional dispensary branches</p>
               </div>
-              <Button variant="primary" size="sm" onClick={() => setIsAddBranchOpen(true)}>
+              <Button variant="primary" size="sm" onClick={() => { setEditingBranch(null); setError(''); setBranchForm({ name: '', code: '', address: '', phone: '', status: 'active' }); setIsAddBranchOpen(true); }}>
                 <Plus className="w-3.5 h-3.5 mr-1" /> New Branch Site
               </Button>
             </div>
@@ -997,12 +1107,13 @@ export default function AdministrationPage() {
                       <th className="py-3 px-4">Contact Phone</th>
                       <th className="py-3 px-4">Assigned Staff</th>
                       <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
                     {branches.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="text-center py-8 text-slate-400">No branch sites configured yet.</td>
+                        <td colSpan="7" className="text-center py-8 text-slate-400">No branch sites configured yet.</td>
                       </tr>
                     ) : (
                       branches.map((b) => (
@@ -1014,6 +1125,41 @@ export default function AdministrationPage() {
                           <td className="py-2.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">{b.staff_count || 0}</td>
                           <td className="py-2.5 px-4">
                             <Badge variant={b.status === 'active' ? 'success' : 'default'}>{b.status}</Badge>
+                          </td>
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingBranch(b);
+                                  setError('');
+                                  setBranchForm({
+                                    name: b.name || '',
+                                    code: b.code || '',
+                                    address: b.address || '',
+                                    phone: b.phone || '',
+                                    status: b.status || 'active',
+                                  });
+                                  setIsAddBranchOpen(true);
+                                }}
+                                title="Edit Branch"
+                                aria-label="Edit Branch"
+                                className="h-7 w-7 p-0 text-slate-600 hover:bg-slate-100 rounded-lg"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleToggleAdminStatus('branches', b, `Branch ${b.name}`)}
+                                title={b.status === 'active' ? 'Deactivate Branch' : 'Activate Branch'}
+                                aria-label={b.status === 'active' ? 'Deactivate Branch' : 'Activate Branch'}
+                                className={`h-7 w-7 p-0 rounded-lg ${b.status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -1542,15 +1688,15 @@ export default function AdministrationPage() {
           </form>
         </Modal>
 
-        {/* MODAL: ADD DEPARTMENT */}
+        {/* MODAL: ADD / EDIT DEPARTMENT */}
         <Modal
           isOpen={isAddDeptOpen}
-          onClose={() => setIsAddDeptOpen(false)}
-          title="Create New Department"
-          subtitle="Add an organizational department to your hospital / clinic"
+          onClose={resetDeptModal}
+          title={editingDept ? `Edit Department: ${editingDept.code}` : 'Create New Department'}
+          subtitle="Manage organizational department in your hospital / clinic"
           size="md"
         >
-          <form onSubmit={handleCreateDepartment} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveDepartment} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Department Name *</label>
               <input
@@ -1584,23 +1730,23 @@ export default function AdministrationPage() {
               />
             </div>
             <div className="pt-2 flex justify-end gap-2 border-t border-[#E2EDF8] dark:border-navy-700">
-              <Button variant="outline" size="md" onClick={() => setIsAddDeptOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="md" type="button" onClick={resetDeptModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="md" loading={submitting}>
-                Create Department
+                {editingDept ? 'Update Department' : 'Create Department'}
               </Button>
             </div>
           </form>
         </Modal>
 
-        {/* MODAL: ADD DESIGNATION */}
+        {/* MODAL: ADD / EDIT DESIGNATION */}
         <Modal
           isOpen={isAddDesigOpen}
-          onClose={() => setIsAddDesigOpen(false)}
-          title="Create Staff Designation"
-          subtitle="Add a clinical or administrative job title"
+          onClose={resetDesigModal}
+          title={editingDesig ? `Edit Designation: ${editingDesig.name}` : 'Create Staff Designation'}
+          subtitle="Manage clinical or administrative job title"
           size="md"
         >
-          <form onSubmit={handleCreateDesignation} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveDesignation} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Designation Title *</label>
               <input
@@ -1637,22 +1783,22 @@ export default function AdministrationPage() {
               />
             </div>
             <div className="pt-2 flex justify-end gap-2 border-t border-[#E2EDF8] dark:border-navy-700">
-              <Button variant="outline" size="md" onClick={() => setIsAddDesigOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="md" type="button" onClick={resetDesigModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="md" loading={submitting}>
-                Create Designation
+                {editingDesig ? 'Update Designation' : 'Create Designation'}
               </Button>
             </div>
           </form>
         </Modal>
-        {/* MODAL: ADD BRANCH */}
+        {/* MODAL: ADD / EDIT BRANCH */}
         <Modal
           isOpen={isAddBranchOpen}
-          onClose={() => setIsAddBranchOpen(false)}
-          title="Register New Branch Site"
-          subtitle="Add an operating clinic, satellite dispensary or wing"
+          onClose={resetBranchModal}
+          title={editingBranch ? `Edit Branch: ${editingBranch.code}` : 'Register New Branch Site'}
+          subtitle="Manage operating clinic, satellite dispensary or wing"
           size="md"
         >
-          <form onSubmit={handleCreateBranch} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveBranch} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Branch Name *</label>
               <input
@@ -1696,9 +1842,9 @@ export default function AdministrationPage() {
               />
             </div>
             <div className="pt-2 flex justify-end gap-2 border-t border-[#E2EDF8] dark:border-navy-700">
-              <Button variant="outline" size="md" onClick={() => setIsAddBranchOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="md" type="button" onClick={resetBranchModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="md" loading={submitting}>
-                Register Branch
+                {editingBranch ? 'Update Branch' : 'Register Branch'}
               </Button>
             </div>
           </form>

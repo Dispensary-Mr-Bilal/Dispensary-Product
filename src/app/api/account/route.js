@@ -69,6 +69,73 @@ export async function PATCH(request) {
     const { action } = body;
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '127.0.0.1';
 
+    // Support legacy /api/account/settings payloads when action is omitted
+    if (!action) {
+      const { fullName, phone, currentPassword, newPassword, confirmPassword } = body;
+      let updatedProfile = false;
+      let updatedPassword = false;
+
+      if (fullName !== undefined || phone !== undefined) {
+        if (!fullName || !String(fullName).trim()) {
+          return apiError('Full name is required', 400);
+        }
+        await query(
+          'UPDATE users SET full_name = ?, phone = ?, updated_at = NOW() WHERE id = ?',
+          [String(fullName).trim(), phone ? String(phone).trim() : null, session.id]
+        );
+        updatedProfile = true;
+      }
+
+      if (currentPassword || newPassword) {
+        if (!currentPassword || !newPassword) {
+          return apiError('Both current and new password are required', 400);
+        }
+        if (String(newPassword).length < 8) {
+          return apiError('New password must be at least 8 characters long', 400);
+        }
+        if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+          return apiError('New passwords do not match', 400);
+        }
+        const [currentUser] = await query('SELECT password_hash FROM users WHERE id = ? LIMIT 1', [session.id]);
+        if (!currentUser) {
+          return apiError('User not found', 404);
+        }
+        const isMatch = await verifyPassword(currentPassword, currentUser.password_hash);
+        if (!isMatch) {
+          return apiError('Incorrect current password', 400);
+        }
+        const newHash = await hashPassword(newPassword);
+        await query(
+          'UPDATE users SET password_hash = ?, last_password_change = NOW(), updated_at = NOW() WHERE id = ?',
+          [newHash, session.id]
+        );
+        updatedPassword = true;
+      }
+
+      if (!updatedProfile && !updatedPassword) {
+        return apiError('No profile or password update payload provided', 400);
+      }
+
+      try {
+        await query(
+          `INSERT INTO audit_logs (user_id, user_name, action, module, record_id, details, ip_address, created_at)
+           VALUES (?, ?, ?, 'account', ?, ?, ?, NOW())`,
+          [
+            session.id,
+            session.username,
+            updatedPassword ? 'CHANGE_PASSWORD' : 'UPDATE_PROFILE',
+            session.id,
+            JSON.stringify({ updatedProfile, updatedPassword }),
+            ip,
+          ]
+        );
+      } catch (auditErr) {
+        console.warn('Audit log write error:', auditErr.message);
+      }
+
+      return apiSuccess({ message: 'Account settings updated successfully' });
+    }
+
     // 1. Profile Information Update
     if (action === 'update_profile') {
       const { full_name, email, phone } = body;

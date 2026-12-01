@@ -15,9 +15,10 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const category = searchParams.get('category');
   const search = searchParams.get('search') || '';
+  const includeInactive = searchParams.get('includeInactive') === '1';
 
   try {
-    let sql = `SELECT * FROM lab_test_catalog WHERE is_active = 1`;
+    let sql = `SELECT * FROM lab_test_catalog WHERE ${includeInactive ? '1=1' : 'is_active = 1'}`;
     const params = [];
 
     if (category) {
@@ -77,7 +78,7 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-    const { id, test_name, category, price, turnaround_hours, sample_type, normal_range, units } = body;
+    const { id, test_name, category, price, turnaround_hours, sample_type, normal_range, units, is_active } = body;
 
     if (!id) return apiError('Test ID is required', 400);
 
@@ -94,6 +95,7 @@ export async function PATCH(request) {
     if (sample_type !== undefined) { updates.push('sample_type = ?'); params.push(sample_type.trim()); }
     if (normal_range !== undefined) { updates.push('normal_range = ?'); params.push(normal_range ? normal_range.trim() : null); }
     if (units !== undefined) { updates.push('units = ?'); params.push(units ? units.trim() : null); }
+    if (is_active !== undefined) { updates.push('is_active = ?'); params.push(is_active ? 1 : 0); }
 
     if (updates.length > 0) {
       params.push(id);

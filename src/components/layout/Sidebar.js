@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard, Pill, FlaskConical, Receipt, DollarSign,
   ShoppingCart, Briefcase, Package, Activity, HeartHandshake,
@@ -61,12 +61,14 @@ const navGroups = [
   },
 ];
 
-function NavItem({ item, collapsed, onNavigate }) {
-  const pathname = usePathname();
+function NavItem({ item, collapsed, onNavigate, pathname, currentTab }) {
   const isActive =
     pathname === item.href ||
     (item.href !== '/dashboard' && pathname?.startsWith(item.href));
   const [expanded, setExpanded] = useState(isActive);
+  useEffect(() => {
+    if (isActive) setExpanded(true);
+  }, [isActive]);
   const Icon = item.icon;
   const hasChildren = item.children && item.children.length > 0;
 
@@ -125,7 +127,10 @@ function NavItem({ item, collapsed, onNavigate }) {
       {hasChildren && expanded && (
         <div className="mt-1 ml-5 pl-2.5 border-l border-[#087F8C]/30 space-y-0.5">
           {item.children.map((sub) => {
-            const isSubActive = pathname === sub.href;
+            const [subPath, subQuery] = sub.href.split('?');
+            const subTab = subQuery ? new URLSearchParams(subQuery).get('tab') : null;
+            const normalizedCurrentTab = currentTab === 'catalog' || currentTab === 'inventory' ? null : currentTab;
+            const isSubActive = pathname === subPath && (subTab ? currentTab === subTab : !normalizedCurrentTab);
             return (
               <Link
                 key={sub.name}
@@ -149,6 +154,9 @@ function NavItem({ item, collapsed, onNavigate }) {
 
 function SidebarInner({ user, collapsed, onNavigate }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentTab = searchParams?.get('tab') || null;
 
   const handleLogout = async () => {
     try {
@@ -211,7 +219,7 @@ function SidebarInner({ user, collapsed, onNavigate }) {
         {/* Primary Items */}
         <div className="space-y-0.5">
           {filteredPrimary.map((item) => (
-            <NavItem key={item.name} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+            <NavItem key={item.name} item={item} collapsed={collapsed} onNavigate={onNavigate} pathname={pathname} currentTab={currentTab} />
           ))}
         </div>
 
@@ -227,7 +235,7 @@ function SidebarInner({ user, collapsed, onNavigate }) {
             )}
             <div className="space-y-0.5">
               {group.items.map((item) => (
-                <NavItem key={item.name} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+                <NavItem key={item.name} item={item} collapsed={collapsed} onNavigate={onNavigate} pathname={pathname} currentTab={currentTab} />
               ))}
             </div>
           </div>
@@ -296,7 +304,9 @@ export function Sidebar({ user, collapsed, mobileOpen, setMobileOpen }) {
           collapsed ? 'w-[72px]' : 'w-[256px]'
         }`}
       >
-        <SidebarInner user={user} collapsed={collapsed} />
+        <Suspense fallback={null}>
+          <SidebarInner user={user} collapsed={collapsed} />
+        </Suspense>
       </aside>
 
       {/* Mobile Drawer */}
@@ -315,11 +325,13 @@ export function Sidebar({ user, collapsed, mobileOpen, setMobileOpen }) {
             >
               <X className="w-4 h-4" />
             </button>
-            <SidebarInner
-              user={user}
-              collapsed={false}
-              onNavigate={() => setMobileOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <SidebarInner
+                user={user}
+                collapsed={false}
+                onNavigate={() => setMobileOpen(false)}
+              />
+            </Suspense>
           </div>
         </div>
       )}

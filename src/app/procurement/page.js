@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
-  AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail, Trash2
+  AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail, Trash2, Power, RotateCcw
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { 
@@ -32,9 +32,14 @@ export default function ProcurementPage() {
 
   // Modals
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState(null);
   const [isCreatePOOpen, setIsCreatePOOpen] = useState(false);
   const [isGRNOpen, setIsGRNOpen] = useState(false);
   const [isSupPayOpen, setIsSupPayOpen] = useState(false);
+  const [isNewStoreOpen, setIsNewStoreOpen] = useState(false);
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [storeForm, setStoreForm] = useState({ item_name: '', category: 'Medical Consumables', current_qty: 50, unit: 'Pcs', min_reorder_level: 20 });
+  const [issueForm, setIssueForm] = useState({ store_item_id: '', item_name: '', department: 'OPD', requested_by: '', quantity: 1, notes: '' });
   const [supplierPayments, setSupplierPayments] = useState([]);
   const [supPayForm, setSupPayForm] = useState({
     supplier_id: '',
@@ -120,8 +125,8 @@ export default function ProcurementPage() {
   const fetchProcurementData = useCallback(async () => {
     try {
       setLoading(true);
-      const [supRes, poRes, grnRes, strRes, medRes, spRes] = await Promise.all([
-        fetch('/api/procurement/suppliers'),
+      const responses = await Promise.all([
+        fetch('/api/procurement/suppliers?includeInactive=1'),
         fetch('/api/procurement/orders'),
         fetch('/api/procurement/grn'),
         fetch('/api/procurement/stores'),
@@ -129,12 +134,7 @@ export default function ProcurementPage() {
         fetch('/api/procurement/suppliers/payments'),
       ]);
       const [supJson, poJson, grnJson, strJson, medJson, spJson] = await Promise.all([
-        supRes.json(),
-        poRes.json(),
-        grnJson.json(),
-        strJson.json(),
-        medJson.json(),
-        spJson.json(),
+        ...responses.map((res) => res.json()),
       ]);
       if (supJson.success) setSuppliers(supJson.data || []);
       if (poJson.success) setPurchaseOrders(poJson.data || []);
@@ -153,30 +153,168 @@ export default function ProcurementPage() {
     fetchProcurementData();
   }, [fetchProcurementData]);
 
-  const handleCreateSupplier = async (e) => {
+  const resetSupplierModal = () => {
+    setIsAddSupplierOpen(false);
+    setEditingSupplier(null);
+    setSupForm({
+      supplier_name: '',
+      contact_person: '',
+      phone: '',
+      email: '',
+      address: '',
+      tax_number: '',
+    });
+  };
+
+  const handleSaveSupplier = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/procurement/suppliers', {
-        method: 'POST',
+        method: editingSupplier ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(supForm),
+        body: JSON.stringify(editingSupplier ? { id: editingSupplier.id, ...supForm } : supForm),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to add supplier');
+        setError(json.message || `Failed to ${editingSupplier ? 'update' : 'add'} supplier`);
       } else {
-        setIsAddSupplierOpen(false);
-        setSupForm({
-          supplier_name: '',
-          contact_person: '',
-          phone: '',
-          email: '',
-          address: '',
-          tax_number: '',
-        });
-        setSuccessMsg('Supplier registered successfully.');
+        resetSupplierModal();
+        setSuccessMsg(editingSupplier ? 'Supplier updated successfully.' : 'Supplier registered successfully.');
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchProcurementData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleSupplierActive = async (sup) => {
+    setError('');
+    try {
+      const res = await fetch('/api/procurement/suppliers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: sup.id, is_active: sup.is_active ? 0 : 1 }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update supplier status');
+        return;
+      }
+      setSuccessMsg(`Supplier ${sup.supplier_name} ${sup.is_active ? 'deactivated' : 'reactivated'}.`);
+      setTimeout(() => setSuccessMsg(''), 4000);
+      fetchProcurementData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handlePOStatus = async (poId, status) => {
+    setError('');
+    try {
+      const res = await fetch('/api/procurement/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: poId, status }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || `Failed to mark PO as ${status}`);
+        return;
+      }
+      setSuccessMsg(`Purchase order status updated to ${status}.`);
+      setTimeout(() => setSuccessMsg(''), 4000);
+      fetchProcurementData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleReverseSupplierPayment = async (paymentId) => {
+    setError('');
+    try {
+      const res = await fetch('/api/procurement/suppliers/payments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: paymentId, action: 'reverse', reason: 'Authorized reversal from Procurement UI' }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to reverse supplier payment');
+        return;
+      }
+      setSuccessMsg(`Supplier payment reversed via ${json.data?.reversalJournal || 'reversing journal'}.`);
+      setTimeout(() => setSuccessMsg(''), 4000);
+      fetchProcurementData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleCreateStoreItem = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/procurement/stores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          item_name: storeForm.item_name.trim(),
+          category: storeForm.category.trim(),
+          current_qty: parseInt(storeForm.current_qty || 0, 10),
+          unit: storeForm.unit.trim() || 'Pcs',
+          min_reorder_level: parseInt(storeForm.min_reorder_level || 20, 10),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to add store consumable item');
+      } else {
+        setIsNewStoreOpen(false);
+        setStoreForm({ item_name: '', category: 'Medical Consumables', current_qty: 50, unit: 'Pcs', min_reorder_level: 20 });
+        setSuccessMsg(`Store item ${json.data?.itemCode || ''} registered.`);
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchProcurementData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleIssueStoreItem = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/procurement/stores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'issue',
+          department: issueForm.department.trim(),
+          requested_by: issueForm.requested_by.trim(),
+          notes: issueForm.notes.trim() || null,
+          items: [{
+            store_item_id: parseInt(issueForm.store_item_id, 10),
+            item_name: issueForm.item_name,
+            quantity: parseInt(issueForm.quantity || 1, 10),
+          }],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to issue store consumable');
+      } else {
+        setIsIssueModalOpen(false);
+        setIssueForm({ store_item_id: '', item_name: '', department: 'OPD', requested_by: '', quantity: 1, notes: '' });
+        setSuccessMsg(`Consumables issued (${json.data?.issueNumber || ''}).`);
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchProcurementData();
       }
@@ -375,7 +513,7 @@ export default function ProcurementPage() {
           breadcrumb={['Operations', 'Procurement']}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="md" onClick={() => setIsAddSupplierOpen(true)}>
+              <Button variant="outline" size="md" onClick={() => { setEditingSupplier(null); setError(''); setSupForm({ supplier_name: '', contact_person: '', phone: '', email: '', address: '', tax_number: '' }); setIsAddSupplierOpen(true); }}>
                 <Plus className="w-4 h-4 mr-1 text-slate-500" /> New Supplier
               </Button>
               <Button variant="outline" size="md" onClick={() => { setError(''); setIsSupPayOpen(true); }}>
@@ -395,6 +533,16 @@ export default function ProcurementPage() {
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {error && !isAddSupplierOpen && !isCreatePOOpen && !isGRNOpen && !isSupPayOpen && !isNewStoreOpen && !isIssueModalOpen && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs flex items-center justify-between gap-2 font-medium shadow-sm">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button type="button" onClick={() => setError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
           </div>
         )}
 
@@ -456,14 +604,28 @@ export default function ProcurementPage() {
                             {formatPKR(parseFloat(po.grand_total || 0))}
                           </td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                            <Badge variant={po.status === 'received' ? 'success' : 'primary'}>
+                            <Badge variant={po.status === 'received' ? 'success' : po.status === 'cancelled' ? 'danger' : 'primary'}>
                               {po.status}
                             </Badge>
                           </td>
                           <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <Button variant="outline" size="xs" onClick={() => window.print()} title="Print PO Voucher">
-                              <Printer className="w-3 h-3 mr-1" /> Print
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              {po.status !== 'received' && po.status !== 'cancelled' && (
+                                <>
+                                  {po.status !== 'approved' && (
+                                    <Button variant="primary" size="xs" onClick={() => handlePOStatus(po.id, 'approved')} title="Approve Purchase Order">
+                                      Approve
+                                    </Button>
+                                  )}
+                                  <Button variant="outline" size="xs" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => handlePOStatus(po.id, 'cancelled')} title="Cancel Purchase Order">
+                                    Cancel
+                                  </Button>
+                                </>
+                              )}
+                              <Button variant="outline" size="xs" onClick={() => window.print()} title="Print PO Voucher">
+                                <Printer className="w-3 h-3 mr-1" /> Print
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -580,13 +742,14 @@ export default function ProcurementPage() {
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[170px]">Phone & Email</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Address</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Payable Balance</th>
-                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-center">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {supPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="py-8">
+                        <td colSpan="7" className="py-8">
                           <EmptyState icon={Package} title="No suppliers registered" description="Click 'New Supplier' to register a pharmaceutical distributor." />
                         </td>
                       </tr>
@@ -618,6 +781,9 @@ export default function ProcurementPage() {
                             <td className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${bal > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
                               {formatPKR(bal)}
                             </td>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <Badge variant={s.is_active ? 'success' : 'neutral'}>{s.is_active ? 'Active' : 'Inactive'}</Badge>
+                            </td>
                             <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1">
                                 <Button
@@ -647,6 +813,38 @@ export default function ProcurementPage() {
                                   title="Create purchase order for this supplier"
                                 >
                                   <ShoppingCart className="w-3.5 h-3.5 mr-0.5" /> Order
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingSupplier(s);
+                                    setError('');
+                                    setSupForm({
+                                      supplier_name: s.supplier_name || '',
+                                      contact_person: s.contact_person || '',
+                                      phone: s.phone || '',
+                                      email: s.email || '',
+                                      address: s.address || '',
+                                      tax_number: s.tax_number || '',
+                                    });
+                                    setIsAddSupplierOpen(true);
+                                  }}
+                                  title="Edit Supplier"
+                                  aria-label="Edit Supplier"
+                                  className="h-7 w-7 p-0 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 rounded-lg"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleToggleSupplierActive(s)}
+                                  title={s.is_active ? 'Deactivate Supplier' : 'Reactivate Supplier'}
+                                  aria-label={s.is_active ? 'Deactivate Supplier' : 'Reactivate Supplier'}
+                                  className={`h-7 w-7 p-0 rounded-lg ${s.is_active ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
+                                >
+                                  <Power className="w-3.5 h-3.5" />
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -707,12 +905,13 @@ export default function ProcurementPage() {
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Method</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Reference</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right font-mono">Amount</th>
-                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Action</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {payPagination.paginatedItems.length === 0 ? (
-                      <tr><td colSpan="6" className="py-8 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
+                      <tr><td colSpan="7" className="py-8 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
                     ) : payPagination.paginatedItems.map((sp) => (
                       <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
                         <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{sp.payment_number}</td>
@@ -722,10 +921,20 @@ export default function ProcurementPage() {
                         <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">
                           {formatPKR(parseFloat(sp.amount || 0))}
                         </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <Badge variant={sp.status === 'reversed' ? 'danger' : 'success'}>{sp.status || 'posted'}</Badge>
+                        </td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <Button variant="outline" size="sm" onClick={() => window.print()}>
-                            <Printer className="w-3.5 h-3.5 mr-1" /> Slip
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            {sp.status !== 'reversed' && (
+                              <Button variant="outline" size="xs" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => handleReverseSupplierPayment(sp.id)} title="Reverse Payment & Restore AP">
+                                <RotateCcw className="w-3 h-3 mr-1" /> Reverse
+                              </Button>
+                            )}
+                            <Button variant="outline" size="sm" onClick={() => window.print()}>
+                              <Printer className="w-3.5 h-3.5 mr-1" /> Slip
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -749,13 +958,16 @@ export default function ProcurementPage() {
         {/* Tab 5: Stores & Consumables */}
         {activeTab === 'stores' && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
               <SearchInput
                 value={storeSearch}
                 onChange={(e) => setStoreSearch(e.target.value)}
                 placeholder="Search consumables by item code, name, category..."
                 className="flex-1 w-full"
               />
+              <Button variant="primary" size="sm" onClick={() => { setError(''); setIsNewStoreOpen(true); }}>
+                <Plus className="w-3.5 h-3.5 mr-1" /> New Store Item
+              </Button>
             </div>
 
             <Card noPadding>
@@ -786,7 +998,16 @@ export default function ProcurementPage() {
                         </td>
                         <td className="py-2.5 px-3 text-right text-slate-500 whitespace-nowrap">{st.unit}</td>
                         <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <Button variant="outline" size="xs" onClick={() => setIsIssueModalOpen(true)} title="Issue Consumable to Department">
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            onClick={() => {
+                              setError('');
+                              setIssueForm({ store_item_id: String(st.id), item_name: st.item_name, department: 'OPD', requested_by: '', quantity: 1, notes: '' });
+                              setIsIssueModalOpen(true);
+                            }}
+                            title="Issue Consumable to Department"
+                          >
                             Issue
                           </Button>
                         </td>
@@ -809,11 +1030,11 @@ export default function ProcurementPage() {
           </div>
         )}
 
-        {/* 1. New Supplier Modal */}
+        {/* 1. New / Edit Supplier Modal */}
         <Modal
           isOpen={isAddSupplierOpen}
-          onClose={() => setIsAddSupplierOpen(false)}
-          title="Register Medicine / Equipment Supplier"
+          onClose={resetSupplierModal}
+          title={editingSupplier ? `Edit Supplier: ${editingSupplier.supplier_code}` : 'Register Medicine / Equipment Supplier'}
           subtitle="Vendor master record and accounts payable balance ledger"
           size="md"
         >
@@ -824,7 +1045,7 @@ export default function ProcurementPage() {
             </div>
           )}
 
-          <form onSubmit={handleCreateSupplier} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveSupplier} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Supplier Company Name *</label>
               <input
@@ -869,11 +1090,33 @@ export default function ProcurementPage() {
                 />
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Address</label>
+                <input
+                  type="text"
+                  value={supForm.address}
+                  onChange={(e) => setSupForm({ ...supForm, address: e.target.value })}
+                  placeholder="Office / Warehouse address"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>NTN / Tax #</label>
+                <input
+                  type="text"
+                  value={supForm.tax_number}
+                  onChange={(e) => setSupForm({ ...supForm, tax_number: e.target.value })}
+                  placeholder="Optional tax registration"
+                  className={inputCls}
+                />
+              </div>
+            </div>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsAddSupplierOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="sm" type="button" onClick={resetSupplierModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Save Supplier Master
+                {editingSupplier ? 'Update Supplier' : 'Save Supplier Master'}
               </Button>
             </div>
           </form>
@@ -1145,6 +1388,84 @@ export default function ProcurementPage() {
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsSupPayOpen(false)}>Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={submitting}>Post Supplier Payment</Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* New Store Consumable Item Modal */}
+        <Modal
+          isOpen={isNewStoreOpen}
+          onClose={() => setIsNewStoreOpen(false)}
+          title="Register New Store Consumable Item"
+          subtitle="Track non-pharmacy dispensary supplies and surgical consumables"
+          size="md"
+        >
+          {error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+          <form onSubmit={handleCreateStoreItem} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Item Name *</label>
+                <input type="text" required value={storeForm.item_name} onChange={(e) => setStoreForm({ ...storeForm, item_name: e.target.value })} placeholder="e.g. Surgical Gloves (Box)" className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Category *</label>
+                <input type="text" required value={storeForm.category} onChange={(e) => setStoreForm({ ...storeForm, category: e.target.value })} placeholder="e.g. Medical Consumables" className={inputCls} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Initial Quantity</label>
+                <input type="number" min="0" value={storeForm.current_qty} onChange={(e) => setStoreForm({ ...storeForm, current_qty: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Unit</label>
+                <input type="text" value={storeForm.unit} onChange={(e) => setStoreForm({ ...storeForm, unit: e.target.value })} placeholder="Box / Pcs" className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Reorder Level</label>
+                <input type="number" min="0" value={storeForm.min_reorder_level} onChange={(e) => setStoreForm({ ...storeForm, min_reorder_level: e.target.value })} className={inputCls} />
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsNewStoreOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Save Store Item</Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* Issue Store Consumable Modal */}
+        <Modal
+          isOpen={isIssueModalOpen}
+          onClose={() => setIsIssueModalOpen(false)}
+          title={`Issue Consumable: ${issueForm.item_name || 'Store Item'}`}
+          subtitle="Deducts store stock and logs departmental issuance"
+          size="md"
+        >
+          {error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
+          <form onSubmit={handleIssueStoreItem} className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Target Department *</label>
+                <input type="text" required value={issueForm.department} onChange={(e) => setIssueForm({ ...issueForm, department: e.target.value })} placeholder="e.g. OPD / Ward / OT" className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Requested By *</label>
+                <input type="text" required value={issueForm.requested_by} onChange={(e) => setIssueForm({ ...issueForm, requested_by: e.target.value })} placeholder="Staff member name" className={inputCls} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Quantity to Issue *</label>
+                <input type="number" min="1" required value={issueForm.quantity} onChange={(e) => setIssueForm({ ...issueForm, quantity: e.target.value })} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Notes</label>
+                <input type="text" value={issueForm.notes} onChange={(e) => setIssueForm({ ...issueForm, notes: e.target.value })} placeholder="Optional issuance remarks" className={inputCls} />
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsIssueModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Confirm Issuance</Button>
             </div>
           </form>
         </Modal>

@@ -15,6 +15,7 @@ export default function HRPage() {
   const [employees, setEmployees] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [payrolls, setPayrolls] = useState([]);
+  const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('employees');
 
@@ -24,11 +25,14 @@ export default function HRPage() {
   const [empStatus, setEmpStatus] = useState('ALL');
   const [attSearch, setAttSearch] = useState('');
   const [prSearch, setPrSearch] = useState('');
+  const [leaveSearch, setLeaveSearch] = useState('');
+  const [leaveStatusFilter, setLeaveStatusFilter] = useState('ALL');
 
   // Modals
   const [isAddEmpModalOpen, setIsAddEmpModalOpen] = useState(false);
   const [isEditEmpModalOpen, setIsEditEmpModalOpen] = useState(false);
   const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState(null);
   const [editingEmployee, setEditingEmployee] = useState(null);
 
@@ -69,6 +73,15 @@ export default function HRPage() {
     verification_method: 'biometric',
   });
 
+  // Leave Form
+  const [leaveForm, setLeaveForm] = useState({
+    employee_id: '',
+    leave_type: 'annual',
+    start_date: new Date().toISOString().split('T')[0],
+    end_date: new Date().toISOString().split('T')[0],
+    reason: '',
+  });
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -76,19 +89,22 @@ export default function HRPage() {
   const fetchHRData = useCallback(async () => {
     try {
       setLoading(true);
-      const [empRes, attRes, prRes] = await Promise.all([
+      const [empRes, attRes, prRes, lvRes] = await Promise.all([
         fetch('/api/hr/employees'),
         fetch('/api/hr/attendance'),
         fetch('/api/hr/payroll'),
+        fetch('/api/hr/leaves'),
       ]);
-      const [empJson, attJson, prJson] = await Promise.all([
+      const [empJson, attJson, prJson, lvJson] = await Promise.all([
         empRes.json(),
         attRes.json(),
         prRes.json(),
+        lvRes.json(),
       ]);
       if (empJson.success) setEmployees(empJson.data || []);
       if (attJson.success) setAttendance(attJson.data || []);
       if (prJson.success) setPayrolls(prJson.data || []);
+      if (lvJson.success) setLeaves(lvJson.data || []);
     } catch (err) {
       console.error('Error fetching HR data:', err);
     } finally {
@@ -257,6 +273,63 @@ export default function HRPage() {
     }
   };
 
+  const handleCreateLeave = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/hr/leaves', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...leaveForm,
+          employee_id: parseInt(leaveForm.employee_id, 10),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to submit leave request');
+      } else {
+        setIsLeaveModalOpen(false);
+        setLeaveForm({
+          employee_id: '',
+          leave_type: 'annual',
+          start_date: new Date().toISOString().split('T')[0],
+          end_date: new Date().toISOString().split('T')[0],
+          reason: '',
+        });
+        setSuccessMsg('Leave request submitted cleanly.');
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchHRData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleLeaveDecision = async (leaveId, status) => {
+    setError('');
+    try {
+      const res = await fetch('/api/hr/leaves', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leave_id: leaveId, status }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || `Failed to mark leave as ${status}`);
+        return;
+      }
+      setSuccessMsg(`Leave request marked as ${status}.`);
+      setTimeout(() => setSuccessMsg(''), 4000);
+      fetchHRData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleGeneratePayroll = async () => {
     const curMonth = new Date().getMonth() + 1;
     const curYear = new Date().getFullYear();
@@ -337,14 +410,29 @@ export default function HRPage() {
     });
   }, [payrolls, prSearch]);
 
+  const filteredLeaves = useMemo(() => {
+    return leaves.filter(lv => {
+      const q = leaveSearch.toLowerCase();
+      const matchSearch = !leaveSearch ||
+        (`${lv.first_name || ''} ${lv.last_name || ''}`.toLowerCase().includes(q)) ||
+        (lv.employee_code && lv.employee_code.toLowerCase().includes(q)) ||
+        (lv.leave_type && lv.leave_type.toLowerCase().includes(q)) ||
+        (lv.reason && lv.reason.toLowerCase().includes(q));
+      const matchStatus = leaveStatusFilter === 'ALL' || lv.status === leaveStatusFilter;
+      return matchSearch && matchStatus;
+    });
+  }, [leaves, leaveSearch, leaveStatusFilter]);
+
   // Pagination hooks
   const empPagination = usePagination(filteredEmployees, 25);
   const attPagination = usePagination(filteredAttendance, 25);
   const prPagination = usePagination(filteredPayroll, 25);
+  const leavePagination = usePagination(filteredLeaves, 25);
 
   const tabs = [
     { id: 'employees', label: 'Staff Directory', badge: employees.length || undefined },
     { id: 'attendance', label: "Today's Attendance Logs", badge: attendance.length || undefined },
+    { id: 'leaves', label: 'Leave Requests & Approvals', badge: leaves.filter((l) => l.status === 'pending').length || undefined },
     { id: 'payroll', label: 'Payroll & Payslips', badge: payrolls.length || undefined },
   ];
 
@@ -360,6 +448,9 @@ export default function HRPage() {
               <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
                 <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C]" /> Log Attendance
               </Button>
+              <Button variant="outline" size="md" onClick={() => { setError(''); setIsLeaveModalOpen(true); }}>
+                <Calendar className="w-4 h-4 mr-1 text-[#087F8C]" /> Request Leave
+              </Button>
               <Button variant="secondary" size="md" onClick={handleGeneratePayroll}>
                 <DollarSign className="w-4 h-4 mr-1" /> Calculate Monthly Payroll
               </Button>
@@ -374,6 +465,16 @@ export default function HRPage() {
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {error && !isAddEmpModalOpen && !isEditEmpModalOpen && !isAttendanceModalOpen && !isLeaveModalOpen && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs flex items-center justify-between gap-2 font-medium shadow-sm">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button type="button" onClick={() => setError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
           </div>
         )}
 
@@ -747,6 +848,102 @@ export default function HRPage() {
           </div>
         )}
 
+        {/* Tab 4: Leave Requests & Approvals */}
+        {activeTab === 'leaves' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={leaveSearch}
+                onChange={(e) => setLeaveSearch(e.target.value)}
+                placeholder="Search leaves by staff name, employee code, leave type, reason..."
+                className="flex-1 w-full"
+              />
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <select
+                  value={leaveStatusFilter}
+                  onChange={(e) => setLeaveStatusFilter(e.target.value)}
+                  className="px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <Button variant="primary" size="sm" onClick={() => { setError(''); setIsLeaveModalOpen(true); }}>
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Request Leave
+                </Button>
+              </div>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                    <tr>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Staff Member</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Leave Type</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[170px]">Dates</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[220px]">Reason</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Reviewed By</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px] text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {leavePagination.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-8">
+                          <EmptyState icon={Calendar} title="No leave requests found" description="Staff leave applications and approval workflows appear here." />
+                        </td>
+                      </tr>
+                    ) : (
+                      leavePagination.paginatedItems.map((lv) => (
+                        <tr key={lv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                          <td className="py-2.5 px-3">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block">{lv.first_name} {lv.last_name}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{lv.employee_code} • {lv.department || '-'}</span>
+                          </td>
+                          <td className="py-2.5 px-3 capitalize font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">{lv.leave_type}</td>
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                            {String(lv.start_date).slice(0, 10)} → {String(lv.end_date).slice(0, 10)}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 max-w-[260px] truncate" title={lv.reason}>{lv.reason}</td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <Badge variant={lv.status === 'approved' ? 'success' : lv.status === 'rejected' ? 'danger' : 'warning'}>
+                              {lv.status}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{lv.approved_by_name || '-'}</td>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            {lv.status === 'pending' ? (
+                              <div className="flex items-center justify-center gap-1.5">
+                                <Button variant="primary" size="xs" onClick={() => handleLeaveDecision(lv.id, 'approved')}>Approve</Button>
+                                <Button variant="outline" size="xs" className="text-rose-600 border-rose-200 hover:bg-rose-50" onClick={() => handleLeaveDecision(lv.id, 'rejected')}>Reject</Button>
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Finalized</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={leavePagination.page}
+                totalPages={leavePagination.totalPages}
+                total={leavePagination.total}
+                limit={leavePagination.limit}
+                onPageChange={leavePagination.setPage}
+                onLimitChange={leavePagination.setLimit}
+                limits={[10, 25, 50, 100]}
+              />
+            </Card>
+          </div>
+        )}
+
         {/* 1. Onboard Employee Modal */}
         <Modal
           isOpen={isAddEmpModalOpen}
@@ -1100,6 +1297,88 @@ export default function HRPage() {
               </div>
             </div>
           )}
+        </Modal>
+
+        {/* Request Leave Modal */}
+        <Modal
+          isOpen={isLeaveModalOpen}
+          onClose={() => setIsLeaveModalOpen(false)}
+          title="Submit Staff Leave Application"
+          subtitle="Record employee time-off request for supervisor approval"
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          <form onSubmit={handleCreateLeave} className="space-y-4 text-xs">
+            <div>
+              <label className={labelCls}>Employee *</label>
+              <SearchableSelect
+                value={leaveForm.employee_id}
+                onChange={(e) => setLeaveForm({ ...leaveForm, employee_id: e.target.value })}
+                placeholder="-- Select Employee --"
+              >
+                <option value="">-- Select Employee --</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>{e.employee_code} — {e.first_name} {e.last_name}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Leave Type *</label>
+                <select
+                  value={leaveForm.leave_type}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, leave_type: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="annual">Annual</option>
+                  <option value="sick">Sick</option>
+                  <option value="casual">Casual</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="maternity">Maternity</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Start Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={leaveForm.start_date}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>End Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={leaveForm.end_date}
+                  onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })}
+                  className={inputCls}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Reason *</label>
+              <input
+                type="text"
+                required
+                value={leaveForm.reason}
+                onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+                placeholder="Reason for leave request"
+                className={inputCls}
+              />
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsLeaveModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Submit Leave Request</Button>
+            </div>
+          </form>
         </Modal>
 
         {/* Permanent Deletion Modal for Staff */}

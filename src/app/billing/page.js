@@ -1,8 +1,9 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
-import { 
-  Receipt, DollarSign, Lock, Unlock, Printer, 
-  Search, AlertCircle 
+import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  Receipt, DollarSign, Lock, Unlock, Printer,
+  Search, AlertCircle
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -12,7 +13,9 @@ import { PrintInvoice } from '@/components/print/PrintTemplates';
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
-export default function BillingPage() {
+function BillingContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [invoices, setInvoices] = useState([]);
   const [activeShift, setActiveShift] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -46,7 +49,13 @@ export default function BillingPage() {
   const [shiftSubmitting, setShiftSubmitting] = useState(false);
 
   // RC11 Patient Advances & Credit Notes
-  const [activeTab, setActiveTab] = useState('invoices');
+  const ALLOWED_TABS = ['invoices', 'advances', 'credit_notes'];
+  const rawTab = searchParams.get('tab');
+  const activeTab = ALLOWED_TABS.includes(rawTab) ? rawTab : 'invoices';
+  const setActiveTab = (nextTab) => {
+    const target = ALLOWED_TABS.includes(nextTab) ? nextTab : 'invoices';
+    router.push(target === 'invoices' ? '/billing' : `/billing?tab=${target}`, { scroll: false });
+  };
   const [advances, setAdvances] = useState([]);
   const [creditNotes, setCreditNotes] = useState([]);
   const [patientsList, setPatientsList] = useState([]);
@@ -393,6 +402,8 @@ export default function BillingPage() {
           </div>
         )}
 
+        {activeTab === 'invoices' && (
+          <div className="space-y-4">
         {/* Filter Bar */}
         <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#0E1B33]/80 p-3 rounded-xl border border-slate-200 dark:border-navy-700 shadow-xs">
           <div className="relative flex-1 w-full">
@@ -516,6 +527,8 @@ export default function BillingPage() {
             limits={[10, 25, 50, 100]}
           />
         </Card>
+          </div>
+        )}
 
         {/* 1. Payment Modal */}
         <Modal
@@ -980,5 +993,13 @@ export default function BillingPage() {
         </Modal>
       </div>
     </AppLayout>
+  );
+}
+
+export default function BillingPage() {
+  return (
+    <Suspense fallback={<AppLayout><div className="py-20 flex justify-center"><LoadingSpinner text="Loading billing portal..." /></div></AppLayout>}>
+      <BillingContent />
+    </Suspense>
   );
 }

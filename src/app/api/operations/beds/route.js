@@ -15,13 +15,14 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const roomId = searchParams.get('roomId');
     const status = searchParams.get('status');
+    const includeInactive = searchParams.get('includeInactive') === '1';
 
     let sql = `
       SELECT b.*,
              r.room_number, r.room_name, r.department, r.floor, r.room_type, r.charge_per_day as room_charge
       FROM beds b
       JOIN rooms r ON b.room_id = r.id
-      WHERE b.is_active = 1
+      WHERE ${includeInactive ? '1=1' : 'b.is_active = 1'}
     `;
     const params = [];
 

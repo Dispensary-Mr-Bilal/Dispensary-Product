@@ -13,8 +13,10 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const { searchParams } = new URL(request.url);
+    const includeInactive = searchParams.get('includeInactive') === '1';
     const accounts = await query(
-      `SELECT * FROM chart_of_accounts WHERE is_active = 1 ORDER BY account_code ASC`
+      `SELECT * FROM chart_of_accounts WHERE ${includeInactive ? '1=1' : 'is_active = 1'} ORDER BY account_code ASC`
     );
     return apiSuccess(accounts);
   } catch (err) {

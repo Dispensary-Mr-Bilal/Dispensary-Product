@@ -12,6 +12,8 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const { searchParams } = new URL(request.url);
+    const includeInactive = searchParams.get('includeInactive') === '1';
     const theaters = await query(`
       SELECT ot.*,
              COUNT(tb.id) as total_bookings,
@@ -19,7 +21,7 @@ export async function GET(request) {
              SUM(CASE WHEN tb.status = 'in_progress' THEN 1 ELSE 0 END) as in_progress_count
       FROM operation_theaters ot
       LEFT JOIN theater_bookings tb ON ot.id = tb.theater_id
-      WHERE ot.is_active = 1
+      WHERE ${includeInactive ? '1=1' : 'ot.is_active = 1'}
       GROUP BY ot.id
       ORDER BY ot.theater_code ASC
     `);

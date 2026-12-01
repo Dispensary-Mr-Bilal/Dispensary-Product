@@ -13,7 +13,9 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const services = await query(`SELECT * FROM services WHERE is_active = 1 ORDER BY department ASC, service_name ASC`);
+    const { searchParams } = new URL(request.url);
+    const includeInactive = searchParams.get('includeInactive') === '1';
+    const services = await query(`SELECT * FROM services WHERE ${includeInactive ? '1=1' : 'is_active = 1'} ORDER BY department ASC, service_name ASC`);
     return apiSuccess(services);
   } catch (err) {
     return apiError(err.message, 500);

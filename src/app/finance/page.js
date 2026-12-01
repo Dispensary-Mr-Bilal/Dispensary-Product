@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   DollarSign, Plus, BookOpen, Layers, TrendingDown, 
-  CheckCircle2, AlertCircle, Scale, Printer, Trash2
+  CheckCircle2, AlertCircle, Scale, Printer, Trash2, Edit, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -29,6 +29,7 @@ export default function FinancePage() {
 
   // Modals
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState(null);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
   const [isPeriodModalOpen, setIsPeriodModalOpen] = useState(false);
@@ -105,7 +106,7 @@ export default function FinancePage() {
     try {
       setLoading(true);
       const [accRes, jrnRes, expRes, stmtRes, recRes, perRes, trfRes, taxRes] = await Promise.all([
-        fetch('/api/finance/accounts'),
+        fetch('/api/finance/accounts?includeInactive=1'),
         fetch('/api/finance/journals'),
         fetch('/api/finance/expenses'),
         fetch('/api/finance/statements'),
@@ -171,28 +172,59 @@ export default function FinancePage() {
     }
   };
 
-  const handleCreateAccount = async (e) => {
+  const resetAccountModal = () => {
+    setIsAccountModalOpen(false);
+    setEditingAccount(null);
+    setAccountForm({ account_code: '', account_name: '', account_type: 'Asset' });
+  };
+
+  const handleSaveAccount = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
       const res = await fetch('/api/finance/accounts', {
-        method: 'POST',
+        method: editingAccount ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(accountForm),
+        body: JSON.stringify(
+          editingAccount
+            ? { id: editingAccount.id, account_name: accountForm.account_name.trim() }
+            : accountForm
+        ),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to create ledger account');
+        setError(json.message || `Failed to ${editingAccount ? 'update' : 'create'} ledger account`);
       } else {
-        setIsAccountModalOpen(false);
-        setAccountForm({ account_code: '', account_name: '', account_type: 'Asset' });
+        resetAccountModal();
+        setFinSuccess(editingAccount ? 'Account updated successfully' : 'Ledger account created');
         fetchFinanceData();
       }
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleToggleAccountActive = async (acc) => {
+    setError('');
+    setFinSuccess('');
+    try {
+      const res = await fetch('/api/finance/accounts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: acc.id, is_active: acc.is_active ? 0 : 1 }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update account status');
+        return;
+      }
+      setFinSuccess(`Account ${acc.account_code} ${acc.is_active ? 'deactivated' : 'activated'}`);
+      fetchFinanceData();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -359,6 +391,31 @@ export default function FinancePage() {
     if (json.success) setReconciliation(json.data);
   };
 
+  const handleToggleReconciliationNA = async (area, revoke = false) => {
+    setError('');
+    setFinSuccess('');
+    try {
+      const res = await fetch('/api/finance/reconciliation', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          account_code: area.accountCode,
+          area_name: area.area,
+          reason: revoke ? undefined : 'General consumables ledger managed via direct store expense vouchers',
+          revoke,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        return setError(json.message || 'Failed to update reconciliation N/A approval');
+      }
+      setFinSuccess(revoke ? `Revoked N/A approval for ${area.area}` : `Approved N/A status for ${area.area}`);
+      fetchFinanceData();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
 
   const filteredAccounts = useMemo(() => {
     return accounts.filter(acc => {
@@ -463,19 +520,20 @@ export default function FinancePage() {
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Account Title / Name</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Classification</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-right font-mono">Current Balance</th>
-                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-center">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[190px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {loading ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-10">
+                        <td colSpan="6" className="text-center py-10">
                           <LoadingSpinner text="Loading accounts..." />
                         </td>
                       </tr>
                     ) : accPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="py-6">
+                        <td colSpan="6" className="py-6">
                           <EmptyState icon={BookOpen} title="No accounts found" description="No accounts match your search filter." />
                         </td>
                       </tr>
@@ -497,21 +555,56 @@ export default function FinancePage() {
                           <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                             {formatPKR(parseFloat(acc.current_balance || 0))}
                           </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <Badge variant={acc.is_active ? 'success' : 'neutral'}>{acc.is_active ? 'Active' : 'Inactive'}</Badge>
+                          </td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1">
                               <Button
                                 variant="outline"
                                 size="xs"
                                 onClick={() => {
-                                  setJournalLines([
-                                    { account_id: acc.id, debit: '', credit: '', description: `Adjustment for ${acc.account_name}` },
-                                    { account_id: '', debit: '', credit: '', description: '' },
-                                  ]);
+                                  setJournalForm({
+                                    narration: `Adjustment for ${acc.account_name}`,
+                                    lines: [
+                                      { accountCode: acc.account_code, debit: '', credit: '', description: `Adjustment for ${acc.account_name}` },
+                                      { accountCode: '', debit: '', credit: '', description: '' },
+                                    ],
+                                  });
                                   setIsJournalModalOpen(true);
                                 }}
                                 title="Create Journal Entry for this Account"
                               >
                                 Post Entry
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingAccount(acc);
+                                  setError('');
+                                  setAccountForm({
+                                    account_code: acc.account_code,
+                                    account_name: acc.account_name,
+                                    account_type: acc.account_type,
+                                  });
+                                  setIsAccountModalOpen(true);
+                                }}
+                                title="Edit Ledger Account"
+                                aria-label="Edit Ledger Account"
+                                className="h-7 w-7 p-0 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 rounded-lg"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleToggleAccountActive(acc)}
+                                title={acc.is_active ? 'Deactivate Account' : 'Reactivate Account'}
+                                aria-label={acc.is_active ? 'Deactivate Account' : 'Reactivate Account'}
+                                className={`h-7 w-7 p-0 rounded-lg ${acc.is_active ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
                               </Button>
                               <Button
                                 variant="ghost"
@@ -739,7 +832,7 @@ export default function FinancePage() {
               <div className="overflow-x-auto rounded-[14px]">
                 <table className="w-full text-left text-xs min-w-[850px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
-                    <tr><th className="py-3.5 px-3 uppercase tracking-wider min-w-[50px]">#</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Reconciliation Area</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">GL Code</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Subledger</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">GL Balance</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Difference</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Status</th></tr>
+                    <tr><th className="py-3.5 px-3 uppercase tracking-wider min-w-[50px]">#</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Reconciliation Area</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">GL Code</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Subledger</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">GL Balance</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Difference</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Status</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Actions</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
                     {(reconciliation.areas || []).map((r) => (
@@ -750,7 +843,15 @@ export default function FinancePage() {
                         <td className="py-2.5 px-3 text-right font-mono">{r.subledgerBalance === null ? 'N/A' : formatPKR(r.subledgerBalance)}</td>
                         <td className="py-2.5 px-3 text-right font-mono">{formatPKR(r.glBalance)}</td>
                         <td className="py-2.5 px-3 text-right font-mono">{r.difference === null ? 'N/A' : formatPKR(r.difference)}</td>
-                        <td className="py-2.5 px-3"><Badge variant={r.status === 'RECONCILED' ? 'success' : (r.status === 'VARIANCE' ? 'danger' : 'warning')}>{r.status}</Badge></td>
+                        <td className="py-2.5 px-3"><Badge variant={r.status === 'RECONCILED' ? 'success' : (r.status === 'VARIANCE' ? 'danger' : r.status === 'APPROVED_NOT_APPLICABLE' ? 'primary' : 'warning')}>{r.status}</Badge></td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {r.status === 'NOT_CONFIGURED' && (
+                            <Button variant="outline" size="xs" onClick={() => handleToggleReconciliationNA(r, false)}>Approve N/A</Button>
+                          )}
+                          {r.status === 'APPROVED_NOT_APPLICABLE' && (
+                            <Button variant="outline" size="xs" onClick={() => handleToggleReconciliationNA(r, true)}>Revoke N/A</Button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1030,12 +1131,12 @@ export default function FinancePage() {
           </form>
         </Modal>
 
-        {/* 3. New Account Modal */}
+        {/* 3. New / Edit Account Modal */}
         <Modal
           isOpen={isAccountModalOpen}
-          onClose={() => setIsAccountModalOpen(false)}
-          title="Create New Ledger Account"
-          subtitle="Add an account to your Chart of Accounts"
+          onClose={resetAccountModal}
+          title={editingAccount ? `Edit Ledger Account: ${editingAccount.account_code}` : 'Create New Ledger Account'}
+          subtitle="Manage Chart of Accounts details"
           size="md"
         >
           {error && (
@@ -1045,16 +1146,17 @@ export default function FinancePage() {
             </div>
           )}
 
-          <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveAccount} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Account Code *</label>
               <input
                 type="text"
                 required
+                disabled={!!editingAccount}
                 value={accountForm.account_code}
                 onChange={(e) => setAccountForm({ ...accountForm, account_code: e.target.value })}
                 placeholder="e.g. 1010, 2010, 4010"
-                className={inputCls}
+                className={`${inputCls} ${editingAccount ? 'opacity-60 cursor-not-allowed' : ''}`}
               />
             </div>
 
@@ -1073,9 +1175,10 @@ export default function FinancePage() {
             <div>
               <label className={labelCls}>Classification / Type *</label>
               <select
+                disabled={!!editingAccount}
                 value={accountForm.account_type}
                 onChange={(e) => setAccountForm({ ...accountForm, account_type: e.target.value })}
-                className={inputCls}
+                className={`${inputCls} ${editingAccount ? 'opacity-60 cursor-not-allowed' : ''}`}
               >
                 <option value="Asset">Asset</option>
                 <option value="Liability">Liability</option>
@@ -1086,9 +1189,9 @@ export default function FinancePage() {
             </div>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsAccountModalOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="sm" type="button" onClick={resetAccountModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Create Account
+                {editingAccount ? 'Update Account' : 'Create Account'}
               </Button>
             </div>
           </form>

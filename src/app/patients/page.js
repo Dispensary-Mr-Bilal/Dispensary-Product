@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit, Trash2
 } from 'lucide-react';
@@ -10,14 +11,20 @@ import { Modal } from '@/components/ui/Modal';
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
-export default function PatientsPage() {
+function PatientsContent() {
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams.get('search') || '';
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  useEffect(() => {
+    setSearch(urlSearch);
+    setPage(1);
+  }, [urlSearch]);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -702,5 +709,13 @@ export default function PatientsPage() {
         </Modal>
       </div>
     </AppLayout>
+  );
+}
+
+export default function PatientsPage() {
+  return (
+    <Suspense fallback={<AppLayout><div className="py-20 flex justify-center"><LoadingSpinner text="Loading patients directory..." /></div></AppLayout>}>
+      <PatientsContent />
+    </Suspense>
   );
 }

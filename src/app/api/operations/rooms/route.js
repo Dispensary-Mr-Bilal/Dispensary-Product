@@ -15,6 +15,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const department = searchParams.get('department');
     const roomType = searchParams.get('type');
+    const includeInactive = searchParams.get('includeInactive') === '1';
 
     let sql = `
       SELECT r.*,
@@ -23,7 +24,7 @@ export async function GET(request) {
              SUM(CASE WHEN b.status = 'occupied' AND b.is_active = 1 THEN 1 ELSE 0 END) as occupied_beds
       FROM rooms r
       LEFT JOIN beds b ON r.id = b.room_id AND b.is_active = 1
-      WHERE r.is_active = 1
+      WHERE ${includeInactive ? '1=1' : 'r.is_active = 1'}
     `;
     const params = [];
 

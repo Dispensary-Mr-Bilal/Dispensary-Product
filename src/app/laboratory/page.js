@@ -2,10 +2,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   FlaskConical, CheckCircle2, AlertTriangle, 
-  ShieldCheck, Printer, TestTube2, AlertCircle, Plus, Trash2
+  ShieldCheck, Printer, TestTube2, AlertCircle, Plus, Trash2, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintLabReport } from '@/components/print/PrintTemplates';
 
@@ -25,6 +25,11 @@ export default function LaboratoryPage() {
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [selectedPrintOrder, setSelectedPrintOrder] = useState(null);
   const [isAddTestModalOpen, setIsAddTestModalOpen] = useState(false);
+  const [editingTest, setEditingTest] = useState(null);
+  const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
+  const [patientsList, setPatientsList] = useState([]);
+  const [doctorsList, setDoctorsList] = useState([]);
+  const [orderForm, setOrderForm] = useState({ patient_id: '', doctor_id: '', priority: 'routine', test_ids: [] });
 
   // New Test Form State
   const [testForm, setTestForm] = useState({
@@ -85,7 +90,7 @@ export default function LaboratoryPage() {
 
   const fetchCatalog = useCallback(async () => {
     try {
-      const res = await fetch('/api/laboratory/catalog');
+      const res = await fetch('/api/laboratory/catalog?includeInactive=1');
       const json = await res.json();
       if (json.success) setCatalog(json.data || []);
     } catch (err) {
@@ -93,21 +98,74 @@ export default function LaboratoryPage() {
     }
   }, []);
 
+  const openNewOrderModal = async () => {
+    setError('');
+    setOrderForm({ patient_id: '', doctor_id: '', priority: 'routine', test_ids: [] });
+    setIsNewOrderModalOpen(true);
+    try {
+      const [patRes, docRes] = await Promise.all([fetch('/api/patients?limit=200'), fetch('/api/doctors?limit=200')]);
+      const [patJson, docJson] = await Promise.all([patRes.json(), docRes.json()]);
+      if (patJson.success) setPatientsList(Array.isArray(patJson.data) ? patJson.data : (patJson.data?.patients || []));
+      if (docJson.success) setDoctorsList(Array.isArray(docJson.data) ? docJson.data : (docJson.data?.doctors || []));
+    } catch (err) {
+      console.error('Failed loading patient/doctor options:', err);
+    }
+  };
+
+  const handleCreateOrder = async (e) => {
+    e.preventDefault();
+    if (!orderForm.patient_id || orderForm.test_ids.length === 0) {
+      setError('Select a patient and at least one active diagnostic test');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/laboratory/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patient_id: parseInt(orderForm.patient_id, 10),
+          doctor_id: orderForm.doctor_id ? parseInt(orderForm.doctor_id, 10) : null,
+          priority: orderForm.priority,
+          test_ids: orderForm.test_ids,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to create laboratory order');
+      } else {
+        setIsNewOrderModalOpen(false);
+        fetchOrders();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   useEffect(() => {
     fetchOrders();
     fetchCatalog();
   }, [fetchOrders, fetchCatalog]);
 
   const handleCollectSample = async (orderId) => {
+    setError('');
     try {
-      await fetch(`/api/laboratory/orders/${orderId}`, {
+      const res = await fetch(`/api/laboratory/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'collect_sample' }),
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to collect sample');
+        return;
+      }
       fetchOrders();
     } catch (err) {
-      console.error('Error collecting sample:', err);
+      setError('Error collecting sample: ' + err.message);
     }
   };
 
@@ -152,71 +210,107 @@ export default function LaboratoryPage() {
   };
 
   const handleVerify = async (orderId) => {
+    setError('');
     try {
-      await fetch(`/api/laboratory/orders/${orderId}`, {
+      const res = await fetch(`/api/laboratory/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'verify' }),
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Verification failed: check authorization');
+        return;
+      }
       fetchOrders();
     } catch (err) {
-      console.error('Error verifying order:', err);
+      setError('Error verifying order: ' + err.message);
     }
   };
 
   const handleRelease = async (orderId) => {
+    setError('');
     try {
-      await fetch(`/api/laboratory/orders/${orderId}`, {
+      const res = await fetch(`/api/laboratory/orders/${orderId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'release' }),
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Release failed: check authorization');
+        return;
+      }
       fetchOrders();
     } catch (err) {
-      console.error('Error releasing report:', err);
+      setError('Error releasing report: ' + err.message);
     }
   };
 
-  const handleCreateTest = async (e) => {
+  const resetTestModal = () => {
+    setIsAddTestModalOpen(false);
+    setEditingTest(null);
+    setTestForm({
+      test_code: '',
+      test_name: '',
+      category: 'Hematology',
+      sample_type: 'Whole Blood (EDTA)',
+      price: '0.00',
+      turnaround_hours: '24',
+      normal_range: '',
+      units: '',
+    });
+  };
+
+  const handleSaveTest = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setError('');
     try {
+      const payload = {
+        test_name: testForm.test_name.trim(),
+        category: testForm.category.trim(),
+        sample_type: testForm.sample_type.trim(),
+        price: parseFloat(testForm.price || 0),
+        turnaround_hours: parseInt(testForm.turnaround_hours || 24, 10),
+        normal_range: testForm.normal_range.trim() || null,
+        units: testForm.units.trim() || null,
+      };
       const res = await fetch('/api/laboratory/catalog', {
-        method: 'POST',
+        method: editingTest ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          test_code: testForm.test_code.trim(),
-          test_name: testForm.test_name.trim(),
-          category: testForm.category.trim(),
-          sample_type: testForm.sample_type.trim(),
-          price: parseFloat(testForm.price || 0),
-          turnaround_hours: parseInt(testForm.turnaround_hours || 24, 10),
-          normal_range: testForm.normal_range.trim() || null,
-          units: testForm.units.trim() || null,
-        }),
+        body: JSON.stringify(editingTest ? { id: editingTest.id, ...payload } : { test_code: testForm.test_code.trim(), ...payload }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to add test to catalogue');
+        setError(json.message || `Failed to ${editingTest ? 'update' : 'add'} test to catalogue`);
       } else {
-        setIsAddTestModalOpen(false);
-        setTestForm({
-          test_code: '',
-          test_name: '',
-          category: 'Hematology',
-          sample_type: 'Whole Blood (EDTA)',
-          price: '0.00',
-          turnaround_hours: '24',
-          normal_range: '',
-          units: '',
-        });
+        resetTestModal();
         fetchCatalog();
       }
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleToggleTestActive = async (test) => {
+    setError('');
+    try {
+      const res = await fetch('/api/laboratory/catalog', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: test.id, is_active: test.is_active ? 0 : 1 }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update test status');
+        return;
+      }
+      fetchCatalog();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -259,13 +353,28 @@ export default function LaboratoryPage() {
           subtitle="Workflow C: Sample accessioning, observation result entry, verification and authorized release"
           breadcrumb="Clinical / Laboratory"
           actions={
-            <Button variant="primary" size="md" onClick={() => setIsAddTestModalOpen(true)}>
-              <Plus className="w-4 h-4 mr-1.5" /> Add Lab Test
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="md" onClick={openNewOrderModal}>
+                <FlaskConical className="w-4 h-4 mr-1.5 text-[#087F8C]" /> New Lab Order
+              </Button>
+              <Button variant="primary" size="md" onClick={() => { setEditingTest(null); setError(''); setIsAddTestModalOpen(true); }}>
+                <Plus className="w-4 h-4 mr-1.5" /> Add Lab Test
+              </Button>
+            </div>
           }
         />
 
         <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+
+        {error && !isResultModalOpen && !isAddTestModalOpen && !isNewOrderModalOpen && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button type="button" onClick={() => setError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
+          </div>
+        )}
 
         {activeTab === 'orders' ? (
           <div className="space-y-4">
@@ -391,7 +500,7 @@ export default function LaboratoryPage() {
                 placeholder="Search test catalogue by code, test name, category, sample type..."
                 className="flex-1 w-full"
               />
-              <Button variant="primary" size="sm" onClick={() => setIsAddTestModalOpen(true)}>
+              <Button variant="primary" size="sm" onClick={() => { setEditingTest(null); setError(''); setIsAddTestModalOpen(true); }}>
                 <Plus className="w-4 h-4 mr-1.5" /> Add Lab Test
               </Button>
             </div>
@@ -408,13 +517,14 @@ export default function LaboratoryPage() {
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] font-mono">Reference Range</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Turnaround</th>
                       <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right font-mono">Price</th>
-                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {catalogPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="8" className="py-8">
+                        <td colSpan="9" className="py-8">
                           <EmptyState
                             icon={FlaskConical}
                             title="No laboratory tests found"
@@ -446,12 +556,17 @@ export default function LaboratoryPage() {
                           <td className="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap">
                             {formatPKR(parseFloat(t.price || 0))}
                           </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <Badge variant={t.is_active ? 'success' : 'neutral'}>{t.is_active ? 'Active' : 'Inactive'}</Badge>
+                          </td>
                           <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <div className="flex items-center justify-center gap-1">
                               <Button
                                 variant="outline"
                                 size="xs"
                                 onClick={() => {
+                                  setEditingTest(t);
+                                  setError('');
                                   setTestForm({
                                     test_code: t.test_code,
                                     test_name: t.test_name,
@@ -467,6 +582,16 @@ export default function LaboratoryPage() {
                                 title="Edit Test Definition"
                               >
                                 Edit
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleToggleTestActive(t)}
+                                title={t.is_active ? 'Deactivate Test' : 'Reactivate Test'}
+                                aria-label={t.is_active ? 'Deactivate Test' : 'Reactivate Test'}
+                                className={`h-7 w-7 p-0 rounded-lg ${t.is_active ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
                               </Button>
                               <Button
                                 variant="ghost"
@@ -603,12 +728,12 @@ export default function LaboratoryPage() {
           )}
         </Modal>
 
-        {/* 3. Add Lab Test Modal */}
+        {/* 3. Add / Edit Lab Test Modal */}
         <Modal
           isOpen={isAddTestModalOpen}
-          onClose={() => setIsAddTestModalOpen(false)}
-          title="Add New Diagnostic Lab Test"
-          subtitle="Configure a new investigative pathology test for orders, biological ranges and billing"
+          onClose={resetTestModal}
+          title={editingTest ? `Edit Lab Test: ${editingTest.test_code}` : 'Add New Diagnostic Lab Test'}
+          subtitle="Configure investigative pathology test details, biological ranges and billing"
           size="md"
         >
           {error && (
@@ -618,17 +743,18 @@ export default function LaboratoryPage() {
             </div>
           )}
 
-          <form onSubmit={handleCreateTest} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveTest} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Test Code *</label>
                 <input
                   type="text"
                   required
+                  disabled={!!editingTest}
                   placeholder="e.g. LAB-CBC"
                   value={testForm.test_code}
                   onChange={(e) => setTestForm({ ...testForm, test_code: e.target.value.toUpperCase() })}
-                  className={inputCls}
+                  className={`${inputCls} ${editingTest ? 'opacity-60 cursor-not-allowed' : ''}`}
                 />
               </div>
               <div>
@@ -719,10 +845,102 @@ export default function LaboratoryPage() {
             </div>
 
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsAddTestModalOpen(false)}>Cancel</Button>
+              <Button variant="outline" size="sm" type="button" onClick={resetTestModal}>Cancel</Button>
               <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Save Lab Test
+                {editingTest ? 'Update Lab Test' : 'Save Lab Test'}
               </Button>
+            </div>
+          </form>
+        </Modal>
+
+        {/* 4. New Lab Order Modal */}
+        <Modal
+          isOpen={isNewOrderModalOpen}
+          onClose={() => setIsNewOrderModalOpen(false)}
+          title="Order Diagnostic Lab Investigations"
+          subtitle="Request pathology or diagnostic tests directly for a registered patient"
+          size="md"
+        >
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          <form onSubmit={handleCreateOrder} className="space-y-4 text-xs">
+            <div>
+              <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Patient *</label>
+              <SearchableSelect
+                value={orderForm.patient_id}
+                onChange={(e) => setOrderForm({ ...orderForm, patient_id: e.target.value })}
+                placeholder="-- Select Patient --"
+              >
+                <option value="">-- Select Patient --</option>
+                {patientsList.map((p) => (
+                  <option key={p.id} value={p.id}>{p.mrn} — {p.first_name} {p.last_name}</option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Ordering Doctor (Optional)</label>
+                <SearchableSelect
+                  value={orderForm.doctor_id}
+                  onChange={(e) => setOrderForm({ ...orderForm, doctor_id: e.target.value })}
+                  placeholder="-- Select Doctor --"
+                >
+                  <option value="">-- Direct / Walk-in --</option>
+                  {doctorsList.map((d) => (
+                    <option key={d.id} value={d.id}>{d.full_name || `${d.first_name} ${d.last_name}`} ({d.specialization})</option>
+                  ))}
+                </SearchableSelect>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Priority</label>
+                <select
+                  value={orderForm.priority}
+                  onChange={(e) => setOrderForm({ ...orderForm, priority: e.target.value })}
+                  className={inputCls}
+                >
+                  <option value="routine">Routine</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="stat">STAT (Emergency)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5">Select Active Tests * ({orderForm.test_ids.length} selected)</label>
+              <div className="max-h-48 overflow-y-auto border border-[#E2EDF8] dark:border-navy-700 rounded-xl p-2 space-y-1.5 bg-slate-50/50 dark:bg-[#071629]">
+                {catalog.filter((t) => t.is_active).length === 0 ? (
+                  <div className="text-slate-400 p-2 text-center">No active lab tests configured in catalogue.</div>
+                ) : catalog.filter((t) => t.is_active).map((t) => {
+                  const checked = orderForm.test_ids.includes(t.id);
+                  return (
+                    <label key={t.id} className="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-white dark:hover:bg-navy-800 cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-navy-700">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...orderForm.test_ids, t.id]
+                              : orderForm.test_ids.filter((id) => id !== t.id);
+                            setOrderForm({ ...orderForm, test_ids: next });
+                          }}
+                          className="rounded border-slate-300 text-[#087F8C] focus:ring-[#087F8C]"
+                        />
+                        <span className="font-mono text-[11px] font-bold text-[#087F8C]">{t.test_code}</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{t.test_name}</span>
+                      </div>
+                      <span className="font-mono text-[11px] text-emerald-600 font-semibold">{formatPKR(parseFloat(t.price || 0))}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+              <Button variant="outline" size="sm" type="button" onClick={() => setIsNewOrderModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting}>Submit Lab Order</Button>
             </div>
           </form>
         </Modal>
