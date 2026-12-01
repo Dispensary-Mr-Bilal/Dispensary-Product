@@ -1,5 +1,6 @@
 // Dispensary ERP Security & API Response Helpers
 import { NextResponse } from 'next/server';
+import { normalizeErrorDetails } from './validation';
 
 /**
  * Standard Success JSON Response
@@ -18,18 +19,24 @@ export function apiSuccess(data = null, message = 'Success', status = 200, pagin
 }
 
 /**
- * Standard Error JSON Response
+ * Standard Safe & Normalized Error JSON Response
  */
 export function apiError(message = 'An error occurred', status = 400, errors = null) {
-  return NextResponse.json(
-    {
-      success: false,
-      message,
-      errors,
-      timestamp: new Date().toISOString(),
-    },
-    { status }
-  );
+  const normalized = normalizeErrorDetails(message, status, errors);
+  if (normalized.isInternal) {
+    console.error('[API Safe Error Normalized]', typeof message === 'string' ? message : message?.message || message);
+  }
+  const body = {
+    success: false,
+    message: normalized.message,
+    code: normalized.code,
+    errors: normalized.errors,
+    timestamp: new Date().toISOString(),
+  };
+  if (normalized.fieldErrors) {
+    body.fieldErrors = normalized.fieldErrors;
+  }
+  return NextResponse.json(body, { status: normalized.status });
 }
 
 /**

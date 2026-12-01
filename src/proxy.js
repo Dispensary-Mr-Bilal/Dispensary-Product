@@ -49,12 +49,9 @@ export async function proxy(request) {
     return NextResponse.next();
   }
 
-  // Redirect root '/' to /dashboard if valid session, otherwise to /login
+  // Let Server Component HomePage ('/') resolve authoritative DB state directly (/dashboard, /login, or /setup without double-redirect)
   if (pathname === '/') {
-    if (isValidSession) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
-    }
-    return NextResponse.redirect(new URL('/login', request.url));
+    return NextResponse.next();
   }
 
   // Allow public access to setup, signup, and password recovery

@@ -114,16 +114,54 @@ async function main() {
 
   try {
     await waitForServer(baseUrl);
-    // Warm /api/setup and log response if needed
+    // Warm /api/setup and adapt expected entry target cleanly to genuine DB initialization state
     const setupJsonRes = await fetch(`${baseUrl}/api/setup`).then((r) => r.json()).catch(() => null);
+    const isUninitialized = setupJsonRes?.data?.status === 'UNINITIALIZED';
+    const expectedEntry = isUninitialized ? '/setup' : '/login';
 
     // 1. Live Server HTTP & RBAC Tests (against real Next.js runtime + Railway)
     const rootRes = await fetch(`${baseUrl}/`, { redirect: 'manual' });
-    record('HTTP Entry / redirects cleanly to /login', rootRes.status === 307 && rootRes.headers.get('location')?.endsWith('/login'), `status=${rootRes.status}, loc=${rootRes.headers.get('location')}`);
+    record(`HTTP Entry / redirects cleanly to ${expectedEntry}`, rootRes.status === 307 && rootRes.headers.get('location')?.endsWith(expectedEntry), `status=${rootRes.status}, loc=${rootRes.headers.get('location')}`);
 
-    const previewRes = await fetch(`${baseUrl}/setup?preview=1`, { redirect: 'manual' });
-    const previewBodySample = previewRes.status === 200 ? (await previewRes.text()).slice(0, 200).replace(/\s+/g, ' ') : '';
-    record('Security: /setup?preview=1 blocked and redirected to /login', previewRes.status === 307 && previewRes.headers.get('location')?.endsWith('/login'), `status=${previewRes.status}, loc=${previewRes.headers.get('location')}, setupStatus=${setupJsonRes?.data?.status} ${previewBodySample}`);
+    if (!isUninitialized) {
+      const previewRes = await fetch(`${baseUrl}/setup?preview=1`, { redirect: 'manual' });
+      const previewBodySample = previewRes.status === 200 ? (await previewRes.text()).slice(0, 200).replace(/\s+/g, ' ') : '';
+      record('Security: /setup?preview=1 blocked and redirected to /login', previewRes.status === 307 && previewRes.headers.get('location')?.endsWith('/login'), `status=${previewRes.status}, loc=${previewRes.headers.get('location')}, setupStatus=${setupJsonRes?.data?.status} ${previewBodySample}`);
+    } else {
+      const loginRedirRes = await fetch(`${baseUrl}/login`, { redirect: 'manual' });
+      record('Security: /login redirects cleanly to /setup when UNINITIALIZED (no flicker)', loginRedirRes.status === 307 && loginRedirRes.headers.get('location')?.endsWith('/setup'), `status=${loginRedirRes.status}, loc=${loginRedirRes.headers.get('location')}`);
+      const badSetupRes = await fetch(`${baseUrl}/api/setup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName: 'Test', username: 'probeadmin', email: 'probe@example.com', password: 'Password123!', setupToken: 'invalid-token-000' }),
+      });
+      const setupAfterBad = await fetch(`${baseUrl}/api/setup`).then((r) => r.json()).catch(() => null);
+      record('Security: POST /api/setup rejects invalid token without creating user', badSetupRes.status === 401 && setupAfterBad?.data?.userCount === 0, `status=${badSetupRes.status}, userCount=${setupAfterBad?.data?.userCount}`);
+    }
+
+    // 1b. Centralized Validation & Error Normalization Verification
+    const validationUrl = require('url').pathToFileURL(path.join(process.cwd(), 'src/lib/validation.js')).href;
+    const valMod = await import(validationUrl);
+    const zodNaN = valMod.normalizeErrorDetails(
+      JSON.stringify([{ expected: 'number', code: 'invalid_type', path: ['patient_id'], message: 'Invalid input: expected number, received NaN' }]),
+      400
+    );
+    const dupErr = valMod.normalizeErrorDetails({ code: 'ER_DUP_ENTRY', message: "Duplicate entry 'test@x.com' for key 'email'" }, 500);
+    const fkErr = valMod.normalizeErrorDetails({ code: 'ER_ROW_IS_REFERENCED_2', message: 'Cannot delete or update a parent row: a foreign key constraint fails' }, 500);
+    const connErr = valMod.normalizeErrorDetails({ code: 'ECONNREFUSED', message: 'connect ECONNREFUSED 127.0.0.1:3306' }, 500);
+    const sqlLeak = valMod.normalizeErrorDetails(new Error("You have an error in your SQL syntax near 'FROM'"), 500);
+    record(
+      'Validation Normalization: Zod/DB/SQL errors convert to user-friendly messages without leaks',
+      zodNaN.message === 'Please select a patient.' &&
+        zodNaN.fieldErrors?.patient_id === 'Please select a patient.' &&
+        dupErr.status === 409 &&
+        dupErr.message === 'A record with these details already exists.' &&
+        fkErr.status === 409 &&
+        fkErr.message.includes('linked to existing records') &&
+        connErr.status === 503 &&
+        !sqlLeak.message.includes('SQL syntax'),
+      JSON.stringify({ zodMsg: zodNaN.message, dupStatus: dupErr.status, fkStatus: fkErr.status, connStatus: connErr.status, sqlMsg: sqlLeak.message })
+    );
 
     const unauthPharm = await fetch(`${baseUrl}/pharmacy?tab=batches`, { redirect: 'manual' });
     record('Auth: Unauthenticated /pharmacy?tab=batches redirected to /login', unauthPharm.status === 307 && unauthPharm.headers.get('location')?.includes('/login'), `status=${unauthPharm.status}`);
@@ -524,7 +562,43 @@ async function main() {
     const admBranch = await evalJs(`!!document.querySelector('button[title="Edit Branch"]')`);
     record('Administration UI: Departments & Branches Edit/Status actions render', !!(admDept && admBranch), JSON.stringify({ admDept, admBranch }));
 
-    // TEST J: Responsive viewports (all 10 widths across Login & Pharmacy subsections)
+    // Empty-DB Prerequisite & Friendly Error Guard Checks in Browser
+    await send('Page.navigate', { url: `${baseUrl}/appointments` });
+    await waitForText('Book Appointment', 8000);
+    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Book Appointment'))?.click()`);
+    await delay(400);
+    const apptEmptyUi = await evalJs(`(() => {
+      const txt = document.body.innerText || '';
+      const submitBtn = Array.from(document.querySelectorAll('button')).find(b => b.innerText.includes('Confirm Booking'));
+      return {
+        hasPatMsg: txt.includes('No patients available. Please register a patient first.'),
+        hasDocMsg: txt.includes('No doctors available. Please register a doctor first.'),
+        noRawJson: !txt.includes('expected number, received NaN') && !txt.includes('"path":'),
+        submitDisabled: !!submitBtn?.disabled,
+      };
+    })()`);
+    record(
+      'Empty-DB Prerequisites: Appointments modal displays clear patient/doctor guidance and disables submit',
+      !!(apptEmptyUi?.hasPatMsg && apptEmptyUi?.hasDocMsg && apptEmptyUi?.noRawJson && apptEmptyUi?.submitDisabled),
+      JSON.stringify(apptEmptyUi)
+    );
+
+    await send('Page.navigate', { url: `${baseUrl}/pharmacy?tab=dispense` });
+    await delay(900);
+    const pharmDispEmpty = await evalJs(`(() => {
+      const txt = document.body.innerText || '';
+      return {
+        hasPatMsg: txt.includes('No patients available. Please register a patient first.'),
+        noRawJson: !txt.includes('expected number, received NaN'),
+      };
+    })()`);
+    record(
+      'Empty-DB Prerequisites: Pharmacy Dispense displays clear missing-patient alert',
+      !!(pharmDispEmpty?.hasPatMsg && pharmDispEmpty?.noRawJson),
+      JSON.stringify(pharmDispEmpty)
+    );
+
+    // TEST J: Responsive viewports (all 10 widths across Pharmacy subsections)
     const viewports = [1920, 1536, 1440, 1366, 1280, 1024, 768, 430, 390, 375];
     let overflowFailures = [];
     for (const width of viewports) {
@@ -547,6 +621,33 @@ async function main() {
       'Test J: Zero page-level horizontal overflow across all 10 viewports (1920..375px)',
       overflowFailures.length === 0,
       overflowFailures.length ? overflowFailures.join('; ') : '30 viewport/route checks clean'
+    );
+
+    // Authentication Entry Logo Sizing Verification (clear session cookie so /login or /setup renders cleanly)
+    await send('Network.clearBrowserCookies');
+    const entryRoute = isUninitialized ? '/setup' : '/login';
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: `${baseUrl}${entryRoute}` });
+    await delay(1000);
+    const entryLogoStats = await evalJs(`(() => {
+      const img = document.querySelector('img[src*="logo.png"], img[alt*="DMS"]');
+      const rect = img ? img.getBoundingClientRect() : null;
+      return {
+        path: window.location.pathname,
+        found: !!img,
+        naturalWidth: img?.naturalWidth || 0,
+        naturalHeight: img?.naturalHeight || 0,
+        renderedWidth: rect ? Math.round(rect.width) : 0,
+        renderedHeight: rect ? Math.round(rect.height) : 0,
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth,
+      };
+    })()`);
+    const minExpectedHeight = isUninitialized ? 54 : 72;
+    record(
+      `Logo Sizing & Aspect Ratio (${entryRoute}): Logo loads crisply with increased size and zero overflow`,
+      !!(entryLogoStats?.found && entryLogoStats.naturalWidth > 0 && entryLogoStats.renderedHeight >= minExpectedHeight && entryLogoStats.sw <= entryLogoStats.iw + 1),
+      JSON.stringify(entryLogoStats)
     );
 
     const consoleErrors = consoleLogs.filter((l) => l.startsWith('error:'));

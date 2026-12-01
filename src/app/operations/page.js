@@ -6,7 +6,7 @@ import {
   Edit, Power, Trash2, Play
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -1782,6 +1782,13 @@ export default function OperationsPage() {
           subtitle="Assign patient to an available room & bed under an attending physician"
           size="lg"
         >
+          <PrerequisiteAlert
+            items={[
+              patients.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+              rooms.length === 0 ? { message: 'No hospital rooms configured. Please add an inpatient room first.', href: '/operations', linkLabel: 'Add Room', module: 'operations' } : null,
+              admitForm.room_id && availableBedsForRoom.length === 0 ? { message: 'No available beds in the selected room.', href: '/operations', linkLabel: 'Manage Beds', module: 'operations' } : null,
+            ]}
+          />
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />

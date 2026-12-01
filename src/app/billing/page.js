@@ -6,9 +6,10 @@ import {
   Search, AlertCircle
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintInvoice } from '@/components/print/PrintTemplates';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -124,6 +125,9 @@ function BillingContent() {
   const handleCollectAdvance = async (e) => {
     e.preventDefault();
     setRc11Error('');
+    if (!advForm.patient_id) {
+      return setRc11Error('Please select a patient.');
+    }
     try {
       const r = await fetch('/api/billing/advances', {
         method: 'POST',
@@ -131,7 +135,7 @@ function BillingContent() {
         body: JSON.stringify({ action: 'collect', patient_id: parseInt(advForm.patient_id, 10), amount: parseFloat(advForm.amount), payment_method: advForm.payment_method, notes: advForm.notes }),
       });
       const j = await r.json();
-      if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance collection failed');
+      if (!r.ok || !j.success) return setRc11Error(extractFriendlyError(j, 'Advance collection failed'));
       setRc11Success(`Advance ${j.data?.advanceNumber || ''} collected!`);
       setIsAdvanceModalOpen(false);
       setAdvForm({ patient_id: '', amount: '', payment_method: 'cash', notes: '' });
@@ -142,6 +146,9 @@ function BillingContent() {
   const handleApplyAdvance = async (e) => {
     e.preventDefault();
     setRc11Error('');
+    if (!applyAdvForm.invoice_id) {
+      return setRc11Error('Please select an unpaid invoice.');
+    }
     try {
       const r = await fetch('/api/billing/advances', {
         method: 'POST',
@@ -149,7 +156,7 @@ function BillingContent() {
         body: JSON.stringify({ action: 'apply', advance_id: parseInt(applyAdvForm.advance_id, 10), invoice_id: parseInt(applyAdvForm.invoice_id, 10), amount: parseFloat(applyAdvForm.amount) }),
       });
       const j = await r.json();
-      if (!r.ok || !j.success) return setRc11Error(j.message || 'Advance application failed');
+      if (!r.ok || !j.success) return setRc11Error(extractFriendlyError(j, 'Advance application failed'));
       setRc11Success('Advance applied to invoice!');
       setIsApplyAdvModalOpen(false);
       fetchInvoices();
@@ -202,6 +209,9 @@ function BillingContent() {
   const handleCreateCreditNote = async (e) => {
     e.preventDefault();
     setRc11Error('');
+    if (!cnForm.invoice_id) {
+      return setRc11Error('Please select an original invoice.');
+    }
     try {
       const r = await fetch('/api/billing/credit-notes', {
         method: 'POST',
@@ -213,7 +223,7 @@ function BillingContent() {
         }),
       });
       const j = await r.json();
-      if (!r.ok || !j.success) return setRc11Error(j.message || 'Credit note creation failed');
+      if (!r.ok || !j.success) return setRc11Error(extractFriendlyError(j, 'Credit note creation failed'));
       setRc11Success(`Credit Note ${j.data?.creditNoteNumber || ''} posted!`);
       setIsCreditNoteModalOpen(false);
       setCnForm({ invoice_id: '', reason: '', amount: '' });
@@ -868,6 +878,13 @@ function BillingContent() {
 
         {/* Collect Advance Modal */}
         <Modal isOpen={isAdvanceModalOpen} onClose={() => setIsAdvanceModalOpen(false)} title="Collect Patient Advance Deposit" subtitle="Records liability in 2040 Patient Advances & Deposits" size="md">
+          <PrerequisiteAlert
+            items={
+              patientsList.length === 0
+                ? [{ label: 'Patients', message: 'No patients available. Please register a patient first.', actionLabel: 'Register Patient', href: '/patients' }]
+                : []
+            }
+          />
           {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
           <form onSubmit={handleCollectAdvance} className="space-y-4 text-xs">
             <div>
@@ -899,33 +916,47 @@ function BillingContent() {
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsAdvanceModalOpen(false)}>Cancel</Button>
-              <Button variant="primary" size="sm" type="submit">Collect Advance</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={patientsList.length === 0}>Collect Advance</Button>
             </div>
           </form>
         </Modal>
 
         {/* Apply Advance Modal */}
         <Modal isOpen={isApplyAdvModalOpen} onClose={() => setIsApplyAdvModalOpen(false)} title="Apply Advance to Invoice" subtitle="Clears 2040 Patient Advances against 1030 Accounts Receivable" size="md">
-          {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
-          <form onSubmit={handleApplyAdvance} className="space-y-4 text-xs">
-            <div>
-              <label className={labelCls}>Select Unpaid Invoice *</label>
-              <SearchableSelect value={applyAdvForm.invoice_id} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, invoice_id: e.target.value })} placeholder="-- Choose Invoice --">
-                <option value="">-- Choose Invoice --</option>
-                {invoices.filter((i) => parseFloat(i.balance_amount || 0) > 0).map((i) => (
-                  <option key={i.id} value={i.id}>{i.invoice_number} — Bal: Rs. {parseFloat(i.balance_amount).toFixed(2)}</option>
-                ))}
-              </SearchableSelect>
-            </div>
-            <div>
-              <label className={labelCls}>Amount to Apply (Rs.) *</label>
-              <input type="number" step="0.01" min="0.01" required value={applyAdvForm.amount} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, amount: e.target.value })} className={inputCls} />
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" type="button" onClick={() => setIsApplyAdvModalOpen(false)}>Cancel</Button>
-              <Button variant="primary" size="sm" type="submit">Apply Advance</Button>
-            </div>
-          </form>
+          {(() => {
+            const unpaidInvoices = invoices.filter((i) => parseFloat(i.balance_amount || 0) > 0);
+            return (
+              <>
+                <PrerequisiteAlert
+                  items={
+                    unpaidInvoices.length === 0
+                      ? [{ label: 'Unpaid Invoices', message: 'No unpaid invoices available to apply this advance against.' }]
+                      : []
+                  }
+                />
+                {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
+                <form onSubmit={handleApplyAdvance} className="space-y-4 text-xs">
+                  <div>
+                    <label className={labelCls}>Select Unpaid Invoice *</label>
+                    <SearchableSelect value={applyAdvForm.invoice_id} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, invoice_id: e.target.value })} placeholder="-- Choose Invoice --">
+                      <option value="">-- Choose Invoice --</option>
+                      {unpaidInvoices.map((i) => (
+                        <option key={i.id} value={i.id}>{i.invoice_number} — Bal: Rs. {parseFloat(i.balance_amount).toFixed(2)}</option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Amount to Apply (Rs.) *</label>
+                    <input type="number" step="0.01" min="0.01" required value={applyAdvForm.amount} onChange={(e) => setApplyAdvForm({ ...applyAdvForm, amount: e.target.value })} className={inputCls} />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+                    <Button variant="outline" size="sm" type="button" onClick={() => setIsApplyAdvModalOpen(false)}>Cancel</Button>
+                    <Button variant="primary" size="sm" type="submit" disabled={unpaidInvoices.length === 0}>Apply Advance</Button>
+                  </div>
+                </form>
+              </>
+            );
+          })()}
         </Modal>
 
         {/* Refund Advance Modal */}
@@ -966,6 +997,13 @@ function BillingContent() {
 
         {/* Issue Credit Note Modal */}
         <Modal isOpen={isCreditNoteModalOpen} onClose={() => setIsCreditNoteModalOpen(false)} title="Issue Credit Note" subtitle="Reverses revenue and reduces 1030 Accounts Receivable atomically" size="md">
+          <PrerequisiteAlert
+            items={
+              invoices.length === 0
+                ? [{ label: 'Invoices', message: 'No invoices available to issue a credit note against.' }]
+                : []
+            }
+          />
           {rc11Error && <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{rc11Error}</div>}
           <form onSubmit={handleCreateCreditNote} className="space-y-4 text-xs">
             <div>
@@ -987,7 +1025,7 @@ function BillingContent() {
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsCreditNoteModalOpen(false)}>Cancel</Button>
-              <Button variant="primary" size="sm" type="submit">Post Credit Note</Button>
+              <Button variant="primary" size="sm" type="submit" disabled={invoices.length === 0}>Post Credit Note</Button>
             </div>
           </form>
         </Modal>

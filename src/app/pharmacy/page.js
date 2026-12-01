@@ -6,8 +6,9 @@ import {
   Search, Printer, Trash2, Edit, Power, Calendar, RefreshCw
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -208,11 +209,6 @@ function PharmacyContent() {
     }
   }, [activeTab, fetchBatches, fetchPatients, fetchDispenseHistory, fetchAdjustments]);
 
-  useEffect(() => {
-    fetchBatches();
-    fetchAdjustments();
-  }, [fetchBatches, fetchAdjustments]);
-
   const handleDeleteMedicine = async () => {
     if (!medToDelete) return;
     setDeleting(true);
@@ -337,6 +333,10 @@ function PharmacyContent() {
   const handleAddBatch = async (e) => {
     e.preventDefault();
     setError('');
+    if (!batchForm.medicine_id) {
+      setError('Please select a medicine.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/pharmacy/batches', {
@@ -352,7 +352,7 @@ function PharmacyContent() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to add batch');
+        setError(extractFriendlyError(json, 'Failed to add batch'));
       } else {
         setIsAddBatchModalOpen(false);
         setBatchForm({
@@ -445,7 +445,7 @@ function PharmacyContent() {
 
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Dispensing failed');
+        setError(extractFriendlyError(json, 'Dispensing failed'));
       } else {
         setSuccessMsg(`Dispensed successfully! Invoiced under ${json.data.invoiceNumber} (Rs. ${parseFloat(json.data.grandTotal).toFixed(2)})`);
         setDispenseForm({ patient_id: '', items: [] });
@@ -463,6 +463,10 @@ function PharmacyContent() {
   const handleCreateAdjustment = async (e) => {
     e.preventDefault();
     setError('');
+    if (!adjForm.batch_id) {
+      setError('Please select a stock batch.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/pharmacy/adjustments', {
@@ -478,7 +482,7 @@ function PharmacyContent() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Inventory adjustment failed');
+        setError(extractFriendlyError(json, 'Inventory adjustment failed'));
       } else {
         setSuccessMsg(`Adjustment ${json.data?.adjustmentNumber || ''} posted! Journal ${json.data?.journalEntry || ''} recorded.`);
         setIsAdjustModalOpen(false);
@@ -981,6 +985,16 @@ function PharmacyContent() {
         {activeTab === 'dispense' && (
           <div className="space-y-6">
             <Card title="Counter Medicine Dispensing & Pharmacy POS" subtitle="Enforces FEFO order, blocks expired or insufficient stock, updates stock ledger & posts revenue/COGS journals">
+              {(() => {
+                const selectedMed = medicines.find((m) => String(m.id) === String(dispenseItem.medicine_id));
+                const medHasValidStock = !dispenseItem.medicine_id || ((selectedMed?.batches || []).some((b) => b.current_qty > 0 && (!b.expiry_date || b.expiry_date >= todayStr)));
+                const dispensePrereqs = [
+                  patients.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+                  medicines.length === 0 ? { message: 'No medicines available. Please add medicines before proceeding.', href: '/pharmacy', linkLabel: 'Add Medicine', module: 'pharmacy' } : null,
+                  medicines.length > 0 && !medHasValidStock ? { message: 'No eligible stock is available for this medicine.', href: '/pharmacy?tab=batches', linkLabel: 'Receive Stock Batch', module: 'pharmacy' } : null,
+                ].filter(Boolean);
+                return <PrerequisiteAlert items={dispensePrereqs} />;
+              })()}
               <form onSubmit={handleExecuteDispense} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
@@ -1124,7 +1138,7 @@ function PharmacyContent() {
                         Clear Cart
                       </Button>
                     )}
-                    <Button type="submit" variant="primary" size="md" loading={submitting}>
+                    <Button type="submit" variant="primary" size="md" loading={submitting} disabled={patients.length === 0 || medicines.length === 0}>
                       <ShoppingBag className="w-4 h-4 mr-1.5" /> Dispense & Generate Pharmacy Invoice
                     </Button>
                   </div>
@@ -1472,6 +1486,11 @@ function PharmacyContent() {
           subtitle="Records batch number, expiry date, purchase rate, selling price and stock ledger movement"
           size="lg"
         >
+          <PrerequisiteAlert
+            items={[
+              medicines.length === 0 ? { message: 'No medicines available. Please add medicines before proceeding.', href: '/pharmacy', linkLabel: 'New Medicine Master', module: 'pharmacy' } : null,
+            ]}
+          />
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />

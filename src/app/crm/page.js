@@ -5,8 +5,9 @@ import {
   CheckCircle2, Clock, Calendar, ShieldAlert, AlertCircle 
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -102,6 +103,8 @@ export default function CRMPage() {
   const handleCreateComplaint = async (e) => {
     e.preventDefault();
     setError('');
+    if (patients.length === 0) return setError('No patients available. Please register a patient first.');
+    if (!complaintForm.patient_id) return setError('Please select a patient.');
     setSubmitting(true);
     try {
       const res = await fetch('/api/crm', {
@@ -115,7 +118,7 @@ export default function CRMPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to submit complaint');
+        setError(extractFriendlyError(json, 'Failed to submit complaint'));
       } else {
         setIsComplaintModalOpen(false);
         fetchCRMData();
@@ -517,6 +520,11 @@ export default function CRMPage() {
           subtitle="Tracks clinical or service complaints until formal resolution"
           size="md"
         >
+          <PrerequisiteAlert
+            items={[
+              patients.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+            ]}
+          />
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />

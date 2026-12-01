@@ -97,9 +97,9 @@ export default function LoginForm() {
             <Image
               src="/img/logo.png"
               alt="DMS Dispensary Management System"
-              width={280}
-              height={95}
-              className="h-12 sm:h-16 w-auto max-w-[210px] sm:max-w-[260px] object-contain"
+              width={320}
+              height={108}
+              className="h-14 sm:h-[76px] w-auto max-w-[245px] sm:max-w-[305px] object-contain"
               priority
             />
           </div>

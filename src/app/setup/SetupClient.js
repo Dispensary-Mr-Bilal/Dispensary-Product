@@ -168,9 +168,9 @@ export default function SetupClient({ initialState = null, initialParams = {} })
             <Image
               src="/img/logo.png"
               alt="DMS Dispensary Management System"
-              width={280}
-              height={95}
-              className="h-10 sm:h-12 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
+              width={320}
+              height={108}
+              className="h-12 sm:h-[58px] w-auto max-w-[215px] sm:max-w-[260px] object-contain"
               priority
             />
           </div>

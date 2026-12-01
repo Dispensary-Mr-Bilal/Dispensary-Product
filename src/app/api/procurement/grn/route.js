@@ -2,7 +2,7 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
-import { generateGRNNumber, postJournalEntry } from '@/lib/utilities';
+import { generateGRNNumber, postJournalEntry, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 
@@ -58,9 +58,12 @@ export async function GET(request) {
 
     const grns = await query(sql, dataParams);
 
-    for (const g of grns) {
-      g.items = await query(`SELECT * FROM grn_items WHERE grn_id = ?`, [g.id]);
-    }
+    await attachChildrenBatch({
+      parents: grns,
+      childSql: `SELECT * FROM grn_items WHERE grn_id IN (__IDS__)`,
+      fkField: 'grn_id',
+      targetProp: 'items',
+    });
 
     return apiSuccess(grns, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {

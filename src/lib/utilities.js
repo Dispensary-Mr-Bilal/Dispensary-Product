@@ -155,3 +155,38 @@ export async function generateJournalNumber() {
  * lines: [{ accountCode: '1010', debit: 100, credit: 0, description: '...' }, ...]
  */
 export { postJournalEntry, reverseJournalEntry, allocateProportional, round2, postInvoiceAccrualJournal } from './accounting';
+
+/**
+ * Batch-load child rows for a list of parent records in one SQL query (eliminates N+1 loops).
+ * `childSql` must contain a `WHERE ... IN (?)` placeholder (`__IDS__`) that will be replaced safely.
+ */
+export async function attachChildrenBatch({
+  parents,
+  childSql,
+  fkField,
+  targetProp = 'items',
+  idField = 'id',
+}) {
+  if (!Array.isArray(parents) || parents.length === 0) return parents;
+  const parentIds = [...new Set(parents.map((p) => p?.[idField]).filter((v) => v !== null && v !== undefined))];
+  if (parentIds.length === 0) {
+    for (const parent of parents) parent[targetProp] = [];
+    return parents;
+  }
+
+  const placeholders = parentIds.map(() => '?').join(', ');
+  const resolvedSql = childSql.replace('__IDS__', placeholders);
+  const childRows = await query(resolvedSql, parentIds);
+
+  const grouped = new Map();
+  for (const row of childRows) {
+    const key = row[fkField];
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(row);
+  }
+
+  for (const parent of parents) {
+    parent[targetProp] = grouped.get(parent[idField]) || [];
+  }
+  return parents;
+}

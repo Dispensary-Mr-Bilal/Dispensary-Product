@@ -5,8 +5,9 @@ import {
   CheckCircle2, AlertCircle, Scale, Printer, Trash2, Edit, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -147,6 +148,10 @@ export default function FinancePage() {
   const handleCreateExpense = async (e) => {
     e.preventDefault();
     setError('');
+    if (!expenseForm.account_id) {
+      setError('Please select a debit expense account.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/finance/expenses', {
@@ -160,7 +165,7 @@ export default function FinancePage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to record expense');
+        setError(extractFriendlyError(json, 'Failed to record expense'));
       } else {
         setIsExpenseModalOpen(false);
         fetchFinanceData();
@@ -941,93 +946,107 @@ export default function FinancePage() {
           subtitle="Disburses expense and automatically posts balanced double-entry accounting journal"
           size="md"
         >
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleCreateExpense} className="space-y-4 text-xs">
-            <div>
-              <label className={labelCls}>Expense Category *</label>
-              <select
-                value={expenseForm.expense_category}
-                onChange={(e) => setExpenseForm({ ...expenseForm, expense_category: e.target.value })}
-                className={inputCls}
-              >
-                <option value="Clinic Rent & Lease">Clinic Rent & Lease</option>
-                <option value="Utilities & Electricity">Utilities & Electricity</option>
-                <option value="Medical Consumables & Supplies">Medical Consumables & Supplies</option>
-                <option value="Repairs & Maintenance">Repairs & Maintenance</option>
-                <option value="General Administration & Printing">General Administration & Printing</option>
-                <option value="Staff Refreshments & Misc">Staff Refreshments & Misc</option>
-              </select>
-            </div>
-
-            <div>
-              <label className={labelCls}>Payee / Beneficiary Name *</label>
-              <input
-                type="text"
-                required
-                value={expenseForm.payee}
-                onChange={(e) => setExpenseForm({ ...expenseForm, payee: e.target.value })}
-                placeholder="e.g. Electric Power Co."
-                className={inputCls}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={labelCls}>Amount (Rs.) *</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={expenseForm.amount}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
-                  className={`${inputCls} font-bold`}
+          {(() => {
+            const expenseAccounts = accounts.filter(a => a.account_type === 'Expense');
+            return (
+              <>
+                <PrerequisiteAlert
+                  items={
+                    expenseAccounts.length === 0
+                      ? [{ label: 'Expense Accounts', message: 'No Expense accounts available in Chart of Accounts.' }]
+                      : []
+                  }
                 />
-              </div>
-              <div>
-                <label className={labelCls}>Disbursement Method</label>
-                <select
-                  value={expenseForm.payment_method}
-                  onChange={(e) => setExpenseForm({ ...expenseForm, payment_method: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="cash">Petty Cash (1010)</option>
-                  <option value="bank_transfer">Operating Bank (1020)</option>
-                  <option value="cheque">Cheque</option>
-                </select>
-              </div>
-            </div>
+                {error && (
+                  <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
-            <div>
-              <label className={labelCls}>Debit Chart of Accounts Code *</label>
-              <SearchableSelect
-                required
-                value={expenseForm.account_id}
-                onChange={(e) => setExpenseForm({ ...expenseForm, account_id: e.target.value })}
-                className="font-mono"
-                placeholder="-- Choose Account --"
-                searchPlaceholder="Search accounts by code or name..."
-              >
-                <option value="">-- Choose Account --</option>
-                {accounts.filter(a => a.account_type === 'Expense').map((a) => (
-                  <option key={a.id} value={a.id} data-code={a.account_code}>{a.account_code} - {a.account_name}</option>
-                ))}
-              </SearchableSelect>
-            </div>
+                <form onSubmit={handleCreateExpense} className="space-y-4 text-xs">
+                  <div>
+                    <label className={labelCls}>Expense Category *</label>
+                    <select
+                      value={expenseForm.expense_category}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, expense_category: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="Clinic Rent & Lease">Clinic Rent & Lease</option>
+                      <option value="Utilities & Electricity">Utilities & Electricity</option>
+                      <option value="Medical Consumables & Supplies">Medical Consumables & Supplies</option>
+                      <option value="Repairs & Maintenance">Repairs & Maintenance</option>
+                      <option value="General Administration & Printing">General Administration & Printing</option>
+                      <option value="Staff Refreshments & Misc">Staff Refreshments & Misc</option>
+                    </select>
+                  </div>
 
-            <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
-              <Button variant="outline" size="sm" onClick={() => setIsExpenseModalOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={submitting}>
-                Save Expense Payout
-              </Button>
-            </div>
-          </form>
+                  <div>
+                    <label className={labelCls}>Payee / Beneficiary Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={expenseForm.payee}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, payee: e.target.value })}
+                      placeholder="e.g. Electric Power Co."
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelCls}>Amount (Rs.) *</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        required
+                        value={expenseForm.amount}
+                        onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
+                        className={`${inputCls} font-bold`}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Disbursement Method</label>
+                      <select
+                        value={expenseForm.payment_method}
+                        onChange={(e) => setExpenseForm({ ...expenseForm, payment_method: e.target.value })}
+                        className={inputCls}
+                      >
+                        <option value="cash">Petty Cash (1010)</option>
+                        <option value="bank_transfer">Operating Bank (1020)</option>
+                        <option value="cheque">Cheque</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Debit Chart of Accounts Code *</label>
+                    <SearchableSelect
+                      required
+                      value={expenseForm.account_id}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, account_id: e.target.value })}
+                      className="font-mono"
+                      placeholder="-- Choose Account --"
+                      searchPlaceholder="Search accounts by code or name..."
+                    >
+                      <option value="">-- Choose Account --</option>
+                      {expenseAccounts.map((a) => (
+                        <option key={a.id} value={a.id} data-code={a.account_code}>{a.account_code} - {a.account_name}</option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+
+                  <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
+                    <Button variant="outline" size="sm" onClick={() => setIsExpenseModalOpen(false)}>Cancel</Button>
+                    <Button type="submit" variant="primary" size="sm" loading={submitting} disabled={expenseAccounts.length === 0}>
+                      Save Expense Payout
+                    </Button>
+                  </div>
+                </form>
+              </>
+            );
+          })()}
         </Modal>
 
         {/* 2. Manual Journal Entry Modal */}

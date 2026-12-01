@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { MedicineSchema } from '@/lib/validation';
+import { attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 
@@ -59,16 +60,16 @@ export async function GET(request) {
 
     const medicines = await query(sql, dataParams);
 
-    // Attach active batches sorted by FEFO (First Expired First Out)
-    for (const med of medicines) {
-      med.batches = await query(
-        `SELECT id, batch_number, expiry_date, purchase_rate, selling_price, current_qty, status
-         FROM medicine_batches
-         WHERE medicine_id = ? AND current_qty > 0 AND status = 'available'
-         ORDER BY expiry_date ASC`,
-        [med.id]
-      );
-    }
+    // Attach active batches sorted by FEFO (First Expired First Out) in one batched query
+    await attachChildrenBatch({
+      parents: medicines,
+      childSql: `SELECT id, medicine_id, batch_number, expiry_date, purchase_rate, selling_price, current_qty, status
+                 FROM medicine_batches
+                 WHERE medicine_id IN (__IDS__) AND current_qty > 0 AND status = 'available'
+                 ORDER BY expiry_date ASC`,
+      fkField: 'medicine_id',
+      targetProp: 'batches',
+    });
 
     return apiSuccess(medicines, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {

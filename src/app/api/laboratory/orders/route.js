@@ -2,7 +2,7 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
-import { generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
+import { generateLabOrderNumber, generateInvoiceNumber, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 
@@ -71,15 +71,15 @@ export async function GET(request) {
 
     const orders = await query(sql, dataParams);
 
-    for (const ord of orders) {
-      ord.items = await query(
-        `SELECT loi.*, t.test_name, t.test_code, t.category, t.sample_type, t.normal_range as default_normal_range, t.units as default_units, t.price
-         FROM lab_order_items loi
-         JOIN lab_test_catalog t ON loi.test_id = t.id
-         WHERE loi.lab_order_id = ?`,
-        [ord.id]
-      );
-    }
+    await attachChildrenBatch({
+      parents: orders,
+      childSql: `SELECT loi.*, t.test_name, t.test_code, t.category, t.sample_type, t.normal_range as default_normal_range, t.units as default_units, t.price
+                 FROM lab_order_items loi
+                 JOIN lab_test_catalog t ON loi.test_id = t.id
+                 WHERE loi.lab_order_id IN (__IDS__)`,
+      fkField: 'lab_order_id',
+      targetProp: 'items',
+    });
 
     return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {

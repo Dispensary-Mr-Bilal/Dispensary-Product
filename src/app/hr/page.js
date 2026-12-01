@@ -5,8 +5,9 @@ import {
   Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -1307,6 +1308,11 @@ export default function HRPage() {
           subtitle="Record employee time-off request for supervisor approval"
           size="md"
         >
+          <PrerequisiteAlert
+            items={[
+              employees.length === 0 ? { message: 'No employees available. Please onboard an employee first.', href: '/hr', linkLabel: 'Onboard Staff', module: 'hr' } : null,
+            ]}
+          />
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1376,7 +1382,7 @@ export default function HRPage() {
             </div>
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsLeaveModalOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={submitting}>Submit Leave Request</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting} disabled={employees.length === 0}>Submit Leave Request</Button>
             </div>
           </form>
         </Modal>

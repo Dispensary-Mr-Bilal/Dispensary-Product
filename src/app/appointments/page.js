@@ -2,8 +2,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Plus, Clock, AlertCircle, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -19,6 +20,7 @@ export default function AppointmentsPage() {
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [formData, setFormData] = useState({ patient_id: '', doctor_id: '', appointment_date: new Date().toISOString().split('T')[0], slot_time: '10:00:00', booking_type: 'walk_in', reason: '' });
   const [formError, setFormError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const fetchAppointments = useCallback(async () => {
@@ -47,9 +49,21 @@ export default function AppointmentsPage() {
   useEffect(() => { fetchMeta(); }, []);
   useEffect(() => { fetchAppointments(); }, [fetchAppointments]);
 
+  const missingPrerequisites = [
+    patients.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+    doctors.length === 0 ? { message: 'No doctors available. Please register a doctor first.', href: '/doctors', linkLabel: 'Register Doctor', module: 'doctors' } : null,
+  ].filter(Boolean);
+
   const handleBook = async (e) => {
     e.preventDefault();
     setFormError('');
+    if (missingPrerequisites.length > 0) {
+      setFormError(missingPrerequisites[0].message);
+      return;
+    }
+    if (!formData.patient_id) return setFormError('Please select a patient.');
+    if (!formData.doctor_id) return setFormError('Please select a doctor.');
+    if (!formData.appointment_date) return setFormError('Please select a valid appointment date.');
     setSubmitting(true);
     try {
       const res = await fetch('/api/appointments', {
@@ -59,35 +73,42 @@ export default function AppointmentsPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setFormError(json.message || 'Failed to schedule appointment');
+        setFormError(extractFriendlyError(json, 'Failed to schedule appointment'));
       } else {
         setIsBookModalOpen(false);
         setFormData({ patient_id: '', doctor_id: '', appointment_date: selectedDate, slot_time: '10:00:00', booking_type: 'walk_in', reason: '' });
         fetchAppointments();
       }
-    } catch (err) { setFormError(err.message); }
+    } catch (err) { setFormError(extractFriendlyError(err, 'Network error scheduling appointment.')); }
     finally { setSubmitting(false); }
   };
 
   const handleUpdateStatus = async (id, status) => {
+    setActionError('');
     try {
-      await fetch(`/api/appointments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const res = await fetch(`/api/appointments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setActionError(extractFriendlyError(json, 'Failed to update appointment status.'));
+        return;
+      }
       fetchAppointments();
-    } catch (err) { console.error('Error:', err); }
+    } catch (err) { setActionError(extractFriendlyError(err, 'Error updating appointment.')); }
   };
 
   const handleDeleteAppointment = async (id) => {
     if (!window.confirm('Are you sure you want to permanently delete this appointment record?')) return;
+    setActionError('');
     try {
       const res = await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        alert(json.message || 'Failed to delete appointment');
+        setActionError(extractFriendlyError(json, 'Failed to delete appointment'));
       } else {
         fetchAppointments();
       }
     } catch (err) {
-      alert('Error deleting appointment: ' + err.message);
+      setActionError(extractFriendlyError(err, 'Error deleting appointment.'));
     }
   };
 
@@ -113,6 +134,13 @@ export default function AppointmentsPage() {
           breadcrumb={['Clinical', 'Appointments']}
           actions={<Button variant="primary" onClick={() => setIsBookModalOpen(true)}><Plus className="w-4 h-4" /> Book Appointment</Button>}
         />
+
+        {actionError && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-medium flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{actionError}</span></div>
+            <button type="button" onClick={() => setActionError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="bg-white dark:bg-[#102746] p-4 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -214,8 +242,9 @@ export default function AppointmentsPage() {
 
         {/* Book Modal */}
         <Modal isOpen={isBookModalOpen} onClose={() => setIsBookModalOpen(false)} title="Schedule Patient Consultation Slot" size="md"
-          footer={<><Button variant="outline" onClick={() => setIsBookModalOpen(false)}>Cancel</Button><Button variant="primary" loading={submitting} onClick={handleBook}>Confirm Booking</Button></>}
+          footer={<><Button variant="outline" onClick={() => setIsBookModalOpen(false)}>Cancel</Button><Button variant="primary" loading={submitting} disabled={missingPrerequisites.length > 0} onClick={handleBook}>Confirm Booking</Button></>}
         >
+          <PrerequisiteAlert items={missingPrerequisites} />
           {formError && <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{formError}</span></div>}
           <form onSubmit={handleBook} className="space-y-4">
             <div>

@@ -10,6 +10,7 @@ import {
   SearchableSelect, SearchInput, Pagination, usePagination, formatPKR
 } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const DEPARTMENTS = [
   'General OPD', 'Internal Medicine', 'Pediatrics', 'Cardiology',
@@ -172,10 +173,10 @@ export default function DoctorsPage() {
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchDoctors();
       } else {
-        alert(json.message || 'Failed to update doctor status');
+        setError(extractFriendlyError(json, 'Failed to update doctor status'));
       }
     } catch (err) {
-      alert('Error updating doctor status: ' + err.message);
+      setError(extractFriendlyError(err, 'Error updating doctor status.'));
     }
   };
 
@@ -265,6 +266,13 @@ export default function DoctorsPage() {
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {error && !isAddModalOpen && !isEditModalOpen && !isRosterModalOpen && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs flex items-center justify-between gap-2 font-medium shadow-sm">
+            <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>
+            <button type="button" onClick={() => setError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
           </div>
         )}
 

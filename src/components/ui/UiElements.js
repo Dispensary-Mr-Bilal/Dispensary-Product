@@ -1,8 +1,11 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react';
 import { SearchableSelect, Combobox } from './SearchableSelect';
 import { formatCurrency, formatPKR, DEFAULT_CURRENCY } from '@/lib/currency';
+import { useCurrentUser } from '@/components/layout/AppLayout';
+import { isRoleAuthorizedForRoute } from '@/lib/permissions-config';
 export { SearchableSelect, Combobox, formatCurrency, formatPKR, DEFAULT_CURRENCY };
 
 // ─── Card ──────────────────────────────────────────────────────────────────────
@@ -760,6 +763,40 @@ export function usePagination(items = [], defaultLimit = 25, options = {}) {
     paginatedItems,
     showPagination,
   };
+}
+
+// ─── Missing Prerequisite Notice (Empty Database / Unconfigured Master Data) ──
+export function PrerequisiteAlert({ items = [] }) {
+  const user = useCurrentUser();
+  const activeItems = (items || []).filter(Boolean);
+  if (activeItems.length === 0) return null;
+
+  return (
+    <div className="mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+      {activeItems.map((item, idx) => {
+        const canNavigate = Boolean(
+          item.href &&
+            (!item.module || (user?.role && isRoleAuthorizedForRoute(user.role, item.module)))
+        );
+        return (
+          <div key={idx} className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>{item.message}</span>
+            </div>
+            {canNavigate && (
+              <Link
+                href={item.href}
+                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-100 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors shrink-0"
+              >
+                {item.linkLabel || 'Configure'}
+              </Link>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 

@@ -1,13 +1,13 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-  ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
+import {
+  ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2,
   AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail, Trash2, Power, RotateCcw
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { 
-  Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, 
-  Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR 
+import {
+  Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner,
+  Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert
 } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
@@ -1130,6 +1130,12 @@ export default function ProcurementPage() {
           subtitle="Receives physical stock, creates pharmacy batches, updates stock ledger and posts Accounts Payable journal"
           size="lg"
         >
+          <PrerequisiteAlert
+            items={[
+              suppliers.length === 0 ? { message: 'No suppliers available. Please add a supplier first.', href: '/procurement', linkLabel: 'New Supplier', module: 'procurement' } : null,
+              medicines.length === 0 ? { message: 'No medicines available. Please add medicines before proceeding.', href: '/pharmacy', linkLabel: 'Add Medicine', module: 'pharmacy' } : null,
+            ]}
+          />
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1277,6 +1283,11 @@ export default function ProcurementPage() {
           subtitle="Issue official purchase request to medical vendor"
           size="lg"
         >
+          <PrerequisiteAlert
+            items={[
+              suppliers.length === 0 ? { message: 'No suppliers available. Please add a supplier first.', href: '/procurement', linkLabel: 'New Supplier', module: 'procurement' } : null,
+            ]}
+          />
           <form onSubmit={handleCreatePO} className="space-y-4 text-xs">
             <div>
               <label className={labelCls}>Select Supplier *</label>

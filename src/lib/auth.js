@@ -188,32 +188,27 @@ export async function getSessionUser() {
     const payload = await verifySessionToken(token);
     if (!payload || !payload.id) return null;
 
-    // Verify active session exists in MySQL (enforces logout & password-reset session invalidation)
+    // Single JOIN query verifies active non-expired session in MySQL and fetches active user & org metadata
     const tokenHash = hashToken(token);
-    const activeSessions = await query(
-      `SELECT id FROM user_sessions WHERE user_id = ? AND session_token_hash = ? AND expires_at > NOW() LIMIT 1`,
-      [payload.id, tokenHash]
-    );
-    if (!activeSessions || activeSessions.length === 0) return null;
-
-    // Verify user still exists and account is active in MySQL
     const users = await query(
       `SELECT u.id, u.username, u.email, u.full_name, u.role, u.status, u.employee_id,
               u.designation_id, u.department_id, u.branch_id,
               d.name as designation_name, dept.name as department_name, b.name as branch_name
-       FROM users u
+       FROM user_sessions s
+       JOIN users u ON s.user_id = u.id
        LEFT JOIN designations d ON u.designation_id = d.id
        LEFT JOIN departments dept ON u.department_id = dept.id
        LEFT JOIN branches b ON u.branch_id = b.id
-       WHERE u.id = ? LIMIT 1`,
-      [payload.id]
+       WHERE s.user_id = ?
+         AND s.session_token_hash = ?
+         AND s.expires_at > NOW()
+         AND u.status = 'active'
+       LIMIT 1`,
+      [payload.id, tokenHash]
     );
 
     if (!users || users.length === 0) return null;
     const user = users[0];
-
-    // Reject inactive, suspended, or locked accounts
-    if (user.status !== 'active') return null;
 
     return {
       id: user.id,

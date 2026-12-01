@@ -2,7 +2,7 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
-import { generatePONumber } from '@/lib/utilities';
+import { generatePONumber, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 
@@ -63,9 +63,12 @@ export async function GET(request) {
 
     const orders = await query(sql, dataParams);
 
-    for (const po of orders) {
-      po.items = await query(`SELECT * FROM purchase_order_items WHERE purchase_order_id = ?`, [po.id]);
-    }
+    await attachChildrenBatch({
+      parents: orders,
+      childSql: `SELECT * FROM purchase_order_items WHERE purchase_order_id IN (__IDS__)`,
+      fkField: 'purchase_order_id',
+      targetProp: 'items',
+    });
 
     return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {

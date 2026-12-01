@@ -2,8 +2,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Ticket, UserCheck, PhoneCall, CheckCircle2, AlertTriangle, Printer, Clock } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner, SearchableSelect, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner, SearchableSelect, SearchInput, Pagination, usePagination, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -43,9 +44,17 @@ export default function ReceptionQueuePage() {
 
   useEffect(() => { fetchMeta(); fetchQueues(); }, []);
 
+  const missingPrerequisites = [
+    patients.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+    doctors.length === 0 ? { message: 'No doctors available. Please register a doctor first.', href: '/doctors', linkLabel: 'Register Doctor', module: 'doctors' } : null,
+  ].filter(Boolean);
+
   const handleCheckIn = async (e) => {
     e.preventDefault();
     setError('');
+    if (missingPrerequisites.length > 0) return setError(missingPrerequisites[0].message);
+    if (!formData.patient_id) return setError('Please select a patient.');
+    if (!formData.doctor_id) return setError('Please select a doctor.');
     setSubmitting(true);
     try {
       const res = await fetch('/api/reception', {
@@ -55,7 +64,7 @@ export default function ReceptionQueuePage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Check-in failed');
+        setError(extractFriendlyError(json, 'Check-in failed'));
       } else {
         setIsCheckInOpen(false);
         const selPat = patients.find(p => p.id === parseInt(formData.patient_id, 10));
@@ -245,8 +254,9 @@ export default function ReceptionQueuePage() {
 
         {/* Check-in Modal */}
         <Modal isOpen={isCheckInOpen} onClose={() => setIsCheckInOpen(false)} title="Patient Reception Check-in" size="sm"
-          footer={<><Button variant="outline" onClick={() => setIsCheckInOpen(false)}>Cancel</Button><Button variant="primary" loading={submitting} onClick={handleCheckIn}>Issue Token Slip</Button></>}
+          footer={<><Button variant="outline" onClick={() => setIsCheckInOpen(false)}>Cancel</Button><Button variant="primary" loading={submitting} disabled={missingPrerequisites.length > 0} onClick={handleCheckIn}>Issue Token Slip</Button></>}
         >
+          <PrerequisiteAlert items={missingPrerequisites} />
           {error && <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span></div>}
           <form onSubmit={handleCheckIn} className="space-y-4">
             <div>

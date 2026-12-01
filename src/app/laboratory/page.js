@@ -5,9 +5,10 @@ import {
   ShieldCheck, Printer, TestTube2, AlertCircle, Plus, Trash2, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintLabReport } from '@/components/print/PrintTemplates';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 
@@ -29,6 +30,7 @@ export default function LaboratoryPage() {
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
   const [patientsList, setPatientsList] = useState([]);
   const [doctorsList, setDoctorsList] = useState([]);
+  const [orderMetaLoading, setOrderMetaLoading] = useState(false);
   const [orderForm, setOrderForm] = useState({ patient_id: '', doctor_id: '', priority: 'routine', test_ids: [] });
 
   // New Test Form State
@@ -101,6 +103,7 @@ export default function LaboratoryPage() {
   const openNewOrderModal = async () => {
     setError('');
     setOrderForm({ patient_id: '', doctor_id: '', priority: 'routine', test_ids: [] });
+    setOrderMetaLoading(true);
     setIsNewOrderModalOpen(true);
     try {
       const [patRes, docRes] = await Promise.all([fetch('/api/patients?limit=200'), fetch('/api/doctors?limit=200')]);
@@ -109,13 +112,19 @@ export default function LaboratoryPage() {
       if (docJson.success) setDoctorsList(Array.isArray(docJson.data) ? docJson.data : (docJson.data?.doctors || []));
     } catch (err) {
       console.error('Failed loading patient/doctor options:', err);
+    } finally {
+      setOrderMetaLoading(false);
     }
   };
 
   const handleCreateOrder = async (e) => {
     e.preventDefault();
-    if (!orderForm.patient_id || orderForm.test_ids.length === 0) {
-      setError('Select a patient and at least one active diagnostic test');
+    if (!orderForm.patient_id) {
+      setError('Please select a patient.');
+      return;
+    }
+    if (orderForm.test_ids.length === 0) {
+      setError('Please select at least one active diagnostic test.');
       return;
     }
     setSubmitting(true);
@@ -133,7 +142,7 @@ export default function LaboratoryPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.message || 'Failed to create laboratory order');
+        setError(extractFriendlyError(json, 'Failed to create laboratory order'));
       } else {
         setIsNewOrderModalOpen(false);
         fetchOrders();
@@ -861,6 +870,14 @@ export default function LaboratoryPage() {
           subtitle="Request pathology or diagnostic tests directly for a registered patient"
           size="md"
         >
+          {!orderMetaLoading && (
+            <PrerequisiteAlert
+              items={[
+                patientsList.length === 0 ? { message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' } : null,
+                catalog.filter((t) => t.is_active).length === 0 ? { message: 'No active lab tests configured in catalogue.', href: '/laboratory', linkLabel: 'Add Lab Test', module: 'laboratory' } : null,
+              ]}
+            />
+          )}
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -940,7 +957,7 @@ export default function LaboratoryPage() {
             </div>
             <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-navy-800">
               <Button variant="outline" size="sm" type="button" onClick={() => setIsNewOrderModalOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="primary" size="sm" loading={submitting}>Submit Lab Order</Button>
+              <Button type="submit" variant="primary" size="sm" loading={submitting} disabled={!orderMetaLoading && (patientsList.length === 0 || catalog.filter((t) => t.is_active).length === 0)}>Submit Lab Order</Button>
             </div>
           </form>
         </Modal>

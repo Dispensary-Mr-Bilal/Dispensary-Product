@@ -1,8 +1,13 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, createContext, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
+
+export const AuthUserContext = createContext(null);
+export function useCurrentUser() {
+  return useContext(AuthUserContext);
+}
 
 export function AppLayout({ children }) {
   const router = useRouter();
@@ -87,7 +92,8 @@ export function AppLayout({ children }) {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#F3F8FA] dark:bg-[#0A192F] text-[#102746] dark:text-white relative selection:bg-[#087F8C] selection:text-white">
+    <AuthUserContext.Provider value={user}>
+      <div className="h-screen w-screen overflow-hidden bg-[#F3F8FA] dark:bg-[#0A192F] text-[#102746] dark:text-white relative selection:bg-[#087F8C] selection:text-white">
       {/* 1. FIXED SIDEBAR: Exact 256px (expanded) / 72px (collapsed) */}
       <Sidebar
         user={user}
@@ -115,6 +121,7 @@ export function AppLayout({ children }) {
         </div>
       </main>
     </div>
+    </AuthUserContext.Provider>
   );
 }
 

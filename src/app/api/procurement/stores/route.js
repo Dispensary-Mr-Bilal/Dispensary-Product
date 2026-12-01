@@ -2,6 +2,7 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
+import { attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 
@@ -51,9 +52,12 @@ export async function GET(request) {
       }
 
       const issuances = await query(sql, dataParams);
-      for (const iss of issuances) {
-        iss.items = await query(`SELECT * FROM store_issue_items WHERE issuance_id = ?`, [iss.id]);
-      }
+      await attachChildrenBatch({
+        parents: issuances,
+        childSql: `SELECT * FROM store_issue_items WHERE issuance_id IN (__IDS__)`,
+        fkField: 'issuance_id',
+        targetProp: 'items',
+      });
       return apiSuccess(issuances, 'Success', 200, isPaginated ? buildMeta(total) : null);
     }
 

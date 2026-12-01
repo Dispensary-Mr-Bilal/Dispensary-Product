@@ -7,6 +7,7 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
@@ -148,10 +149,10 @@ export default function AssetsPage() {
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchAssets();
       } else {
-        alert(json.message || 'Depreciation could not be posted');
+        setError(extractFriendlyError(json, 'Depreciation could not be posted'));
       }
     } catch (err) {
-      alert('Depreciation error: ' + err.message);
+      setError(extractFriendlyError(err, 'Depreciation could not be posted.'));
     }
   };
 
@@ -170,10 +171,10 @@ export default function AssetsPage() {
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchAssets();
       } else {
-        alert(json.message || 'Failed to dispose asset');
+        setError(extractFriendlyError(json, 'Failed to dispose asset'));
       }
     } catch (err) {
-      alert('Disposal error: ' + err.message);
+      setError(extractFriendlyError(err, 'Failed to dispose asset.'));
     }
   };
 
@@ -251,6 +252,13 @@ export default function AssetsPage() {
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-medium shadow-sm">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
+          </div>
+        )}
+
+        {error && !isAddAssetOpen && !isMaintenanceOpen && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300 text-xs flex items-center justify-between gap-2 font-medium shadow-sm">
+            <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>
+            <button type="button" onClick={() => setError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
           </div>
         )}
 

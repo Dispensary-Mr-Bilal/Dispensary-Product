@@ -14,13 +14,14 @@ export async function getSystemInitState() {
     const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
     const isConfigured = requiredSetupSecret.length > 0;
 
-    const [adminRows, totalUsers] = await Promise.all([
-      query(`SELECT COUNT(*) as adminCount FROM users WHERE (LOWER(role) = 'superadmin' OR role = 'SuperAdmin') AND (status = 'active' OR status IS NULL)`),
-      query(`SELECT COUNT(*) as userCount FROM users`),
-    ]);
+    const [countsRow] = await query(
+      `SELECT COUNT(*) AS userCount,
+              SUM(CASE WHEN (LOWER(role) = 'superadmin' OR role = 'SuperAdmin') AND (status = 'active' OR status IS NULL) THEN 1 ELSE 0 END) AS adminCount
+       FROM users`
+    );
 
-    const adminCount = Number(adminRows[0]?.adminCount || 0);
-    const userCount = Number(totalUsers[0]?.userCount || 0);
+    const adminCount = Number(countsRow?.adminCount || 0);
+    const userCount = Number(countsRow?.userCount || 0);
 
     const hasActiveSuperAdmin = adminCount > 0;
     const hasUsers = userCount > 0;
