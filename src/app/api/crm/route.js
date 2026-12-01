@@ -43,7 +43,7 @@ export async function GET(request) {
 
     if (type === 'followups' || type === 'all') {
       result.followups = await query(
-        `SELECT c.id, c.follow_up_date, c.follow_up_instructions,
+        `SELECT c.id, c.patient_id, c.follow_up_date, c.follow_up_instructions,
                 CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn, p.phone as patient_phone,
                 d.full_name as doctor_name, d.specialty
          FROM consultations c

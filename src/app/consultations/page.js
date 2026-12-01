@@ -246,17 +246,17 @@ export default function ConsultationsPage() {
 
         {/* Consultations Master List */}
         <Card noPadding>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+          <div className="overflow-x-auto rounded-[14px]">
+            <table className="w-full text-left text-xs min-w-[980px]">
+              <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                 <tr>
-                  <th className="py-3 px-4">Visit #</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Patient Information</th>
-                  <th className="py-3 px-4">Attending Doctor</th>
-                  <th className="py-3 px-4">Chief Complaint / Diagnosis</th>
-                  <th className="py-3 px-4">Vitals Summary</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Visit #</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Date</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Attending Doctor</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Chief Complaint / Diagnosis</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Vitals Summary</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -283,25 +283,25 @@ export default function ConsultationsPage() {
                   </tr>
                 ) : (
                   paginatedConsultations.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{c.consultation_number}</td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-400 font-mono">{c.visit_date}</td>
-                      <td className="py-3 px-4">
+                    <tr key={c.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{c.consultation_number}</td>
+                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 font-mono whitespace-nowrap">{c.visit_date}</td>
+                      <td className="py-2.5 px-3">
                         <span className="font-semibold text-slate-900 dark:text-slate-100 block">{c.patient_name}</span>
                         <span className="text-[10px] text-slate-400 font-mono">{c.mrn}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <span className="font-medium text-slate-800 dark:text-slate-200 block">{c.doctor_name}</span>
                         <span className="text-[10px] text-[#087F8C] dark:text-[#087F8C]">{c.specialty}</span>
                       </td>
-                      <td className="py-3 px-4 max-w-xs">
+                      <td className="py-2.5 px-3 max-w-xs">
                         <span className="text-slate-800 dark:text-slate-200 font-medium block truncate">{c.chief_complaint}</span>
                         {c.diagnosis && <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-semibold block truncate">Dx: {c.diagnosis}</span>}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
                         BP: {c.bp || '-'} • P: {c.pulse || '-'} • T: {c.temperature || '-'}°
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <Button variant="outline" size="sm" onClick={() => handleOpenPrint(c.id)}>
                           <Printer className="w-3.5 h-3.5 mr-1" /> View & Print Rx
                         </Button>

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit
+  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, formatPKR } from '@/components/ui/UiElements';
@@ -49,6 +49,12 @@ export default function PatientsPage() {
   const [mergeData, setMergeData] = useState({ primary_patient_id: '', merged_patient_id: '', reason: '' });
   const [mergeError, setMergeError] = useState('');
   const [merging, setMerging] = useState(false);
+
+  // Permanent Deletion State
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingPatient, setDeletingPatient] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const fetchPatients = useCallback(async () => {
     try {
@@ -125,7 +131,7 @@ export default function PatientsPage() {
         body: JSON.stringify(mergeData),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to merge patient');
+      if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Failed to merge patient');
       setIsMergeModalOpen(false);
       setMergeData({ primary_patient_id: '', merged_patient_id: '', reason: '' });
       fetchPatients();
@@ -194,6 +200,33 @@ export default function PatientsPage() {
       setFormError('Update error: ' + err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleOpenDelete = (p) => {
+    setDeletingPatient(p);
+    setDeleteError('');
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!deletingPatient) return;
+    setDeleteError('');
+    setDeleteSubmitting(true);
+    try {
+      const res = await fetch(`/api/patients/${deletingPatient.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.message || 'Failed to permanently delete patient');
+      } else {
+        setIsDeleteModalOpen(false);
+        setDeletingPatient(null);
+        fetchPatients();
+      }
+    } catch (err) {
+      setDeleteError('Network error: ' + err.message);
+    } finally {
+      setDeleteSubmitting(false);
     }
   };
 
@@ -290,6 +323,9 @@ export default function PatientsPage() {
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => setPrintCardPatient(p)} title="Print Patient Card">
                           <Printer className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenDelete(p)} title="Delete Patient Record" className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1">
+                          <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       </div>
                     </td>
@@ -610,6 +646,59 @@ export default function PatientsPage() {
               <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={editFormData.chronic_conditions} onChange={(e) => setEF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Hypertension, Type 2 Diabetes, etc." /></div>
             </div>
           </div>
+        </Modal>
+
+        {/* Permanent Deletion Confirmation Modal */}
+        <Modal
+          isOpen={isDeleteModalOpen}
+          onClose={() => { if (!deleteSubmitting) { setIsDeleteModalOpen(false); setDeletingPatient(null); } }}
+          title="Confirm Permanent Deletion"
+          size="sm"
+          footer={
+            <>
+              <Button
+                variant="outline"
+                disabled={deleteSubmitting}
+                onClick={() => { setIsDeleteModalOpen(false); setDeletingPatient(null); }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                loading={deleteSubmitting}
+                onClick={handleConfirmPermanentDelete}
+              >
+                Delete Permanently
+              </Button>
+            </>
+          }
+        >
+          {deletingPatient && (
+            <div className="space-y-3">
+              <div className="flex items-start gap-3 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl">
+                <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-rose-800 dark:text-rose-300">
+                  <p className="font-bold">Permanent Patient Master Record Removal</p>
+                  <p className="mt-1">
+                    Are you sure you want to permanently delete <strong>{deletingPatient.first_name} {deletingPatient.last_name}</strong> ({deletingPatient.mrn})?
+                  </p>
+                  <p className="mt-1 text-[11px] text-rose-700/80 dark:text-rose-400">
+                    This will physically remove this patient record from the database. This operation is permanent and irreversible.
+                  </p>
+                </div>
+              </div>
+
+              {deleteError && (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs rounded-xl flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div>
+                    <span className="font-bold block">Deletion Blocked:</span>
+                    <span>{deleteError}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </Modal>
       </div>
     </AppLayout>

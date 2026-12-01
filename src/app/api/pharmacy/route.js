@@ -127,7 +127,7 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-    const { id, brand_name, generic_name, category, strength, unit, manufacturer, min_reorder_level } = body;
+    const { id, brand_name, generic_name, category, strength, unit, manufacturer, min_reorder_level, status } = body;
 
     if (!id) return apiError('Medicine ID is required', 400);
 
@@ -144,6 +144,7 @@ export async function PATCH(request) {
     if (unit !== undefined) { updates.push('unit = ?'); params.push(unit ? unit.trim() : 'Pcs'); }
     if (manufacturer !== undefined) { updates.push('manufacturer = ?'); params.push(manufacturer ? manufacturer.trim() : null); }
     if (min_reorder_level !== undefined) { updates.push('min_reorder_level = ?'); params.push(parseInt(min_reorder_level, 10) || 0); }
+    if (status !== undefined) { updates.push('status = ?'); params.push(status); }
 
     if (updates.length > 0) {
       params.push(id);
@@ -177,24 +178,52 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM medicines WHERE id = ?`, [id]);
     if (!existing) return apiError('Medicine not found', 404);
 
-    const [batches] = await query(`SELECT COUNT(*) as count FROM medicine_batches WHERE medicine_id = ? AND current_qty > 0 AND status = 'available'`, [id]);
-    if (batches && batches[0]?.count > 0) {
-      return apiError('Cannot deactivate medicine with active stock inventory on hand', 400);
+    // Relational dependency checks
+    const depChecks = [
+      { name: 'Stock Batches', sql: `SELECT COUNT(*) as cnt FROM medicine_batches WHERE medicine_id = ?` },
+      { name: 'Prescription Dispensing', sql: `SELECT COUNT(*) as cnt FROM prescription_items WHERE medicine_id = ?` },
+      { name: 'Purchase Order Items', sql: `SELECT COUNT(*) as cnt FROM purchase_order_items WHERE item_type = 'medicine' AND item_id = ?` },
+      { name: 'GRN Receipts', sql: `SELECT COUNT(*) as cnt FROM grn_items WHERE item_type = 'medicine' AND item_id = ?` },
+      { name: 'Stock Ledger', sql: `SELECT COUNT(*) as cnt FROM stock_ledger WHERE medicine_id = ?` },
+      { name: 'Inventory Adjustments', sql: `SELECT COUNT(*) as cnt FROM inventory_adjustments WHERE medicine_id = ?` },
+    ];
+
+    const conflicts = [];
+    for (const c of depChecks) {
+      const res = await query(c.sql, [id]);
+      const cnt = Number(res[0]?.cnt || 0);
+      if (cnt > 0) conflicts.push(`${c.name} (${cnt})`);
     }
 
-    await query(`UPDATE medicines SET status = 'inactive' WHERE id = ?`, [id]);
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete medicine "${existing.brand_name}" (${existing.item_code}). ` +
+        `Linked inventory batches or prescription records exist: ${conflicts.join(', ')}. ` +
+        `Please set status to inactive instead to preserve stock and dispensing history.`,
+        409
+      );
+    }
+
+    // Physical permanent deletion for unreferenced catalog item
+    const result = await query(`DELETE FROM medicines WHERE id = ?`, [id]);
+    if (result.affectedRows === 0) {
+      return apiError('Medicine catalog record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'MEDICINE_DEACTIVATED',
+      action: 'MEDICINE_DELETE_PERMANENT',
       module: 'pharmacy',
       recordId: id,
       details: { item_code: existing.item_code, brand_name: existing.brand_name },
     });
 
-    return apiSuccess(null, 'Medicine deactivated successfully');
+    return apiSuccess({ id, item_code: existing.item_code }, `Medicine "${existing.brand_name}" permanently deleted from catalog.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete medicine due to linked stock or prescription records. Deactivate it instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }

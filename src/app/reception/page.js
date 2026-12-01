@@ -177,13 +177,17 @@ export default function ReceptionQueuePage() {
 
         {/* Queue Table */}
         <Card title={`Active Queue (${queues.length} total today)`} noPadding>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto rounded-[14px]">
+            <table className="w-full text-left text-xs min-w-[880px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60">
-                  {['Token #','Patient','Doctor & Room','Priority','Status','Wait Time','Actions'].map(h => (
-                    <th key={h} className={`px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ${h === 'Actions' ? 'text-right' : ''}`}>{h}</th>
-                  ))}
+                <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[90px]">Token #</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[180px]">Patient</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[180px]">Doctor & Room</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[100px]">Priority</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[110px]">Status</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[100px]">Wait Time</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[140px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -192,28 +196,28 @@ export default function ReceptionQueuePage() {
                 ) : paginatedQueues.length === 0 ? (
                   <tr><td colSpan="7"><EmptyState icon={Ticket} title="No patients in queue" description="Check-in a patient to issue their first token." /></td></tr>
                 ) : paginatedQueues.map((q) => (
-                  <tr key={q.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-lg font-extrabold text-teal-700 dark:text-[#087F8C]">{q.token_number}</td>
-                    <td className="px-4 py-3">
+                  <tr key={q.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors h-[52px]">
+                    <td className="px-3.5 py-2.5 font-mono text-base font-extrabold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{q.token_number}</td>
+                    <td className="px-3.5 py-2.5">
                       <span className="font-bold text-slate-900 dark:text-slate-100 block">{q.patient_name}</span>
-                      <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">{q.mrn} • {q.gender}</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{q.mrn} • {q.gender}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 block text-sm">{q.doctor_name}</span>
-                      <span className="text-xs text-slate-500 dark:text-slate-400">{q.department} ({q.room_number})</span>
+                    <td className="px-3.5 py-2.5">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 block text-xs">{q.doctor_name}</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">{q.department} ({q.room_number})</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <Badge variant={q.priority === 'emergency' ? 'danger' : q.priority === 'elderly' ? 'primary' : q.priority === 'vip' ? 'primary' : 'default'}>
                         {q.priority}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <Badge variant={q.status === 'with_doctor' ? 'primary' : q.status === 'calling' ? 'warning' : q.status === 'completed' ? 'success' : q.status === 'hold' ? 'danger' : 'default'}>
                         {q.status?.replace('_', ' ')}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 text-sm">{q.wait_time_minutes ? `${q.wait_time_minutes} min` : '—'}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3.5 py-2.5 font-mono text-slate-600 dark:text-slate-400 text-xs whitespace-nowrap">{q.wait_time_minutes ? `${q.wait_time_minutes} min` : '—'}</td>
+                    <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
                         {q.status === 'waiting' && <Button variant="primary" size="sm" onClick={() => handleQueueAction(q.id, 'call')}><PhoneCall className="w-3 h-3" /> Call</Button>}
                         {q.status === 'calling' && (<><Button variant="primary" size="sm" onClick={() => handleQueueAction(q.id, 'with_doctor')}>In Chamber</Button><Button variant="outline" size="sm" onClick={() => handleQueueAction(q.id, 'hold')}>Hold</Button></>)}

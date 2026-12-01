@@ -59,3 +59,43 @@ export async function PATCH(request, { params }) {
     return apiError(err.message, 400);
   }
 }
+
+export async function DELETE(request, { params }) {
+  const { authorized, user } = await authorize('appointments', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  const { id } = await params;
+  const appointmentId = parseInt(id, 10);
+  if (!appointmentId) return apiError('Invalid appointment ID', 400);
+
+  try {
+    const [existing] = await query(`SELECT * FROM appointments WHERE id = ? LIMIT 1`, [appointmentId]);
+    if (!existing) return apiError('Appointment not found', 404);
+
+    // Check if consultation exists
+    try {
+      const [cons] = await query(`SELECT COUNT(*) as cnt FROM consultations WHERE appointment_id = ?`, [appointmentId]);
+      if (cons && cons.cnt > 0) {
+        return apiError('Cannot permanently delete appointment with an existing clinical consultation record. Cancel the appointment instead.', 409);
+      }
+    } catch {}
+
+    const delRes = await query(`DELETE FROM appointments WHERE id = ?`, [appointmentId]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Appointment record could not be deleted', 404);
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'APPOINTMENT_DELETE_PERMANENT',
+      module: 'appointments',
+      recordId: appointmentId,
+      details: { appointment_number: existing.appointment_number, patient_id: existing.patient_id },
+    });
+
+    return apiSuccess({ id: appointmentId }, `Appointment "${existing.appointment_number}" permanently deleted successfully.`);
+  } catch (err) {
+    return apiError(err.message, 500);
+  }
+}

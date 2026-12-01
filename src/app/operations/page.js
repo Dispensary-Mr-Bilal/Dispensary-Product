@@ -580,18 +580,18 @@ export default function OperationsPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[980px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Request #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Procedure Service</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Department</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Fee</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Request #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Procedure Service</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Department</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Fee</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -691,17 +691,17 @@ export default function OperationsPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Room # & Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Type</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Department & Floor</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Daily Rate</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Capacity / Free</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Beds Inventory</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Room # & Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Type</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Department & Floor</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Daily Rate</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-center">Capacity / Free</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Beds Inventory</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -815,17 +815,17 @@ export default function OperationsPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[980px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Admission #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Room & Bed</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Doctor / Department</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Admitted At</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Admission #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Room & Bed</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Doctor / Department</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Admitted At</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -939,18 +939,18 @@ export default function OperationsPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[980px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Booking #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Theater</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Procedure</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Surgeon</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Scheduled Start & End</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Booking #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Theater</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[150px]">Procedure</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[150px]">Surgeon</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[170px]">Scheduled Start & End</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1035,16 +1035,16 @@ export default function OperationsPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[920px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Service Code</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Service Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Department</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Scope / Description</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Base Price</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Service Code</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Service Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Department</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Scope / Description</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Base Price</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

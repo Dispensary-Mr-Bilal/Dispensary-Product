@@ -1,7 +1,7 @@
 // Administration Users Management API Route Handler
-import { query } from '@/lib/db';
+import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
-import { normalizeRole } from '@/lib/permissions-config';
+import { normalizeRole, ROLE_ALIASES } from '@/lib/permissions-config';
 import { hashPassword } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
@@ -95,6 +95,11 @@ export async function POST(request) {
       return apiError('Full Name, Username, Email, Role and Password are required', 400);
     }
 
+    const isValidRole = Boolean(ROLE_ALIASES[role] || ROLE_ALIASES[String(role).toUpperCase()]);
+    if (!isValidRole) {
+      return apiError(`Invalid role "${role}". Please select a valid ERP system role.`, 400);
+    }
+
     if (password.length < 8) {
       return apiError('Password must be at least 8 characters long', 400);
     }
@@ -186,6 +191,14 @@ export async function PATCH(request) {
       return apiError('User not found', 404);
     }
 
+    // Role validation if changing role
+    if (role !== undefined) {
+      const isValidRole = Boolean(ROLE_ALIASES[role] || ROLE_ALIASES[String(role).toUpperCase()]);
+      if (!isValidRole) {
+        return apiError(`Invalid role "${role}". Cannot assign an unknown role.`, 400);
+      }
+    }
+
     // Role protection rule: Only SuperAdmin can modify SuperAdmin or promote to SuperAdmin
     if ((normalizeRole(role) === 'SuperAdmin' || normalizeRole(targetUser[0].role) === 'SuperAdmin') && normalizeRole(user.role) !== 'SuperAdmin') {
       return apiError('Only an authorized SuperAdmin can modify SuperAdmin roles or accounts', 403);
@@ -215,25 +228,52 @@ export async function PATCH(request) {
     if (department_id !== undefined) { updates.push('department_id = ?'); params.push(department_id ? parseInt(department_id, 10) : null); }
     if (branch_id !== undefined) { updates.push('branch_id = ?'); params.push(branch_id ? parseInt(branch_id, 10) : null); }
 
+    let passwordHash = null;
     if (password) {
       if (password.length < 8) {
         return apiError('Password must be at least 8 characters long', 400);
       }
-      const hash = await hashPassword(password);
+      passwordHash = await hashPassword(password);
       updates.push('password_hash = ?');
-      params.push(hash);
+      params.push(passwordHash);
       updates.push('last_password_change = NOW()');
       updates.push('failed_logins = 0');
       updates.push('locked_until = NULL');
-
-      // Invalidate existing sessions for this user on password reset
-      await query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
     }
 
     if (updates.length > 0) {
-      updates.push('updated_at = NOW()');
-      params.push(id);
-      await query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+      await withTransaction(async (conn) => {
+        const [lockedTargetRows] = await conn.query(
+          `SELECT id, role, status FROM users WHERE id = ? FOR UPDATE`,
+          [id]
+        );
+        const lockedTarget = lockedTargetRows[0];
+        if (!lockedTarget) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+
+        const targetWasActiveSuperAdmin =
+          normalizeRole(lockedTarget.role) === 'SuperAdmin' && lockedTarget.status === 'active';
+        const effectiveNewRole = role !== undefined ? normalizeRole(role) : normalizeRole(lockedTarget.role);
+        const effectiveNewStatus = status !== undefined ? status : lockedTarget.status;
+
+        if (targetWasActiveSuperAdmin && (effectiveNewRole !== 'SuperAdmin' || effectiveNewStatus !== 'active')) {
+          const [activeSuperAdmins] = await conn.query(
+            `SELECT id FROM users WHERE LOWER(role) = 'superadmin' AND status = 'active' FOR UPDATE`
+          );
+          if (activeSuperAdmins.length <= 1) {
+            throw Object.assign(
+              new Error('Access forbidden: The last active SuperAdministrator account cannot be deactivated or demoted.'),
+              { statusCode: 403 }
+            );
+          }
+        }
+
+        if (passwordHash) {
+          await conn.query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
+        }
+
+        const txParams = [...params, id];
+        await conn.query(`UPDATE users SET ${updates.join(', ')}, updated_at = NOW() WHERE id = ?`, txParams);
+      });
     }
 
     await logAudit({
@@ -248,7 +288,7 @@ export async function PATCH(request) {
     return apiSuccess(null, 'User updated successfully');
   } catch (err) {
     console.error('User update error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.statusCode || 400);
   }
 }
 
@@ -261,31 +301,79 @@ export async function DELETE(request) {
     const id = searchParams.get('id');
 
     if (!id) return apiError('User ID is required', 400);
-    if (parseInt(id, 10) === user.id) return apiError('You cannot delete your own account', 400);
+    const userIdNum = parseInt(id, 10);
+    if (!userIdNum) return apiError('Invalid User ID', 400);
+    if (userIdNum === user.id) return apiError('You cannot delete your own account', 400);
 
-    const targetUser = await query(`SELECT id, username, role FROM users WHERE id = ?`, [id]);
-    if (!targetUser || targetUser.length === 0) return apiError('User not found', 404);
+    const targetInfo = await withTransaction(async (conn) => {
+      const [lockedRows] = await conn.query(
+        `SELECT id, username, role, status FROM users WHERE id = ? FOR UPDATE`,
+        [userIdNum]
+      );
+      if (!lockedRows || lockedRows.length === 0) {
+        throw Object.assign(new Error('User not found'), { statusCode: 404 });
+      }
+      const target = lockedRows[0];
 
-    if (targetUser[0].role === 'SuperAdmin') {
-      return apiError('SuperAdmin accounts cannot be deleted directly', 403);
-    }
+      const isSuperAdmin = normalizeRole(target.role) === 'SuperAdmin';
+      if (isSuperAdmin) {
+        const [activeAdmins] = await conn.query(
+          `SELECT id FROM users WHERE LOWER(role) = 'superadmin' AND status = 'active' FOR UPDATE`
+        );
+        if (activeAdmins.length <= 1) {
+          throw Object.assign(
+            new Error('Access forbidden: The primary or last active SuperAdministrator account cannot be deleted to preserve system accessibility.'),
+            { statusCode: 403 }
+          );
+        }
+      }
 
-    // Soft deactivate or delete
-    await query(`UPDATE users SET status = 'inactive' WHERE id = ?`, [id]);
-    await query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
+      // Check foreign key and operational dependencies
+      const depChecks = [
+        { name: 'Linked Doctor Profile', sql: `SELECT COUNT(*) as cnt FROM doctors WHERE user_id = ?` },
+        { name: 'Audit Logs', sql: `SELECT COUNT(*) as cnt FROM audit_logs WHERE user_id = ?` },
+      ];
+
+      const conflicts = [];
+      for (const c of depChecks) {
+        const [res] = await conn.query(c.sql, [userIdNum]);
+        const cnt = Number(res[0]?.cnt || 0);
+        if (cnt > 0) conflicts.push(`${c.name} (${cnt})`);
+      }
+
+      if (conflicts.length > 0) {
+        throw Object.assign(
+          new Error(
+            `Cannot permanently delete user "${target.username}". Linked operational records exist: ${conflicts.join(', ')}. ` +
+            `To retain audit and accountability trails, please deactivate this user account instead.`
+          ),
+          { statusCode: 409 }
+        );
+      }
+
+      await conn.query(`DELETE FROM user_sessions WHERE user_id = ?`, [userIdNum]);
+      const [delRes] = await conn.query(`DELETE FROM users WHERE id = ?`, [userIdNum]);
+      if (delRes.affectedRows === 0) {
+        throw Object.assign(new Error('User record could not be deleted'), { statusCode: 404 });
+      }
+      return target;
+    });
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'USER_DEACTIVATED',
+      action: 'USER_DELETE_PERMANENT',
       module: 'administration',
-      recordId: id,
-      details: { targetUsername: targetUser[0].username },
+      recordId: userIdNum,
+      details: { deletedUsername: targetInfo.username },
     });
 
-    return apiSuccess(null, 'User account deactivated successfully');
+    return apiSuccess({ id: userIdNum, username: targetInfo.username }, `User account "${targetInfo.username}" permanently deleted successfully.`);
   } catch (err) {
     console.error('User delete error:', err);
-    return apiError(err.message, 500);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete user because linked operational records exist. Deactivate the account instead.', 409);
+    }
+    return apiError(err.message, err.statusCode || 500);
   }
 }

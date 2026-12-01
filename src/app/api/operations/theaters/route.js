@@ -130,27 +130,36 @@ export async function DELETE(request) {
     const id = searchParams.get('id');
     if (!id) return apiError('Theater ID is required', 400);
 
+    const [theater] = await query('SELECT id, theater_code, theater_name FROM operation_theaters WHERE id = ?', [id]);
+    if (!theater) return apiError('Operation theater not found', 404);
+
     const [activeBookings] = await query(
-      'SELECT COUNT(*) as c FROM theater_bookings WHERE theater_id = ? AND status IN ("scheduled", "in_progress")',
+      'SELECT COUNT(*) as c FROM theater_bookings WHERE theater_id = ?',
       [id]
     );
-    if (activeBookings && activeBookings[0].c > 0) {
-      return apiError(`Cannot deactivate theater. It currently has ${activeBookings[0].c} active booking(s).`, 400);
+    if (activeBookings && Number(activeBookings.c) > 0) {
+      return apiError(`Cannot permanently delete operation theater "${theater.theater_name}". It has ${activeBookings.c} associated surgical booking record(s). Please deactivate instead to preserve medical records.`, 409);
     }
 
-    await query('UPDATE operation_theaters SET is_active = 0 WHERE id = ?', [id]);
+    const delRes = await query('DELETE FROM operation_theaters WHERE id = ?', [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Operation theater record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'THEATER_DEACTIVATED',
+      action: 'THEATER_DELETE_PERMANENT',
       module: 'operations',
       recordId: id
     });
 
-    return apiSuccess(null, 'Operation Theater deactivated successfully');
+    return apiSuccess({ id }, `Operation Theater "${theater.theater_name}" permanently deleted successfully.`);
   } catch (err) {
     console.error('Delete theater error:', err);
-    return apiError('Failed to delete operation theater: ' + err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete operation theater due to existing booking references. Deactivate it instead.', 409);
+    }
+    return apiError('Failed to delete operation theater: ' + err.message, 500);
   }
 }

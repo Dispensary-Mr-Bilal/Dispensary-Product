@@ -246,7 +246,7 @@ export default function BillingPage() {
         }),
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error || 'Failed to process refund');
+      if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Failed to process refund');
       setSelectedInvoiceForRefund(null);
       fetchInvoices();
     } catch (err) {
@@ -419,19 +419,19 @@ export default function BillingPage() {
 
         {/* Invoices Master Table */}
         <Card noPadding>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+          <div className="overflow-x-auto rounded-[14px]">
+            <table className="w-full text-left text-xs min-w-[1020px]">
+              <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                 <tr>
-                  <th className="py-3 px-4">Invoice #</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Patient Information</th>
-                  <th className="py-3 px-4">Department / Type</th>
-                  <th className="py-3 px-4 text-right">Grand Total</th>
-                  <th className="py-3 px-4 text-right">Paid Amount</th>
-                  <th className="py-3 px-4 text-right">Balance Due</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Invoice #</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Date</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Department / Type</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Grand Total</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Paid Amount</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Balance Due</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-center">Status</th>
+                  <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -453,27 +453,27 @@ export default function BillingPage() {
                   </tr>
                 ) : (
                   invPagination.paginatedItems.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{inv.invoice_number}</td>
-                      <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">
+                    <tr key={inv.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{inv.invoice_number}</td>
+                      <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">
                         {new Date(inv.created_at).toLocaleDateString()}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3">
                         <span className="font-semibold text-slate-900 dark:text-slate-100 block">{inv.patient_name}</span>
                         <span className="text-[10px] text-slate-400 font-mono">{inv.mrn}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className="uppercase text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-[#0E1B33] px-2 py-0.5 rounded">
                           {inv.invoice_type}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">Rs. {parseFloat(inv.grand_total).toFixed(2)}
+                      <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">{formatPKR(parseFloat(inv.grand_total))}
                       </td>
-                      <td className="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono">Rs. {parseFloat(inv.paid_amount).toFixed(2)}
+                      <td className="py-2.5 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap">{formatPKR(parseFloat(inv.paid_amount))}
                       </td>
-                      <td className="py-3 px-4 text-right font-bold font-mono text-rose-600 dark:text-rose-400">Rs. {parseFloat(inv.balance_amount).toFixed(2)}
+                      <td className="py-2.5 px-3 text-right font-bold font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{formatPKR(parseFloat(inv.balance_amount))}
                       </td>
-                      <td className="py-3 px-4 text-center">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <Badge variant={
                           inv.payment_status === 'paid' ? 'success' :
                           inv.payment_status === 'partially_paid' ? 'warning' : 'danger'
@@ -481,7 +481,7 @@ export default function BillingPage() {
                           {inv.payment_status.replace('_', ' ')}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           {inv.payment_status !== 'paid' && (
                             <Button variant="primary" size="sm" onClick={() => handleOpenPayment(inv)}>
@@ -753,38 +753,38 @@ export default function BillingPage() {
         {/* Patient Advances Tab */}
         {activeTab === 'advances' && (
           <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+            <div className="overflow-x-auto rounded-[14px]">
+              <table className="w-full text-left text-xs min-w-[900px]">
+                <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                   <tr>
-                    <th className="py-3 px-4">Advance #</th>
-                    <th className="py-3 px-4">Patient</th>
-                    <th className="py-3 px-4">Method</th>
-                    <th className="py-3 px-4 text-right">Collected</th>
-                    <th className="py-3 px-4 text-right">Remaining</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Advance #</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Method</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Collected</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right font-mono">Remaining</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {advances.length === 0 ? (
                     <tr><td colSpan="7" className="py-6 text-center text-slate-400">No patient advances recorded yet.</td></tr>
                   ) : advPagination.paginatedItems.map((a) => (
-                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.advance_number}</td>
-                      <td className="py-2.5 px-4 font-semibold">{a.patient_name || a.patient_id}</td>
-                      <td className="py-2.5 px-4">{a.payment_method}</td>
-                      <td className="py-2.5 px-4 text-right font-mono">Rs. {parseFloat(a.original_amount ?? a.amount ?? 0).toFixed(2)}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold">
-                        Rs. {parseFloat(a.remaining_amount || 0).toFixed(2)}
+                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{a.advance_number}</td>
+                      <td className="py-2.5 px-3 font-semibold">{a.patient_name || a.patient_id}</td>
+                      <td className="py-2.5 px-3 capitalize whitespace-nowrap">{a.payment_method}</td>
+                      <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">{formatPKR(parseFloat(a.original_amount ?? a.amount ?? 0))}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">
+                        {formatPKR(parseFloat(a.remaining_amount || 0))}
                         {a.refunds && a.refunds.length > 0 && (
                           <div className="text-[10px] font-normal text-slate-500 mt-0.5">
-                            Refunded: {a.refunds.map((rf) => `${rf.refund_number} (Rs. ${parseFloat(rf.refund_amount).toFixed(2)} ${rf.payment_method})`).join(', ')}
+                            Refunded: {a.refunds.map((rf) => `${rf.refund_number} (${formatPKR(parseFloat(rf.refund_amount))} ${rf.payment_method})`).join(', ')}
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4"><Badge variant={a.status === 'active' ? 'success' : 'secondary'}>{a.status}</Badge></td>
-                      <td className="py-2.5 px-4 text-right space-x-1">
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap"><Badge variant={a.status === 'active' ? 'success' : 'secondary'}>{a.status}</Badge></td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
                         {parseFloat(a.remaining_amount || 0) > 0 && (
                           <>
                             <Button variant="primary" size="xs" onClick={() => { setRc11Error(''); setApplyAdvForm({ advance_id: a.id, invoice_id: '', amount: parseFloat(a.remaining_amount).toFixed(2) }); setIsApplyAdvModalOpen(true); }}>Apply</Button>
@@ -797,59 +797,59 @@ export default function BillingPage() {
                   ))}
                 </tbody>
               </table>
-
-              <Pagination
-                page={advPagination.page}
-                totalPages={advPagination.totalPages}
-                total={advPagination.total}
-                limit={advPagination.limit}
-                onPageChange={advPagination.setPage}
-                onLimitChange={advPagination.setLimit}
-                limits={[10, 25, 50, 100]}
-              />
             </div>
+
+            <Pagination
+              page={advPagination.page}
+              totalPages={advPagination.totalPages}
+              total={advPagination.total}
+              limit={advPagination.limit}
+              onPageChange={advPagination.setPage}
+              onLimitChange={advPagination.setLimit}
+              limits={[10, 25, 50, 100]}
+            />
           </Card>
         )}
 
         {/* Credit Notes Tab */}
         {activeTab === 'credit_notes' && (
           <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+            <div className="overflow-x-auto rounded-[14px]">
+              <table className="w-full text-left text-xs min-w-[850px]">
+                <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                   <tr>
-                    <th className="py-3 px-4">Credit Note #</th>
-                    <th className="py-3 px-4">Invoice #</th>
-                    <th className="py-3 px-4">Reason</th>
-                    <th className="py-3 px-4 text-right">Total Credit</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Credit Note #</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Invoice #</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Reason</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right font-mono">Total Credit</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {creditNotes.length === 0 ? (
                     <tr><td colSpan="5" className="py-6 text-center text-slate-400">No credit notes issued yet.</td></tr>
                   ) : cnPagination.paginatedItems.map((cn) => (
-                    <tr key={cn.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{cn.credit_note_number}</td>
-                      <td className="py-2.5 px-4 font-mono">{cn.invoice_number || cn.invoice_id}</td>
-                      <td className="py-2.5 px-4">{cn.reason}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(cn.total_amount || 0).toFixed(2)}</td>
-                      <td className="py-2.5 px-4 text-right"><Button variant="outline" size="xs" onClick={() => window.print()}>Print CN</Button></td>
+                    <tr key={cn.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{cn.credit_note_number}</td>
+                      <td className="py-2.5 px-3 font-mono whitespace-nowrap">{cn.invoice_number || cn.invoice_id}</td>
+                      <td className="py-2.5 px-3">{cn.reason}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">{formatPKR(parseFloat(cn.total_amount || 0))}</td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap"><Button variant="outline" size="xs" onClick={() => window.print()}>Print CN</Button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-
-              <Pagination
-                page={cnPagination.page}
-                totalPages={cnPagination.totalPages}
-                total={cnPagination.total}
-                limit={cnPagination.limit}
-                onPageChange={cnPagination.setPage}
-                onLimitChange={cnPagination.setLimit}
-                limits={[10, 25, 50, 100]}
-              />
             </div>
+
+            <Pagination
+              page={cnPagination.page}
+              totalPages={cnPagination.totalPages}
+              total={cnPagination.total}
+              limit={cnPagination.limit}
+              onPageChange={cnPagination.setPage}
+              onLimitChange={cnPagination.setLimit}
+              limits={[10, 25, 50, 100]}
+            />
           </Card>
         )}
 

@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Calendar, Plus, Clock, AlertCircle } from 'lucide-react';
+import { Calendar, Plus, Clock, AlertCircle, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
@@ -76,6 +76,21 @@ export default function AppointmentsPage() {
     } catch (err) { console.error('Error:', err); }
   };
 
+  const handleDeleteAppointment = async (id) => {
+    if (!window.confirm('Are you sure you want to permanently delete this appointment record?')) return;
+    try {
+      const res = await fetch(`/api/appointments/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        alert(json.message || 'Failed to delete appointment');
+      } else {
+        fetchAppointments();
+      }
+    } catch (err) {
+      alert('Error deleting appointment: ' + err.message);
+    }
+  };
+
   const statusVariant = { completed: 'success', arrived: 'primary', cancelled: 'danger', no_show: 'warning' };
 
   const {
@@ -132,7 +147,7 @@ export default function AppointmentsPage() {
         {/* Table */}
         <Card noPadding>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm min-w-[900px]">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60">
                   {['Slot Time','Appt #','Patient','Specialist Doctor','Channel','Status','Actions'].map(h => (
@@ -168,6 +183,15 @@ export default function AppointmentsPage() {
                           <Button variant="danger" size="sm" onClick={() => handleUpdateStatus(apt.id, 'cancelled')}>Cancel</Button>
                         </>)}
                         {apt.status === 'arrived' && <Button variant="outline" size="sm" onClick={() => handleUpdateStatus(apt.id, 'completed')}>Complete</Button>}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteAppointment(apt.id)}
+                          title="Delete Appointment Record"
+                          className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
                       </div>
                     </td>
                   </tr>

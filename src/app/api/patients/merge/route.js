@@ -63,16 +63,21 @@ export async function POST(request) {
       // 3. Transfer records in child tables
       const tablesToUpdate = [
         'appointments',
+        'bed_assignments',
         'consultations',
+        'credit_notes',
         'crm_communications',
         'crm_complaints',
         'crm_feedbacks',
         'invoices',
         'lab_orders',
+        'patient_admissions',
+        'patient_advances',
         'payments',
         'prescriptions',
         'queues',
-        'service_requests'
+        'service_requests',
+        'theater_bookings'
       ];
 
       const transferredCounts = {};

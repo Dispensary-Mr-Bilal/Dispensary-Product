@@ -69,7 +69,7 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-    const { id, supplier_name, contact_person, phone, email, address, tax_number } = body;
+    const { id, supplier_name, contact_person, phone, email, address, tax_number, is_active } = body;
 
     if (!id) return apiError('Supplier ID is required', 400);
 
@@ -85,6 +85,7 @@ export async function PATCH(request) {
     if (email !== undefined) { updates.push('email = ?'); params.push(email ? email.trim() : null); }
     if (address !== undefined) { updates.push('address = ?'); params.push(address ? address.trim() : null); }
     if (tax_number !== undefined) { updates.push('tax_number = ?'); params.push(tax_number ? tax_number.trim() : null); }
+    if (is_active !== undefined) { updates.push('is_active = ?'); params.push(is_active ? 1 : 0); }
 
     if (updates.length > 0) {
       params.push(id);
@@ -118,23 +119,51 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM suppliers WHERE id = ?`, [id]);
     if (!existing) return apiError('Supplier not found', 404);
 
-    if (parseFloat(existing.balance) !== 0) {
-      return apiError('Cannot deactivate supplier with an outstanding balance', 400);
+    const conflicts = [];
+    if (parseFloat(existing.balance || 0) !== 0) {
+      conflicts.push(`Outstanding balance (${existing.balance})`);
     }
 
-    await query(`UPDATE suppliers SET is_active = 0 WHERE id = ?`, [id]);
+    const poRes = await query(`SELECT COUNT(*) as cnt FROM purchase_orders WHERE supplier_id = ?`, [id]);
+    const poCnt = Number(poRes[0]?.cnt || 0);
+    if (poCnt > 0) conflicts.push(`Purchase Orders (${poCnt})`);
+
+    const grnRes = await query(`SELECT COUNT(*) as cnt FROM goods_receipt_notes WHERE supplier_id = ?`, [id]);
+    const grnCnt = Number(grnRes[0]?.cnt || 0);
+    if (grnCnt > 0) conflicts.push(`Goods Receipt Notes (${grnCnt})`);
+
+    const payRes = await query(`SELECT COUNT(*) as cnt FROM supplier_payments WHERE supplier_id = ?`, [id]);
+    const payCnt = Number(payRes[0]?.cnt || 0);
+    if (payCnt > 0) conflicts.push(`Supplier Payments (${payCnt})`);
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete supplier "${existing.supplier_name}" (${existing.supplier_code}). ` +
+        `Linked records or outstanding balance exist: ${conflicts.join(', ')}. ` +
+        `Please deactivate this supplier instead to retain accounting and procurement history.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM suppliers WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Supplier record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'SUPPLIER_DEACTIVATED',
+      action: 'SUPPLIER_DELETE_PERMANENT',
       module: 'procurement',
       recordId: id,
-      details: { supplier_code: existing.supplier_code },
+      details: { supplier_code: existing.supplier_code, supplier_name: existing.supplier_name },
     });
 
-    return apiSuccess(null, 'Supplier deactivated successfully');
+    return apiSuccess({ id, supplier_code: existing.supplier_code }, `Supplier "${existing.supplier_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete supplier due to existing procurement or accounting references. Deactivate instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }

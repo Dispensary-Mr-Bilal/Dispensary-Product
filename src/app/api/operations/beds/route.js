@@ -182,23 +182,33 @@ export async function DELETE(request) {
     if (!bed) return apiError('Bed not found', 404);
 
     if (bed.status === 'occupied') {
-      return apiError('Cannot deactivate bed while occupied by an admitted patient', 400);
+      return apiError('Cannot delete bed while actively occupied by an admitted patient', 409);
     }
 
-    await query('UPDATE beds SET is_active = 0 WHERE id = ?', [id]);
+    try {
+      const [adm] = await query('SELECT COUNT(*) as cnt FROM patient_admissions WHERE bed_id = ?', [id]);
+      if (adm && adm.cnt > 0) {
+        return apiError(`Cannot permanently delete bed ${bed.bed_number}. It is referenced in ${adm.cnt} historical patient admission(s). Please deactivate instead.`, 409);
+      }
+    } catch {}
+
+    const delRes = await query('DELETE FROM beds WHERE id = ?', [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Bed record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'BED_DEACTIVATED',
+      action: 'BED_DELETE_PERMANENT',
       module: 'operations',
       recordId: id,
       details: { bed_number: bed.bed_number, room_id: bed.room_id }
     });
 
-    return apiSuccess(null, 'Bed deactivated successfully');
+    return apiSuccess({ id, bed_number: bed.bed_number }, `Hospital bed "${bed.bed_number}" permanently deleted successfully.`);
   } catch (err) {
     console.error('Delete bed error:', err);
-    return apiError('Failed to delete bed: ' + err.message, 400);
+    return apiError('Failed to delete bed: ' + err.message, 500);
   }
 }

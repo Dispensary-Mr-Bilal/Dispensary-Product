@@ -4,39 +4,27 @@ import { hashPassword, setSessionCookie } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
 import { timingSafeEqual } from 'crypto';
-
+import { getSystemInitState } from '@/lib/systemState';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
   try {
-    const rows = await query(`SELECT COUNT(*) as adminCount FROM users WHERE (LOWER(role) = 'superadmin' OR role = 'SuperAdmin') AND (status = 'active' OR status IS NULL)`);
-    const totalUsers = await query(`SELECT COUNT(*) as userCount FROM users`);
-    const adminCount = Number(rows[0]?.adminCount || 0);
-    const userCount = Number(totalUsers[0]?.userCount || 0);
-
-    const hasActiveSuperAdmin = adminCount > 0;
-    const hasUsers = userCount > 0;
-    const requiredSetupSecret = (process.env.SETUP_SECRET || process.env.INITIAL_SETUP_TOKEN || '').trim();
-    const isConfigured = requiredSetupSecret.length > 0;
-
-    // Distinguish States:
-    // State A: INITIALIZED - Active SuperAdmin exists
-    // State B: UNINITIALIZED - 0 users exist, setup configured
-    // State C: RECOVERY_REQUIRED - users exist, but no active SuperAdmin
-    // State E: SETUP_CONFIGURATION_REQUIRED - 0 users, but no SETUP_SECRET configured
-    const recoveryRequired = hasUsers && !hasActiveSuperAdmin;
-    const needsSetup = !hasUsers && !hasActiveSuperAdmin;
+    const state = await getSystemInitState();
+    if (state.status === 'DATABASE_UNAVAILABLE') {
+      return apiError('Database service is initializing or unreachable. Please check server logs.', 503);
+    }
 
     return apiSuccess({
-      needsSetup: needsSetup && isConfigured,
-      hasSuperAdmin: hasActiveSuperAdmin || hasUsers,
-      hasActiveSuperAdmin,
-      recoveryRequired,
+      needsSetup: state.needsSetup,
+      hasSuperAdmin: state.hasActiveSuperAdmin || state.hasUsers,
+      hasActiveSuperAdmin: state.hasActiveSuperAdmin,
+      recoveryRequired: state.status === 'RECOVERY_REQUIRED',
       tokenRequired: true,
-      setupConfigured: isConfigured,
-      userCount,
+      setupConfigured: state.setupConfigured,
+      userCount: state.userCount,
+      status: state.status,
     });
   } catch (err) {
     console.error('Setup status check error:', err);

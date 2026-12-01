@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Package, Plus, Wrench, ShieldCheck, DollarSign, 
-  Trash2, TrendingDown, CheckCircle2, AlertCircle, Calendar, Eye, Search, Filter 
+  Trash2, TrendingDown, CheckCircle2, AlertCircle, Calendar, Eye, Search, Filter, Archive
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -177,6 +177,33 @@ export default function AssetsPage() {
     }
   };
 
+  // Permanent Delete Modal state for Assets
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [assetToDelete, setAssetToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAsset = async () => {
+    if (!assetToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/assets?id=${assetToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.error || json.message || 'Failed to permanently delete asset.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setAssetToDelete(null);
+      fetchAssets();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting asset.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Filtered Assets
   const filteredAssets = useMemo(() => {
     return assets.filter(ast => {
@@ -267,18 +294,18 @@ export default function AssetsPage() {
 
         {/* Professional Data Table */}
         <Card noPadding>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="overflow-x-auto rounded-[14px]">
+            <table className="w-full text-left text-xs min-w-[980px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold">
-                  <th className="px-4 py-3 uppercase tracking-wider">Asset Tag & Description</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Category</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Location & Custodian</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Purchase Cost</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Book Value</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Last Service / Calib.</th>
-                  <th className="px-4 py-3 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 uppercase tracking-wider text-right">Actions</th>
+                <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[180px]">Asset Tag & Description</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[120px]">Category</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[160px]">Location & Custodian</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[110px] font-mono">Purchase Cost</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[110px] font-mono">Book Value</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[130px]">Last Service / Calib.</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                  <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[150px] text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -312,8 +339,8 @@ export default function AssetsPage() {
                     const lastMaint = ast.maintenances && ast.maintenances.length > 0 ? ast.maintenances[0] : null;
 
                     return (
-                      <tr key={ast.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="px-4 py-3">
+                      <tr key={ast.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                        <td className="px-3.5 py-2.5">
                           <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] shrink-0 font-bold text-xs">
                               <Package className="w-4 h-4" />
@@ -331,22 +358,22 @@ export default function AssetsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
                           <Badge variant="primary" className="capitalize">
                             {ast.category.replace(/_/g, ' ')}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5">
                           <span className="font-medium text-slate-800 dark:text-slate-200 block text-xs">{ast.location}</span>
                           <span className="text-[11px] text-slate-400 dark:text-slate-500">Custodian: {ast.custodian || 'Unassigned'}</span>
                         </td>
-                        <td className="px-4 py-3 font-mono font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                        <td className="px-3.5 py-2.5 font-mono font-semibold text-slate-700 dark:text-slate-300 text-xs whitespace-nowrap">
                           {formatPKR(parseFloat(ast.purchase_cost || 0))}
                         </td>
-                        <td className="px-4 py-3 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                        <td className="px-3.5 py-2.5 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs whitespace-nowrap">
                           {formatPKR(parseFloat(ast.current_book_value || 0))}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5">
                           {lastMaint ? (
                             <div>
                               <span className="font-medium text-slate-800 dark:text-slate-200 block text-[11px] capitalize">{lastMaint.maintenance_type}</span>
@@ -356,18 +383,20 @@ export default function AssetsPage() {
                             <span className="text-slate-400 text-[11px]">No logs</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
                           <Badge variant={ast.status === 'in_use' ? 'success' : isDisposed ? 'neutral' : 'warning'}>
                             {ast.status ? ast.status.replace(/_/g, ' ') : 'Unknown'}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-1">
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => { setSelectedAsset(ast); setIsDetailsOpen(true); }}
                               title="View asset details and maintenance history"
+                              aria-label="View asset details"
+                              className="h-7 w-7 p-0 rounded-lg"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </Button>
@@ -375,17 +404,19 @@ export default function AssetsPage() {
                               <>
                                 <Button
                                   variant="outline"
-                                  size="sm"
+                                  size="xs"
                                   onClick={() => { setSelectedAsset(ast); setIsMaintenanceOpen(true); }}
                                   title="Log calibration or repair"
                                 >
-                                  <Wrench className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Service
+                                  <Wrench className="w-3.5 h-3.5 mr-0.5 text-[#087F8C]" /> Service
                                 </Button>
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   onClick={() => handleDepreciateAsset(ast)}
                                   title="Post depreciation"
+                                  aria-label="Post depreciation"
+                                  className="h-7 w-7 p-0 rounded-lg"
                                 >
                                   <TrendingDown className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                                 </Button>
@@ -394,12 +425,27 @@ export default function AssetsPage() {
                                   size="sm"
                                   onClick={() => handleDisposeAsset(ast)}
                                   title="Dispose / Retire Asset"
-                                  className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  aria-label="Dispose Asset"
+                                  className="h-7 w-7 p-0 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Archive className="w-3.5 h-3.5" />
                                 </Button>
                               </>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setAssetToDelete(ast);
+                                setDeleteError('');
+                                setDeleteModalOpen(true);
+                              }}
+                              title="Permanently Delete Asset"
+                              aria-label="Permanently Delete Asset"
+                              className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -694,6 +740,33 @@ export default function AssetsPage() {
               </div>
             </div>
           )}
+        </Modal>
+
+        {/* Permanent Deletion Modal for Assets */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setAssetToDelete(null); }}
+          title="Permanently Delete Fixed Asset"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setAssetToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteAsset}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete asset <strong className="text-slate-900 dark:text-white">{assetToDelete?.asset_name}</strong> ({assetToDelete?.asset_code})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if this asset has linked depreciation ledger records or GL journal entries.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

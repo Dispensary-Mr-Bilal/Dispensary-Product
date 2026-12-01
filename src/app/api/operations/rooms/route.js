@@ -153,26 +153,37 @@ export async function DELETE(request) {
     const [room] = await query('SELECT * FROM rooms WHERE id = ?', [id]);
     if (!room) return apiError('Room not found', 404);
 
-    // Prevent deactivation if occupied beds exist
-    const [occupied] = await query('SELECT COUNT(*) as c FROM beds WHERE room_id = ? AND status = "occupied" AND is_active = 1', [id]);
-    if (occupied && occupied[0].c > 0) {
-      return apiError(`Cannot deactivate room. It currently has ${occupied[0].c} occupied bed(s).`, 400);
+    // Prevent deletion if beds or historical admissions exist in this room
+    const [bedsCount] = await query('SELECT COUNT(*) as c FROM beds WHERE room_id = ?', [id]);
+    if (bedsCount && Number(bedsCount.c) > 0) {
+      return apiError(`Cannot permanently delete room ${room.room_number}. It currently contains ${bedsCount.c} assigned bed(s). Please remove or reassign the beds first.`, 409);
     }
 
-    await query('UPDATE rooms SET is_active = 0 WHERE id = ?', [id]);
+    const [admCount] = await query('SELECT COUNT(*) as c FROM patient_admissions WHERE room_id = ?', [id]);
+    if (admCount && Number(admCount.c) > 0) {
+      return apiError(`Cannot permanently delete room ${room.room_number}. It has ${admCount.c} historical admission record(s). Please deactivate instead.`, 409);
+    }
+
+    const delRes = await query('DELETE FROM rooms WHERE id = ?', [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Room record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'ROOM_DEACTIVATED',
+      action: 'ROOM_DELETE_PERMANENT',
       module: 'operations',
       recordId: id,
       details: { room_number: room.room_number }
     });
 
-    return apiSuccess(null, 'Room deactivated successfully');
+    return apiSuccess({ id, room_number: room.room_number }, `Clinical room "${room.room_number}" permanently deleted successfully.`);
   } catch (err) {
     console.error('Delete room error:', err);
-    return apiError('Failed to delete room: ' + err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete room due to existing clinical or bed references. Deactivate it instead.', 409);
+    }
+    return apiError('Failed to delete room: ' + err.message, 500);
   }
 }

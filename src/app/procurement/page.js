@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   ShoppingCart, Plus, Package, Truck, Layers, CheckCircle2, 
-  AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail 
+  AlertCircle, Search, Eye, Edit, DollarSign, Printer, Phone, Mail, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { 
@@ -89,6 +89,33 @@ export default function ProcurementPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Permanent Delete Modal state for Suppliers
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [supplierToDelete, setSupplierToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteSupplier = async () => {
+    if (!supplierToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/procurement/suppliers?id=${supplierToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.message || json.error || 'Failed to permanently delete supplier.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setSupplierToDelete(null);
+      fetchProcurementData();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting supplier.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchProcurementData = useCallback(async () => {
     try {
@@ -386,17 +413,17 @@ export default function ProcurementPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">PO #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Order Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Supplier Vendor</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Items Summary</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Grand Total</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">PO #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Order Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Supplier Vendor</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Items Summary</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Grand Total</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -408,7 +435,7 @@ export default function ProcurementPage() {
                       </tr>
                     ) : poPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="8" className="py-6">
+                        <td colSpan="7" className="py-6">
                           <EmptyState
                             icon={ShoppingCart}
                             title="No purchase orders recorded yet"
@@ -418,22 +445,22 @@ export default function ProcurementPage() {
                       </tr>
                     ) : (
                       poPagination.paginatedItems.map((po) => (
-                        <tr key={po.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{po.po_number}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{po.order_date}</td>
-                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{po.supplier_name}</td>
-                          <td className="py-2.5 px-4">
+                        <tr key={po.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{po.po_number}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{po.order_date}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">{po.supplier_name}</td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <span className="text-slate-600 dark:text-slate-400">{po.items?.length || 0} line items</span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
+                          <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">
                             {formatPKR(parseFloat(po.grand_total || 0))}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <Badge variant={po.status === 'received' ? 'success' : 'primary'}>
                               {po.status}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <Button variant="outline" size="xs" onClick={() => window.print()} title="Print PO Voucher">
                               <Printer className="w-3 h-3 mr-1" /> Print
                             </Button>
@@ -471,42 +498,42 @@ export default function ProcurementPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">GRN #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Received Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">PO Reference</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Invoice Ref</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Total Cost</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">GRN #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Received Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Supplier</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">PO Reference</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Invoice Ref</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Total Cost</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {grnPagination.paginatedItems.length === 0 ? (
                       <tr>
-                        <td colSpan="7" className="py-6">
+                        <td colSpan="8" className="py-6">
                           <EmptyState icon={Truck} title="No Goods Receipt Notes processed yet" description="Process a GRN to record incoming shipments and post accounts payable." />
                         </td>
                       </tr>
                     ) : (
                       grnPagination.paginatedItems.map((g) => (
-                        <tr key={g.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{g.grn_number}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{g.received_date}</td>
-                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{g.po_number || 'Direct GRN'}</td>
-                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{g.invoice_ref || '-'}</td>
-                          <td className="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-slate-100 font-mono">
+                        <tr key={g.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{g.grn_number}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{g.received_date}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">{g.supplier_name}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{g.po_number || 'Direct GRN'}</td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">{g.invoice_ref || '-'}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">
                             {formatPKR(parseFloat(g.grand_total || 0))}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <Badge variant="success">Stocked & Posted</Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <Button variant="outline" size="xs" onClick={() => window.print()} title="Print GRN Voucher">
                               <Printer className="w-3 h-3 mr-1" /> Print
                             </Button>
@@ -544,16 +571,16 @@ export default function ProcurementPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Contact Person</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Phone & Email</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Address</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Payable Balance</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Supplier</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Contact Person</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[170px]">Phone & Email</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Address</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Payable Balance</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -567,8 +594,8 @@ export default function ProcurementPage() {
                       supPagination.paginatedItems.map((s) => {
                         const bal = parseFloat(s.balance || 0);
                         return (
-                          <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                            <td className="py-2.5 px-4">
+                          <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                            <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2">
                                 <span className="font-mono text-[9.5px] bg-slate-100 dark:bg-slate-800 text-teal-800 dark:text-teal-300 px-1.5 py-0.5 rounded font-bold">
                                   {s.supplier_code}
@@ -576,23 +603,23 @@ export default function ProcurementPage() {
                                 <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs">{s.supplier_name}</span>
                               </div>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300 font-medium">
+                            <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 font-medium">
                               {s.contact_person || 'Representative'}
                             </td>
-                            <td className="py-2.5 px-4">
+                            <td className="py-2.5 px-3">
                               <div className="space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                                 {s.phone && <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-slate-400" />{s.phone}</div>}
                                 {s.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3 text-slate-400" />{s.email}</div>}
                               </div>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400 text-xs">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 text-xs truncate max-w-[160px]">
                               {s.address || '-'}
                             </td>
-                            <td className={`py-2.5 px-4 text-right font-mono font-bold ${bal > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                            <td className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${bal > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'}`}>
                               {formatPKR(bal)}
                             </td>
-                            <td className="py-2.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <div className="flex items-center justify-center gap-1">
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -620,6 +647,20 @@ export default function ProcurementPage() {
                                   title="Create purchase order for this supplier"
                                 >
                                   <ShoppingCart className="w-3.5 h-3.5 mr-0.5" /> Order
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSupplierToDelete(s);
+                                    setDeleteError('');
+                                    setDeleteModalOpen(true);
+                                  }}
+                                  title="Permanently Delete Supplier"
+                                  aria-label="Permanently Delete Supplier"
+                                  className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
                               </div>
                             </td>
@@ -657,31 +698,31 @@ export default function ProcurementPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Voucher #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Supplier</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Method</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Reference</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Amount</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Action</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Voucher #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Supplier</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Method</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Reference</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right font-mono">Amount</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {payPagination.paginatedItems.length === 0 ? (
                       <tr><td colSpan="6" className="py-8 text-center text-slate-400">No supplier settlements recorded yet.</td></tr>
                     ) : payPagination.paginatedItems.map((sp) => (
-                      <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{sp.payment_number}</td>
-                        <td className="py-2.5 px-4 font-semibold">{sp.supplier_name || sp.supplier_id}</td>
-                        <td className="py-2.5 px-4 capitalize">{sp.payment_method ? sp.payment_method.replace(/_/g, ' ') : '-'}</td>
-                        <td className="py-2.5 px-4 font-mono">{sp.reference_number || '-'}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold">
+                      <tr key={sp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                        <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{sp.payment_number}</td>
+                        <td className="py-2.5 px-3 font-semibold">{sp.supplier_name || sp.supplier_id}</td>
+                        <td className="py-2.5 px-3 capitalize whitespace-nowrap">{sp.payment_method ? sp.payment_method.replace(/_/g, ' ') : '-'}</td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">{sp.reference_number || '-'}</td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">
                           {formatPKR(parseFloat(sp.amount || 0))}
                         </td>
-                        <td className="py-2.5 px-4 text-right">
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <Button variant="outline" size="sm" onClick={() => window.print()}>
                             <Printer className="w-3.5 h-3.5 mr-1" /> Slip
                           </Button>
@@ -718,33 +759,33 @@ export default function ProcurementPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Item Tag</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Description</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Current Quantity</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Unit</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Item Tag</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Description</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Category</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right font-mono">Current Quantity</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-right">Unit</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {storePagination.paginatedItems.length === 0 ? (
                       <tr><td colSpan="6" className="py-8 text-center text-slate-400">No store consumables registered.</td></tr>
                     ) : storePagination.paginatedItems.map((st) => (
-                      <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{st.item_code}</td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{st.item_name}</td>
-                        <td className="py-2.5 px-4">
+                      <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                        <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{st.item_code}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">{st.item_name}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
                           <Badge variant="default">{st.category}</Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">
                           {st.current_qty}
                         </td>
-                        <td className="py-2.5 px-4 text-right text-slate-500">{st.unit}</td>
-                        <td className="py-2.5 px-4 text-right">
+                        <td className="py-2.5 px-3 text-right text-slate-500 whitespace-nowrap">{st.unit}</td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <Button variant="outline" size="xs" onClick={() => setIsIssueModalOpen(true)} title="Issue Consumable to Department">
                             Issue
                           </Button>
@@ -1106,6 +1147,33 @@ export default function ProcurementPage() {
               <Button type="submit" variant="primary" size="sm" loading={submitting}>Post Supplier Payment</Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Permanent Deletion Modal for Suppliers */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setSupplierToDelete(null); }}
+          title="Permanently Delete Supplier"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setSupplierToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteSupplier}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete supplier <strong className="text-slate-900 dark:text-white">{supplierToDelete?.supplier_name}</strong> ({supplierToDelete?.supplier_code})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if this supplier has existing purchase orders or an outstanding payable balance.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   DollarSign, Plus, BookOpen, Layers, TrendingDown, 
-  CheckCircle2, AlertCircle, Scale, Printer 
+  CheckCircle2, AlertCircle, Scale, Printer, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -73,6 +73,33 @@ export default function FinancePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Permanent Delete Modal state for Accounts
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [accountToDelete, setAccountToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteAccount = async () => {
+    if (!accountToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/finance/accounts?id=${accountToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.message || json.error || 'Failed to permanently delete account.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setAccountToDelete(null);
+      fetchFinanceData();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting account.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchFinanceData = useCallback(async () => {
     try {
@@ -428,15 +455,15 @@ export default function FinancePage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Account Code</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Account Title / Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Classification</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Current Balance</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Account Code</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Account Title / Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Classification</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-right font-mono">Current Balance</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -454,10 +481,10 @@ export default function FinancePage() {
                       </tr>
                     ) : (
                       accPagination.paginatedItems.map((acc) => (
-                        <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{acc.account_code}</td>
-                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{acc.account_name}</td>
-                          <td className="py-2.5 px-4">
+                        <tr key={acc.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{acc.account_code}</td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">{acc.account_name}</td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge variant={
                               acc.account_type === 'Asset' ? 'primary' :
                               acc.account_type === 'Liability' ? 'danger' :
@@ -467,24 +494,40 @@ export default function FinancePage() {
                               {acc.account_type}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                             {formatPKR(parseFloat(acc.current_balance || 0))}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => {
-                                setJournalLines([
-                                  { account_id: acc.id, debit: '', credit: '', description: `Adjustment for ${acc.account_name}` },
-                                  { account_id: '', debit: '', credit: '', description: '' },
-                                ]);
-                                setIsJournalModalOpen(true);
-                              }}
-                              title="Create Journal Entry for this Account"
-                            >
-                              Post Entry
-                            </Button>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setJournalLines([
+                                    { account_id: acc.id, debit: '', credit: '', description: `Adjustment for ${acc.account_name}` },
+                                    { account_id: '', debit: '', credit: '', description: '' },
+                                  ]);
+                                  setIsJournalModalOpen(true);
+                                }}
+                                title="Create Journal Entry for this Account"
+                              >
+                                Post Entry
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setAccountToDelete(acc);
+                                  setDeleteError('');
+                                  setDeleteModalOpen(true);
+                                }}
+                                title="Permanently Delete Account"
+                                aria-label="Permanently Delete Account"
+                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -594,16 +637,17 @@ export default function FinancePage() {
         {/* 3. Expenses Tab */}
         {activeTab === 'expenses' && (
           <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+            <div className="overflow-x-auto rounded-[14px]">
+              <table className="w-full text-left text-xs min-w-[850px]">
+                <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                   <tr>
-                    <th className="py-3 px-4">Expense #</th>
-                    <th className="py-3 px-4">Category</th>
-                    <th className="py-3 px-4">Payee / Vendor</th>
-                    <th className="py-3 px-4">Payment Method</th>
-                    <th className="py-3 px-4 text-right">Amount</th>
-                    <th className="py-3 px-4">Ledger Account</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Expense #</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Category</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Payee / Vendor</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Payment Method</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right font-mono">Amount</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Ledger Account</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -615,15 +659,15 @@ export default function FinancePage() {
                     </tr>
                   ) : (
                     expenses.map((exp) => (
-                      <tr key={exp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-2.5 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">{exp.expense_number}</td>
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{exp.expense_category}</td>
-                        <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">{exp.payee}</td>
-                        <td className="py-2.5 px-4 uppercase font-semibold text-slate-600 dark:text-slate-400">{exp.payment_method}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-rose-600 dark:text-rose-400 font-mono">Rs. {parseFloat(exp.amount).toFixed(2)}
+                      <tr key={exp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                        <td className="py-2.5 px-3 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">{exp.expense_number}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">{exp.expense_category}</td>
+                        <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300">{exp.payee}</td>
+                        <td className="py-2.5 px-3 uppercase font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">{exp.payment_method}</td>
+                        <td className="py-2.5 px-3 text-right font-bold text-rose-600 dark:text-rose-400 font-mono whitespace-nowrap">{formatPKR(parseFloat(exp.amount))}
                         </td>
-                        <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400">{exp.account_code} - {exp.account_name}</td>
-                        <td className="py-2.5 px-4 text-right">
+                        <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">{exp.account_code} - {exp.account_name}</td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
                           <Button variant="outline" size="xs" onClick={() => window.print()} title="Print Expense Voucher">
                             <Printer className="w-3 h-3 mr-1" /> Voucher
                           </Button>
@@ -651,14 +695,14 @@ export default function FinancePage() {
                 <span>Trial Balance (Debits: Rs. {Number(statements.trialBalance?.totalDebit || 0).toFixed(2)} | Credits: Rs. {Number(statements.trialBalance?.totalCredit || 0).toFixed(2)})</span>
                 <Button variant="outline" size="sm" onClick={() => window.print()}>Print Statement</Button>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
-                    <tr><th className="py-2.5 px-4">Code</th><th className="py-2.5 px-4">Account</th><th className="py-2.5 px-4">Type</th><th className="py-2.5 px-4 text-right">Period Debit</th><th className="py-2.5 px-4 text-right">Period Credit</th><th className="py-2.5 px-4 text-right">Closing Balance</th></tr>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                    <tr><th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Code</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Account</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Type</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Period Debit</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Period Credit</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Closing Balance</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
                     {(statements.trialBalance?.accounts || []).map((a) => (
-                      <tr key={a.account_code}><td className="py-2 px-4 font-mono">{a.account_code}</td><td className="py-2 px-4">{a.account_name}</td><td className="py-2 px-4">{a.account_type}</td><td className="py-2 px-4 text-right">Rs. {Number(a.period_debit).toFixed(2)}</td><td className="py-2 px-4 text-right">Rs. {Number(a.period_credit).toFixed(2)}</td><td className="py-2 px-4 text-right font-semibold">Rs. {Number(a.closing_balance).toFixed(2)}</td></tr>
+                      <tr key={a.account_code} className="h-[48px]"><td className="py-2.5 px-3 font-mono">{a.account_code}</td><td className="py-2.5 px-3 font-medium">{a.account_name}</td><td className="py-2.5 px-3">{a.account_type}</td><td className="py-2.5 px-3 text-right font-mono">Rs. {Number(a.period_debit).toFixed(2)}</td><td className="py-2.5 px-3 text-right font-mono">Rs. {Number(a.period_credit).toFixed(2)}</td><td className="py-2.5 px-3 text-right font-mono font-semibold">Rs. {Number(a.closing_balance).toFixed(2)}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -692,21 +736,21 @@ export default function FinancePage() {
                   <Badge variant={reconciliation.allReconciled ? 'success' : 'warning'}>{reconciliation.allReconciled ? 'ALL RECONCILED' : 'INCOMPLETE / ATTENTION'}</Badge>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b">
-                    <tr><th className="py-2.5 px-4">#</th><th className="py-2.5 px-4">Reconciliation Area</th><th className="py-2.5 px-4">GL Code</th><th className="py-2.5 px-4 text-right">Subledger</th><th className="py-2.5 px-4 text-right">GL Balance</th><th className="py-2.5 px-4 text-right">Difference</th><th className="py-2.5 px-4">Status</th></tr>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                    <tr><th className="py-3.5 px-3 uppercase tracking-wider min-w-[50px]">#</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Reconciliation Area</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">GL Code</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Subledger</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">GL Balance</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-right">Difference</th><th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Status</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
                     {(reconciliation.areas || []).map((r) => (
-                      <tr key={r.id}>
-                        <td className="py-2 px-4">{r.id}</td>
-                        <td className="py-2 px-4 font-semibold">{r.area}{r.note ? <div className="text-[10px] text-slate-400 font-normal">{r.note}</div> : null}</td>
-                        <td className="py-2 px-4 font-mono">{r.accountCode}</td>
-                        <td className="py-2 px-4 text-right">{r.subledgerBalance === null ? 'N/A' : formatPKR(r.subledgerBalance)}</td>
-                        <td className="py-2 px-4 text-right">{formatPKR(r.glBalance)}</td>
-                        <td className="py-2 px-4 text-right">{r.difference === null ? 'N/A' : formatPKR(r.difference)}</td>
-                        <td className="py-2 px-4"><Badge variant={r.status === 'RECONCILED' ? 'success' : (r.status === 'VARIANCE' ? 'danger' : 'warning')}>{r.status}</Badge></td>
+                      <tr key={r.id} className="h-[48px]">
+                        <td className="py-2.5 px-3">{r.id}</td>
+                        <td className="py-2.5 px-3 font-semibold">{r.area}{r.note ? <div className="text-[10px] text-slate-400 font-normal">{r.note}</div> : null}</td>
+                        <td className="py-2.5 px-3 font-mono">{r.accountCode}</td>
+                        <td className="py-2.5 px-3 text-right font-mono">{r.subledgerBalance === null ? 'N/A' : formatPKR(r.subledgerBalance)}</td>
+                        <td className="py-2.5 px-3 text-right font-mono">{formatPKR(r.glBalance)}</td>
+                        <td className="py-2.5 px-3 text-right font-mono">{r.difference === null ? 'N/A' : formatPKR(r.difference)}</td>
+                        <td className="py-2.5 px-3"><Badge variant={r.status === 'RECONCILED' ? 'success' : (r.status === 'VARIANCE' ? 'danger' : 'warning')}>{r.status}</Badge></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1136,6 +1180,33 @@ export default function FinancePage() {
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t"><Button variant="outline" size="sm" type="button" onClick={() => setIsBankRecModalOpen(false)}>Cancel</Button><Button variant="primary" size="sm" type="submit">Save Reconciliation</Button></div>
           </form>
+        </Modal>
+
+        {/* Permanent Deletion Modal for Accounts */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setAccountToDelete(null); }}
+          title="Permanently Delete Ledger Account"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setAccountToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteAccount}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete account <strong className="text-slate-900 dark:text-white">{accountToDelete?.account_code} - {accountToDelete?.account_name}</strong>?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if this account has existing journal transactions or a non-zero balance.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

@@ -152,7 +152,7 @@ export async function POST(request) {
       const { item_name, category, current_qty, unit, min_reorder_level } = body;
 
       const [countRows] = await query(`SELECT COUNT(*) as count FROM store_items`);
-      const count = (countRows[0]?.count || 0) + 1;
+      const count = Number(countRows?.count || 0) + 1;
       const itemCode = `STR-${String(count).padStart(3, '0')}`;
 
       const res = await query(

@@ -54,7 +54,7 @@ export async function PATCH(request) {
 
   try {
     const body = await request.json();
-    const { id, service_name, department, charge, description } = body;
+    const { id, service_name, department, charge, description, is_active } = body;
 
     if (!id) return apiError('Service ID is required', 400);
 
@@ -68,6 +68,7 @@ export async function PATCH(request) {
     if (department !== undefined) { updates.push('department = ?'); params.push(department.trim()); }
     if (charge !== undefined) { updates.push('charge = ?'); params.push(parseFloat(charge)); }
     if (description !== undefined) { updates.push('description = ?'); params.push(description ? description.trim() : null); }
+    if (is_active !== undefined) { updates.push('is_active = ?'); params.push(is_active ? 1 : 0); }
 
     if (updates.length > 0) {
       params.push(id);
@@ -101,19 +102,46 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM services WHERE id = ?`, [id]);
     if (!existing) return apiError('Service not found', 404);
 
-    await query(`UPDATE services SET is_active = 0 WHERE id = ?`, [id]);
+    const conflicts = [];
+    const [invItems] = await query(
+      `SELECT COUNT(*) as c FROM invoice_items WHERE (item_type = 'service' AND item_id = ?) OR item_name = ?`,
+      [id, existing.service_name]
+    );
+    if (invItems && Number(invItems.c) > 0) conflicts.push(`Billed Invoices (${invItems.c})`);
+
+    const [svcReqs] = await query(
+      `SELECT COUNT(*) as c FROM service_requests WHERE service_id = ?`,
+      [id]
+    );
+    if (svcReqs && Number(svcReqs.c) > 0) conflicts.push(`Clinical Service Requests (${svcReqs.c})`);
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete clinical service "${existing.service_name}" (${existing.service_code}). ` +
+        `Linked billing or clinical history exists: ${conflicts.join(', ')}. Please deactivate this service instead.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM services WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Service record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'SERVICE_DEACTIVATED',
+      action: 'SERVICE_DELETE_PERMANENT',
       module: 'operations',
       recordId: id,
-      details: { service_code: existing.service_code },
+      details: { service_code: existing.service_code, service_name: existing.service_name },
     });
 
-    return apiSuccess(null, 'Service deactivated successfully');
+    return apiSuccess({ id, service_code: existing.service_code }, `Service "${existing.service_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete service due to linked billing or clinical records. Deactivate it instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }

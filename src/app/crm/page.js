@@ -45,6 +45,35 @@ export default function CRMPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const handleLogFollowupContact = async (followup) => {
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/crm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_communication',
+          patient_id: followup.patient_id,
+          communication_type: 'Follow-up Reminder',
+          message_template: followup.follow_up_instructions || 'Scheduled clinical follow-up reminder',
+          recipient: followup.patient_phone || followup.mrn,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to log patient follow-up communication');
+      } else {
+        setSuccessMsg(`Follow-up reminder logged for ${followup.patient_name} (${followup.patient_phone || followup.mrn}).`);
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchCRMData();
+      }
+    } catch (err) {
+      setError('Failed to log patient communication: ' + err.message);
+    }
+  };
 
   const fetchCRMData = useCallback(async () => {
     try {
@@ -128,8 +157,9 @@ export default function CRMPage() {
   };
 
   const handleResolveTicket = async (ticketId) => {
+    setError('');
     try {
-      await fetch('/api/crm', {
+      const res = await fetch('/api/crm', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -138,11 +168,18 @@ export default function CRMPage() {
           resolution_notes: resolutionNotes || 'Resolved with patient follow-up',
         }),
       });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to resolve complaint ticket');
+        return;
+      }
       setSelectedTicket(null);
       setResolutionNotes('');
+      setSuccessMsg('Complaint ticket resolved successfully.');
+      setTimeout(() => setSuccessMsg(''), 4000);
       fetchCRMData();
     } catch (err) {
-      console.error('Resolution error:', err);
+      setError('Resolution error: ' + err.message);
     }
   };
 
@@ -212,6 +249,19 @@ export default function CRMPage() {
 
         <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
 
+        {successMsg && (
+          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         {/* Tab 1: Complaints */}
         {activeTab === 'complaints' && (
           <div className="space-y-4">
@@ -225,16 +275,16 @@ export default function CRMPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[880px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Ticket #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Subject & Grievance</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Priority</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Name & Phone</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Ticket #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Subject & Grievance</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Priority</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Name & Phone</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -323,16 +373,16 @@ export default function CRMPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[850px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Rating</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Review Comments</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Rating</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Category</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[220px]">Review Comments</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -402,16 +452,16 @@ export default function CRMPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[880px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Scheduled Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Contact Phone</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Doctor</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Doctor Advice / Follow-up Notes</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Scheduled Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Contact Phone</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px]">Doctor</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Doctor Advice / Follow-up Notes</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -433,10 +483,8 @@ export default function CRMPage() {
                             <Button
                               variant="outline"
                               size="xs"
-                              onClick={() => {
-                                alert(`Follow-up reminder sent to ${f.patient_name} (${f.patient_phone})`);
-                              }}
-                              title="Contact Patient"
+                              onClick={() => handleLogFollowupContact(f)}
+                              title="Log Follow-up Reminder"
                             >
                               Contact
                             </Button>

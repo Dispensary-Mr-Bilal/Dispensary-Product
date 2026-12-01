@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
-  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail 
+  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -179,21 +179,52 @@ export default function HRPage() {
     }
   };
 
-  const handleTerminateEmployee = async (emp) => {
-    if (!window.confirm(`Are you sure you want to terminate / deactivate ${emp.first_name} ${emp.last_name}?`)) return;
+  // Permanent Delete Modal state for Staff
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [empToDelete, setEmpToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
+  const handleDeleteEmployee = async () => {
+    if (!empToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
     try {
-      const res = await fetch(`/api/hr/employees?id=${emp.id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/hr/employees?id=${empToDelete.id}`, { method: 'DELETE' });
       const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(`Employee ${emp.first_name} ${emp.last_name} marked as terminated.`);
+      if (!res.ok || !json.success) {
+        setDeleteError(json.error || json.message || 'Failed to permanently delete employee.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setEmpToDelete(null);
+      fetchHRData();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting employee.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleToggleActive = async (emp) => {
+    const newStatus = emp.status === 'active' ? 'terminated' : 'active';
+    setError('');
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: emp.id, status: newStatus }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setSuccessMsg(`Employee ${emp.first_name} ${emp.last_name} status updated to ${newStatus}.`);
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       } else {
-        alert(json.message || 'Failed to terminate employee');
+        setError(json.message || json.error || 'Failed to update employee status.');
       }
     } catch (err) {
-      alert('Termination error: ' + err.message);
+      setError(err.message || 'Error updating status.');
     }
   };
 
@@ -392,17 +423,17 @@ export default function HRPage() {
 
             {/* Staff Table */}
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold">
-                      <th className="px-4 py-3 uppercase tracking-wider">Employee</th>
-                      <th className="px-4 py-3 uppercase tracking-wider">Designation & Department</th>
-                      <th className="px-4 py-3 uppercase tracking-wider">Contact</th>
-                      <th className="px-4 py-3 uppercase tracking-wider">Hire Date</th>
-                      <th className="px-4 py-3 uppercase tracking-wider font-mono">Basic Salary</th>
-                      <th className="px-4 py-3 uppercase tracking-wider">Status</th>
-                      <th className="px-4 py-3 uppercase tracking-wider text-right">Actions</th>
+                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[180px]">Employee</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[160px]">Designation & Department</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[160px]">Contact</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[110px]">Hire Date</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[120px] font-mono">Basic Salary</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                      <th className="px-3.5 py-3.5 uppercase tracking-wider min-w-[150px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -434,8 +465,8 @@ export default function HRPage() {
                       empPagination.paginatedItems.map((emp) => {
                         const isActive = emp.status === 'active';
                         return (
-                          <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                            <td className="px-4 py-3">
+                          <tr key={emp.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                            <td className="px-3.5 py-2.5">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 flex items-center justify-center text-teal-700 dark:text-[#087F8C] shrink-0 font-bold text-xs">
                                   {emp.first_name[0]}{emp.last_name[0]}
@@ -449,59 +480,76 @@ export default function HRPage() {
                                 </div>
                               </div>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-3.5 py-2.5">
                               <span className="font-semibold text-slate-800 dark:text-slate-200 block text-xs">{emp.designation}</span>
                               <span className="text-[11px] text-teal-700 dark:text-[#087F8C] font-medium">{emp.department}</span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-3.5 py-2.5">
                               <div className="space-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                                 <div className="flex items-center gap-1"><Phone className="w-3 h-3 text-slate-400" />{emp.phone}</div>
                                 {emp.email && <div className="flex items-center gap-1"><Mail className="w-3 h-3 text-slate-400" />{emp.email}</div>}
                               </div>
                             </td>
-                            <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 text-xs">
+                            <td className="px-3.5 py-2.5 font-mono text-slate-600 dark:text-slate-400 text-xs whitespace-nowrap">
                               {emp.hire_date || 'N/A'}
                             </td>
-                            <td className="px-4 py-3 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                            <td className="px-3.5 py-2.5 font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs whitespace-nowrap">
                               {formatPKR(parseFloat(emp.basic_salary || 0))}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
                               <Badge variant={isActive ? 'success' : emp.status === 'on_leave' ? 'warning' : 'neutral'}>
                                 {emp.status ? emp.status.replace(/_/g, ' ') : 'active'}
                               </Badge>
                             </td>
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
+                              <div className="flex items-center justify-center gap-1">
                                 <Button
                                   variant="outline"
-                                  size="sm"
+                                  size="xs"
                                   onClick={() => {
                                     setAttForm(prev => ({ ...prev, employee_id: emp.id }));
                                     setIsAttendanceModalOpen(true);
                                   }}
                                   title="Log attendance for this employee"
                                 >
-                                  <Clock className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Attend
+                                  <Clock className="w-3.5 h-3.5 mr-0.5 text-[#087F8C]" /> Attend
                                 </Button>
                                 <Button
                                   variant="outline"
-                                  size="sm"
+                                  size="xs"
                                   onClick={() => handleOpenEdit(emp)}
                                   title="Edit staff record"
                                 >
-                                  <Edit className="w-3.5 h-3.5 mr-1" /> Edit
+                                  <Edit className="w-3.5 h-3.5 mr-0.5" /> Edit
                                 </Button>
-                                {isActive && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleTerminateEmployee(emp)}
-                                    title="Terminate / Deactivate staff"
-                                    className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleToggleActive(emp)}
+                                  title={isActive ? 'Terminate / Deactivate Staff' : 'Reactivate Staff'}
+                                  aria-label={isActive ? 'Terminate / Deactivate Staff' : 'Reactivate Staff'}
+                                  className={`h-7 w-7 p-0 rounded-lg ${
+                                    isActive
+                                      ? 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                      : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                                  }`}
+                                >
+                                  <Power className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEmpToDelete(emp);
+                                    setDeleteError('');
+                                    setDeleteModalOpen(true);
+                                  }}
+                                  title="Permanently Delete Employee"
+                                  aria-label="Permanently Delete Employee"
+                                  className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </Button>
                               </div>
                             </td>
                           </tr>
@@ -539,18 +587,18 @@ export default function HRPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[880px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Employee</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Designation</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Clock In</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Clock Out</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Total Hours</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Verification</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Employee</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Designation</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Clock In</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Clock Out</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Total Hours</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Verification</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -562,24 +610,24 @@ export default function HRPage() {
                       </tr>
                     ) : (
                       attPagination.paginatedItems.map((att) => (
-                        <tr key={att.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4">
+                        <tr key={att.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{att.first_name} {att.last_name}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{att.employee_code}</span>
                           </td>
-                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{att.designation} ({att.department})</td>
-                          <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200">{att.clock_in || '-'}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{att.clock_out || '-'}</td>
-                          <td className="py-2.5 px-4 text-center font-bold text-slate-800 dark:text-slate-200 font-mono">{att.total_hours} hrs</td>
-                          <td className="py-2.5 px-4 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#087F8C]">
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{att.designation} ({att.department})</td>
+                          <td className="py-2.5 px-3 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">{att.clock_in || '-'}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{att.clock_out || '-'}</td>
+                          <td className="py-2.5 px-3 text-center font-bold text-slate-800 dark:text-slate-200 font-mono whitespace-nowrap">{att.total_hours} hrs</td>
+                          <td className="py-2.5 px-3 uppercase text-[10px] font-semibold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">
                             {att.verification_method}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <Badge variant={att.status === 'present' ? 'success' : 'warning'}>
                               {att.status}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <Button
                               variant="outline"
                               size="xs"
@@ -636,19 +684,19 @@ export default function HRPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[980px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Payroll #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Period</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Employee</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Basic Salary</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Allowances</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Deductions</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Net Payout</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Payroll #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px]">Period</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Employee</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Basic Salary</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right font-mono">Allowances</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right font-mono">Deductions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right font-mono">Net Payout</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -660,21 +708,21 @@ export default function HRPage() {
                       </tr>
                     ) : (
                       prPagination.paginatedItems.map((pr) => (
-                        <tr key={pr.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{pr.payroll_number}</td>
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{pr.month}/{pr.year}</td>
-                          <td className="py-2.5 px-4">
+                        <tr key={pr.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{pr.payroll_number}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">{pr.month}/{pr.year}</td>
+                          <td className="py-2.5 px-3">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{pr.first_name} {pr.last_name}</span>
                             <span className="text-[10px] text-slate-400">{pr.designation}</span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono">{formatPKR(parseFloat(pr.basic_salary))}</td>
-                          <td className="py-2.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400">+{formatPKR(parseFloat(pr.allowances || 0))}</td>
-                          <td className="py-2.5 px-4 text-right font-mono text-rose-600 dark:text-rose-400">-{formatPKR(parseFloat(pr.deductions || 0))}</td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatPKR(parseFloat(pr.net_salary))}</td>
-                          <td className="py-2.5 px-4 text-center">
+                          <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">{formatPKR(parseFloat(pr.basic_salary))}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">+{formatPKR(parseFloat(pr.allowances || 0))}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">-{formatPKR(parseFloat(pr.deductions || 0))}</td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">{formatPKR(parseFloat(pr.net_salary))}</td>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
                             <Badge variant={pr.status === 'paid' ? 'success' : 'warning'}>{pr.status}</Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-right">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <Button variant="outline" size="sm" onClick={() => setSelectedPayslip(pr)} title="View & Print Payslip">
                               <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 mr-1" /> Slip
                             </Button>
@@ -1052,6 +1100,33 @@ export default function HRPage() {
               </div>
             </div>
           )}
+        </Modal>
+
+        {/* Permanent Deletion Modal for Staff */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setEmpToDelete(null); }}
+          title="Permanently Delete Employee"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setEmpToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteEmployee}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete employee <strong className="text-slate-900 dark:text-white">{empToDelete?.first_name} {empToDelete?.last_name}</strong> ({empToDelete?.employee_code})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if this employee has linked payroll batches, attendance logs, or leave applications.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

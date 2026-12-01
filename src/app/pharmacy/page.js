@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
-  Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search, Printer
+  Pill, Plus, ShoppingBag, AlertTriangle, Layers, CheckCircle2, Search, Printer, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination, formatPKR } from '@/components/ui/UiElements';
@@ -71,6 +71,33 @@ export default function PharmacyPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Permanent Delete Modal state
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [medToDelete, setMedToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteMedicine = async () => {
+    if (!medToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/pharmacy?id=${medToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.message || json.error || 'Failed to permanently delete medicine.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setMedToDelete(null);
+      fetchMedicines();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting medicine.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchMedicines = useCallback(async () => {
     try {
@@ -352,36 +379,36 @@ export default function PharmacyPage() {
             </Card>
           ) : (
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[1020px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Item Code & Brand</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Generic Name & Strength</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Available Stock</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-center">Batches (FEFO)</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Valuation</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Item Code & Brand</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Generic Name & Strength</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Category</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Available Stock</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px] text-center">Batches (FEFO)</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px] text-right">Valuation</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {medPagination.paginatedItems.map((med) => {
                       const isLowStock = Number(med.total_stock) <= Number(med.min_reorder_level || 0);
                       return (
-                        <tr key={med.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-4">
+                        <tr key={med.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                          <td className="py-2.5 px-3">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{med.brand_name}</span>
                             <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-mono">{med.item_code}</span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-3">
                             <span className="text-slate-700 dark:text-slate-300 block">{med.generic_name}</span>
                             <span className="text-[10px] text-slate-400">{med.strength || '-'}</span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge variant="default">{med.category}</Badge>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono">
+                          <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
                             <span className={`font-bold ${isLowStock ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}`}>
                               {med.total_stock} {med.unit}
                             </span>
@@ -389,7 +416,7 @@ export default function PharmacyPage() {
                               <span className="block text-[9px] text-amber-600 dark:text-amber-400 font-semibold uppercase">Low Stock</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-2.5 px-3 text-center">
                             {med.batches && med.batches.length > 0 ? (
                               <div className="flex flex-wrap items-center justify-center gap-1">
                                 {med.batches.slice(0, 2).map((b) => (
@@ -405,11 +432,11 @@ export default function PharmacyPage() {
                               <span className="text-slate-400 text-[11px]">No batches</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono font-medium text-slate-700 dark:text-slate-300">
+                          <td className="py-2.5 px-3 text-right font-mono font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {formatPKR(med.stock_valuation || 0)}
                           </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1">
                               <Button
                                 variant="outline"
                                 size="xs"
@@ -431,6 +458,20 @@ export default function PharmacyPage() {
                                 title="Inventory adjustment / write-off"
                               >
                                 Adjust
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setMedToDelete(med);
+                                  setDeleteError('');
+                                  setDeleteModalOpen(true);
+                                }}
+                                title="Permanently Delete Medicine"
+                                aria-label="Permanently Delete Medicine"
+                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
                               </Button>
                             </div>
                           </td>
@@ -816,31 +857,31 @@ export default function PharmacyPage() {
         {/* Adjustments History Tab */}
         {activeTab === 'adjustments' && (
           <Card noPadding>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-navy-700">
+            <div className="overflow-x-auto rounded-[14px]">
+              <table className="w-full text-left text-xs min-w-[960px]">
+                <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                   <tr>
-                    <th className="py-3 px-4">Adj #</th>
-                    <th className="py-3 px-4">Medicine / Batch</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4 text-center">Qty</th>
-                    <th className="py-3 px-4 text-right">Total Impact</th>
-                    <th className="py-3 px-4">Reason</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Adj #</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Medicine / Batch</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[150px]">Type</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[80px] text-center">Qty</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px] text-right">Total Impact</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[160px]">Reason</th>
+                    <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {adjustments.length === 0 ? (
                     <tr><td colSpan="7" className="py-6 text-center text-slate-400">No inventory adjustments or write-offs recorded yet.</td></tr>
                   ) : adjPagination.paginatedItems.map((a) => (
-                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4 font-mono font-bold text-teal-700">{a.adjustment_number}</td>
-                      <td className="py-2.5 px-4">{a.brand_name || a.medicine_id} ({a.batch_number || a.batch_id})</td>
-                      <td className="py-2.5 px-4"><Badge variant={a.adjustment_type === 'positive_adjustment' ? 'success' : 'warning'}>{a.adjustment_type}</Badge></td>
-                      <td className="py-2.5 px-4 text-center font-mono font-bold">{a.quantity}</td>
-                      <td className="py-2.5 px-4 text-right font-mono font-bold">Rs. {parseFloat(a.total_cost || 0).toFixed(2)}</td>
-                      <td className="py-2.5 px-4 text-slate-500">{a.reason}</td>
-                      <td className="py-2.5 px-4 text-right">
+                    <tr key={a.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{a.adjustment_number}</td>
+                      <td className="py-2.5 px-3">{a.brand_name || a.medicine_id} ({a.batch_number || a.batch_id})</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap"><Badge variant={a.adjustment_type === 'positive_adjustment' ? 'success' : 'warning'}>{a.adjustment_type}</Badge></td>
+                      <td className="py-2.5 px-3 text-center font-mono font-bold whitespace-nowrap">{a.quantity}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap">Rs. {parseFloat(a.total_cost || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-slate-500 max-w-[200px] truncate">{a.reason}</td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <Button variant="outline" size="xs" onClick={() => window.print()} title="Print Adjustment Voucher">
                           <Printer className="w-3 h-3 mr-1" /> Voucher
                         </Button>
@@ -849,6 +890,7 @@ export default function PharmacyPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
 
               <Pagination
                 page={adjPagination.page}
@@ -859,7 +901,6 @@ export default function PharmacyPage() {
                 onLimitChange={adjPagination.setLimit}
                 limits={[10, 25, 50, 100]}
               />
-            </div>
           </Card>
         )}
 
@@ -944,6 +985,33 @@ export default function PharmacyPage() {
               <Button type="submit" variant="primary" size="sm" loading={submitting}>Post Adjustment</Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Permanent Deletion Modal */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setMedToDelete(null); }}
+          title="Permanently Delete Medicine"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setMedToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteMedicine}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete <strong className="text-slate-900 dark:text-white">{medToDelete?.brand_name}</strong> ({medToDelete?.item_code})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is only permitted for medicines without linked batches, prescriptions, or purchase orders. Linked medicines will be rejected with HTTP 409 Conflict.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

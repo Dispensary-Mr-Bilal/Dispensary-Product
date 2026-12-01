@@ -116,6 +116,33 @@ export default function AdministrationPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Permanent Delete Modal state for Users
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/administration/users?id=${userToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.error || json.message || 'Failed to permanently delete user account.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setUserToDelete(null);
+      fetchAllData();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting user.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Fetch all base admin data
   const fetchAllData = useCallback(async () => {
     try {
@@ -557,18 +584,18 @@ export default function AdministrationPage() {
             </Card>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[980px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4">Staff Member</th>
-                      <th className="py-3 px-4">Username / ID</th>
-                      <th className="py-3 px-4">Role</th>
-                      <th className="py-3 px-4">Designation</th>
-                      <th className="py-3 px-4">Department</th>
-                      <th className="py-3 px-4">Branch</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[200px]">Staff Member</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Username / ID</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Role</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Designation</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Department</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[130px]">Branch</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[90px] text-center">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[150px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
@@ -588,8 +615,8 @@ export default function AdministrationPage() {
                       userPagination.paginatedItems.map((u) => {
                         const isSuperAdmin = u.role === 'SuperAdmin';
                         return (
-                          <tr key={u.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors">
-                            <td className="py-2.5 px-4">
+                          <tr key={u.id} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                            <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-8 h-8 rounded-lg bg-[#087F8C]/15 text-[#087F8C] font-bold text-xs flex items-center justify-center shrink-0">
                                   {u.full_name ? u.full_name.charAt(0).toUpperCase() : 'U'}
@@ -607,11 +634,11 @@ export default function AdministrationPage() {
                                 </div>
                               </div>
                             </td>
-                            <td className="py-2.5 px-4 font-mono font-semibold text-slate-700 dark:text-slate-300">
+                            <td className="py-2.5 px-3 font-mono font-semibold text-slate-700 dark:text-slate-300">
                               @{u.username}
                               {u.employee_id && <span className="block text-[10px] text-slate-400 font-sans">ID: {u.employee_id}</span>}
                             </td>
-                            <td className="py-2.5 px-4">
+                            <td className="py-2.5 px-3 whitespace-nowrap">
                               <Badge variant={
                                 u.role === 'SuperAdmin' ? 'danger' :
                                 u.role === 'Doctor' ? 'primary' :
@@ -621,16 +648,16 @@ export default function AdministrationPage() {
                                 {u.role}
                               </Badge>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 font-medium">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 font-medium">
                               {u.designation_name || '—'}
                             </td>
-                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
                               {u.department_name || '—'}
                             </td>
-                            <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
                               {u.branch_name || 'Main Hospital'}
                             </td>
-                            <td className="py-2.5 px-4">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               <Badge variant={
                                 u.status === 'active' ? 'success' :
                                 u.status === 'suspended' ? 'danger' :
@@ -639,22 +666,22 @@ export default function AdministrationPage() {
                                 {u.status}
                               </Badge>
                             </td>
-                            <td className="py-2.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <div className="flex items-center justify-center gap-1">
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => openEditModal(u)}
-                                  className="h-8 px-2 text-xs"
+                                  className="h-7 w-7 p-0 rounded-lg text-[#087F8C]"
                                   title="Edit staff details"
                                 >
-                                  <Edit2 className="w-3.5 h-3.5 text-[#087F8C]" />
+                                  <Edit2 className="w-3.5 h-3.5" />
                                 </Button>
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   onClick={() => { setSelectedUserForPass(u); setIsResetPassOpen(true); }}
-                                  className="h-8 px-2 text-xs"
+                                  className="h-7 px-2 text-xs"
                                   title="Reset password"
                                 >
                                   <Key className="w-3.5 h-3.5 mr-1 text-[#657A9D]" /> Pass
@@ -666,7 +693,7 @@ export default function AdministrationPage() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => handleSetStatus(u, 'suspended')}
-                                        className="h-8 px-2 text-xs text-rose-600 hover:bg-rose-50"
+                                        className="h-7 w-7 p-0 rounded-lg text-rose-600 hover:bg-rose-50"
                                         title="Suspend account"
                                       >
                                         <UserX className="w-3.5 h-3.5" />
@@ -676,12 +703,26 @@ export default function AdministrationPage() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => handleSetStatus(u, 'active')}
-                                        className="h-8 px-2 text-xs text-emerald-600 hover:bg-emerald-50"
+                                        className="h-7 w-7 p-0 rounded-lg text-emerald-600 hover:bg-emerald-50"
                                         title="Activate account"
                                       >
                                         <UserCheck className="w-3.5 h-3.5" />
                                       </Button>
                                     )}
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        setUserToDelete(u);
+                                        setDeleteError('');
+                                        setDeleteModalOpen(true);
+                                      }}
+                                      title="Permanently Delete User Account"
+                                      aria-label="Permanently Delete User Account"
+                                      className="h-7 w-7 p-0 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
                                   </>
                                 )}
                               </div>
@@ -741,8 +782,8 @@ export default function AdministrationPage() {
             </Card>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
                     <tr>
                       <th className="py-3 px-4">System Module</th>
@@ -800,8 +841,8 @@ export default function AdministrationPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
                     <tr>
                       <th className="py-3 px-4">Code</th>
@@ -844,8 +885,8 @@ export default function AdministrationPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
                     <tr>
                       <th className="py-3 px-4">Designation Title</th>
@@ -878,8 +919,8 @@ export default function AdministrationPage() {
         {activeTab === 'audit' && (
           <div className="space-y-4">
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
                     <tr>
                       <th className="py-3 px-4">Timestamp</th>
@@ -946,8 +987,8 @@ export default function AdministrationPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/60 text-[#657A9D] dark:text-slate-400 font-semibold border-b border-[#E2EDF8] dark:border-navy-700">
                     <tr>
                       <th className="py-3 px-4">Code</th>
@@ -1661,6 +1702,33 @@ export default function AdministrationPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Permanent Deletion Modal for User Accounts */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setUserToDelete(null); }}
+          title="Permanently Delete User Account"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setUserToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteUser}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete user account <strong className="text-slate-900 dark:text-white">@{userToDelete?.username}</strong> ({userToDelete?.full_name})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked for SuperAdmin accounts, self-deletion, and users with associated clinical or audit log references.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

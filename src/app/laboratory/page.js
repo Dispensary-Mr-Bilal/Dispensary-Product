@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   FlaskConical, CheckCircle2, AlertTriangle, 
-  ShieldCheck, Printer, TestTube2, AlertCircle, Plus
+  ShieldCheck, Printer, TestTube2, AlertCircle, Plus, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchInput, Pagination, usePagination } from '@/components/ui/UiElements';
@@ -42,6 +42,33 @@ export default function LaboratoryPage() {
   const [resultsData, setResultsData] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Permanent Delete Modal state for Catalog Test
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [testToDelete, setTestToDelete] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteTest = async () => {
+    if (!testToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await fetch(`/api/laboratory/catalog?id=${testToDelete.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDeleteError(json.message || json.error || 'Failed to permanently delete lab test.');
+        return;
+      }
+      setDeleteModalOpen(false);
+      setTestToDelete(null);
+      fetchCatalog();
+    } catch (err) {
+      setDeleteError(err.message || 'Network error deleting lab test.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -252,16 +279,16 @@ export default function LaboratoryPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Order #</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Date</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Patient Information</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Investigative Tests Ordered</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Status</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Workflow Stages</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Order #</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px]">Date</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Patient Information</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[220px]">Investigative Tests Ordered</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[120px]">Status</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px] text-right">Workflow Stages</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -283,14 +310,14 @@ export default function LaboratoryPage() {
                       </tr>
                     ) : (
                       orderPagination.paginatedItems.map((ord) => (
-                        <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">{ord.order_number}</td>
-                          <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px]">{new Date(ord.order_date).toLocaleDateString()}</td>
-                          <td className="py-3 px-4">
+                        <tr key={ord.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[54px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">{ord.order_number}</td>
+                          <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">{new Date(ord.order_date).toLocaleDateString()}</td>
+                          <td className="py-2.5 px-3">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{ord.patient_name}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{ord.mrn}</span>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-3">
                             <div className="flex flex-wrap gap-1">
                               {ord.items && ord.items.map((it, idx) => (
                                 <span key={idx} className="bg-slate-100 dark:bg-[#0E1B33] text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded text-[10px] border border-slate-200 dark:border-navy-700 font-medium">
@@ -299,7 +326,7 @@ export default function LaboratoryPage() {
                               ))}
                             </div>
                           </td>
-                          <td className="py-3 px-4">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge variant={
                               ord.status === 'released' ? 'success' :
                               ord.status === 'verified' ? 'primary' :
@@ -308,7 +335,7 @@ export default function LaboratoryPage() {
                               {ord.status.replace(/_/g, ' ')}
                             </Badge>
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {ord.status === 'requested' && (
                                 <Button variant="primary" size="sm" onClick={() => handleCollectSample(ord.id)}>
@@ -370,18 +397,18 @@ export default function LaboratoryPage() {
             </div>
 
             <Card noPadding>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-navy-700">
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[960px]">
+                  <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                     <tr>
-                      <th className="py-3 px-4 uppercase tracking-wider">Test Code</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Investigation Name</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Category</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Sample Type</th>
-                      <th className="py-3 px-4 uppercase tracking-wider font-mono">Reference Range</th>
-                      <th className="py-3 px-4 uppercase tracking-wider">Turnaround</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right font-mono">Price</th>
-                      <th className="py-3 px-4 uppercase tracking-wider text-right">Actions</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Test Code</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[180px]">Investigation Name</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Category</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Sample Type</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[140px] font-mono">Reference Range</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[110px]">Turnaround</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-right font-mono">Price</th>
+                      <th className="py-3.5 px-3 uppercase tracking-wider min-w-[100px] text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -397,49 +424,65 @@ export default function LaboratoryPage() {
                       </tr>
                     ) : (
                       catalogPagination.paginatedItems.map((t) => (
-                        <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                          <td className="py-2.5 px-4 font-mono font-bold text-teal-700 dark:text-[#087F8C]">
+                        <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors h-[52px]">
+                          <td className="py-2.5 px-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] whitespace-nowrap">
                             {t.test_code}
                           </td>
-                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
                             {t.test_name}
                           </td>
-                          <td className="py-2.5 px-4">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge variant="primary">{t.category}</Badge>
                           </td>
-                          <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                          <td className="py-2.5 px-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {t.sample_type}
                           </td>
-                          <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">
+                          <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">
                             {t.normal_range || 'Standard'}
                           </td>
-                          <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 whitespace-nowrap">
                             {t.turnaround_hours} hours
                           </td>
-                          <td className="py-2.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                          <td className="py-2.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap">
                             {formatPKR(parseFloat(t.price || 0))}
                           </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              onClick={() => {
-                                setTestForm({
-                                  test_code: t.test_code,
-                                  test_name: t.test_name,
-                                  category: t.category,
-                                  sample_type: t.sample_type,
-                                  price: t.price,
-                                  turnaround_hours: t.turnaround_hours,
-                                  normal_range: t.normal_range || '',
-                                  units: t.units || '',
-                                });
-                                setIsAddTestModalOpen(true);
-                              }}
-                              title="Edit Test Definition"
-                            >
-                              Edit
-                            </Button>
+                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setTestForm({
+                                    test_code: t.test_code,
+                                    test_name: t.test_name,
+                                    category: t.category,
+                                    sample_type: t.sample_type,
+                                    price: t.price,
+                                    turnaround_hours: t.turnaround_hours,
+                                    normal_range: t.normal_range || '',
+                                    units: t.units || '',
+                                  });
+                                  setIsAddTestModalOpen(true);
+                                }}
+                                title="Edit Test Definition"
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setTestToDelete(t);
+                                  setDeleteError('');
+                                  setDeleteModalOpen(true);
+                                }}
+                                title="Permanently Delete Test"
+                                aria-label="Permanently Delete Test"
+                                className="h-7 w-7 p-0 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -682,6 +725,33 @@ export default function LaboratoryPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Permanent Deletion Modal for Lab Tests */}
+        <Modal
+          isOpen={deleteModalOpen}
+          onClose={() => { setDeleteModalOpen(false); setTestToDelete(null); }}
+          title="Permanently Delete Lab Test"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { setDeleteModalOpen(false); setTestToDelete(null); }}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDeleteTest}>Delete Permanently</Button>
+            </>
+          }
+        >
+          {deleteError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{deleteError}</span>
+            </div>
+          )}
+          <div className="text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>Are you sure you want to permanently delete lab test <strong className="text-slate-900 dark:text-white">{testToDelete?.test_name}</strong> ({testToDelete?.test_code})?</p>
+            <p className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
+              Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if clinical patient orders exist for this investigation.
+            </p>
+          </div>
         </Modal>
       </div>
     </AppLayout>

@@ -127,19 +127,38 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM lab_test_catalog WHERE id = ?`, [id]);
     if (!existing) return apiError('Lab test not found in catalog', 404);
 
-    await query(`UPDATE lab_test_catalog SET is_active = 0 WHERE id = ?`, [id]);
+    const conflicts = [];
+    try {
+      const orderItems = await query(`SELECT COUNT(*) as cnt FROM lab_order_items WHERE test_id = ?`, [id]);
+      const oCnt = Number(orderItems[0]?.cnt || 0);
+      if (oCnt > 0) conflicts.push(`Laboratory Test Orders (${oCnt})`);
+    } catch {}
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete diagnostic test "${existing.test_name}" (${existing.test_code}). ` +
+        `Linked clinical laboratory orders exist: ${conflicts.join(', ')}. ` +
+        `Please deactivate this test in the catalog instead to preserve patient diagnostic history.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM lab_test_catalog WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Lab test record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'LAB_TEST_DEACTIVATED',
+      action: 'LAB_TEST_DELETE_PERMANENT',
       module: 'laboratory',
       recordId: id,
       details: { test_code: existing.test_code, test_name: existing.test_name },
     });
 
-    return apiSuccess(null, 'Lab test deactivated successfully');
+    return apiSuccess({ id, test_code: existing.test_code }, `Diagnostic test "${existing.test_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, 500);
   }
 }

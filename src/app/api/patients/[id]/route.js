@@ -203,7 +203,7 @@ export async function DELETE(request, { params }) {
 
   const normRole = normalizeRole(user.role);
   if (!['SuperAdmin', 'Admin'].includes(normRole)) {
-    return apiError('Access forbidden: Only System Administrators can deactivate patient master records', 403);
+    return apiError('Access forbidden: Only System Administrators can permanently delete patient records', 403);
   }
 
   const { id } = await params;
@@ -211,19 +211,66 @@ export async function DELETE(request, { params }) {
   if (!patientId) return apiError('Invalid patient ID', 400);
 
   try {
-    // Soft delete to protect clinical history
-    await query(`UPDATE patients SET is_active = 0 WHERE id = ?`, [patientId]);
+    const patRows = await query(`SELECT id, mrn, first_name, last_name FROM patients WHERE id = ? LIMIT 1`, [patientId]);
+    if (!patRows || patRows.length === 0) return apiError('Patient not found', 404);
+    const pat = patRows[0];
+
+    // Check clinical, appointment, laboratory, and billing dependencies
+    const depChecks = [
+      { name: 'Consultations', sql: `SELECT COUNT(*) as cnt FROM consultations WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Prescriptions', sql: `SELECT COUNT(*) as cnt FROM prescriptions WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Laboratory Orders', sql: `SELECT COUNT(*) as cnt FROM lab_orders WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Invoices', sql: `SELECT COUNT(*) as cnt FROM invoices WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Payments', sql: `SELECT COUNT(*) as cnt FROM payments WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Patient Advances', sql: `SELECT COUNT(*) as cnt FROM patient_advances WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Credit Notes', sql: `SELECT COUNT(*) as cnt FROM credit_notes WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Appointments', sql: `SELECT COUNT(*) as cnt FROM appointments WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Inpatient Admissions', sql: `SELECT COUNT(*) as cnt FROM patient_admissions WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Queue Entries', sql: `SELECT COUNT(*) as cnt FROM queues WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Service Requests', sql: `SELECT COUNT(*) as cnt FROM service_requests WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Theater Bookings', sql: `SELECT COUNT(*) as cnt FROM theater_bookings WHERE patient_id = ?`, params: [patientId] },
+      { name: 'Patient Merge History', sql: `SELECT COUNT(*) as cnt FROM patient_merges WHERE primary_patient_id = ? OR merged_patient_id = ?`, params: [patientId, patientId] },
+    ];
+
+    const conflicts = [];
+    for (const c of depChecks) {
+      const res = await query(c.sql, c.params);
+      const cnt = Number(res[0]?.cnt || 0);
+      if (cnt > 0) conflicts.push(`${c.name} (${cnt})`);
+    }
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete patient "${pat.first_name} ${pat.last_name}" (${pat.mrn}). ` +
+        `Protected clinical, financial or operational records exist: ${conflicts.join(', ')}. ` +
+        `To retain medical history, please deactivate this patient record instead.`,
+        409
+      );
+    }
+
+    // Physical permanent deletion for unreferenced record
+    const result = await query(`DELETE FROM patients WHERE id = ?`, [patientId]);
+    if (result.affectedRows === 0) {
+      return apiError('Patient record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'PATIENT_DEACTIVATE',
+      action: 'PATIENT_DELETE_PERMANENT',
       module: 'patients',
       recordId: patientId,
+      details: { mrn: pat.mrn, name: `${pat.first_name} ${pat.last_name}` },
     });
 
-    return apiSuccess(null, 'Patient deactivated successfully');
+    return apiSuccess(
+      { id: patientId, mrn: pat.mrn },
+      `Patient master record "${pat.first_name} ${pat.last_name}" permanently deleted successfully.`
+    );
   } catch (err) {
-    return apiError('Failed to deactivate patient: ' + err.message, 500);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete patient because linked clinical or financial records exist. Deactivate the patient record instead.', 409);
+    }
+    return apiError('Failed to delete patient: ' + err.message, 500);
   }
 }

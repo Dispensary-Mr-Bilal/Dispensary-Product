@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   BarChart3, DollarSign, Stethoscope, Pill, FlaskConical, 
@@ -180,46 +180,50 @@ export default function ReportsPage() {
                     <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Revenue Collected by Department</h3>
                     </div>
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
-                        <tr>
-                          <th className="py-2.5 px-4">Service Category</th>
-                          <th className="py-2.5 px-4 text-right">Billed</th>
-                          <th className="py-2.5 px-4 text-right">Collected</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {data.revenueByType?.map((r, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                            <td className="py-2 px-4 uppercase font-bold text-slate-800 dark:text-slate-200">{r.invoice_type}</td>
-                            <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(r.billed).toFixed(2)}</td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">Rs. {parseFloat(r.collected).toFixed(2)}</td>
+                    <div className="overflow-x-auto rounded-[14px]">
+                      <table className="w-full text-left text-xs min-w-[450px]">
+                        <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                          <tr>
+                            <th className="py-2.5 px-3 uppercase tracking-wider">Service Category</th>
+                            <th className="py-2.5 px-3 uppercase tracking-wider text-right">Billed</th>
+                            <th className="py-2.5 px-3 uppercase tracking-wider text-right">Collected</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {data.revenueByType?.map((r, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                              <td className="py-2 px-3 uppercase font-bold text-slate-800 dark:text-slate-200">{r.invoice_type}</td>
+                              <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(r.billed).toFixed(2)}</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">Rs. {parseFloat(r.collected).toFixed(2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </Card>
 
                   <Card noPadding>
                     <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Expenses by Category</h3>
                     </div>
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
-                        <tr>
-                          <th className="py-2.5 px-4">Expense Category</th>
-                          <th className="py-2.5 px-4 text-right">Total Amount (Rs.)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {data.expensesByCategory?.map((e, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                            <td className="py-2 px-4 font-semibold text-slate-800 dark:text-slate-200">{e.expense_category}</td>
-                            <td className="py-2 px-4 text-right font-mono font-bold text-rose-600 dark:text-rose-400">Rs. {parseFloat(e.total).toFixed(2)}</td>
+                    <div className="overflow-x-auto rounded-[14px]">
+                      <table className="w-full text-left text-xs min-w-[400px]">
+                        <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                          <tr>
+                            <th className="py-2.5 px-3 uppercase tracking-wider">Expense Category</th>
+                            <th className="py-2.5 px-3 uppercase tracking-wider text-right">Total Amount (Rs.)</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {data.expensesByCategory?.map((e, idx) => (
+                            <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                              <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">{e.expense_category}</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-rose-600 dark:text-rose-400">Rs. {parseFloat(e.total).toFixed(2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </Card>
                 </div>
               </div>
@@ -232,46 +236,50 @@ export default function ReportsPage() {
                   <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                     <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Physician Consultation Volumes</h3>
                   </div>
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
-                      <tr>
-                        <th className="py-2.5 px-4">Specialist Doctor</th>
-                        <th className="py-2.5 px-4">Specialty</th>
-                        <th className="py-2.5 px-4 text-right">Completed Visits</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {data.visitsByDoctor?.map((d, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                          <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{d.doctor_name}</td>
-                          <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{d.specialty}</td>
-                          <td className="py-2 px-4 text-right font-bold text-teal-700 dark:text-[#087F8C]">{d.visit_count}</td>
+                  <div className="overflow-x-auto rounded-[14px]">
+                    <table className="w-full text-left text-xs min-w-[450px]">
+                      <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                        <tr>
+                          <th className="py-2.5 px-3 uppercase tracking-wider">Specialist Doctor</th>
+                          <th className="py-2.5 px-3 uppercase tracking-wider">Specialty</th>
+                          <th className="py-2.5 px-3 uppercase tracking-wider text-right">Completed Visits</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {data.visitsByDoctor?.map((d, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{d.doctor_name}</td>
+                            <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{d.specialty}</td>
+                            <td className="py-2 px-3 text-right font-bold text-teal-700 dark:text-[#087F8C]">{d.visit_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </Card>
 
                 <Card noPadding>
                   <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                     <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Top Clinical Diagnoses Frequency</h3>
                   </div>
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
-                      <tr>
-                        <th className="py-2.5 px-4">Diagnosis</th>
-                        <th className="py-2.5 px-4 text-right">Cases Logged</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {data.topDiagnoses?.map((dx, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                          <td className="py-2 px-4 font-medium text-slate-800 dark:text-slate-200">{dx.diagnosis}</td>
-                          <td className="py-2 px-4 text-right font-bold text-slate-900 dark:text-slate-100">{dx.frequency}</td>
+                  <div className="overflow-x-auto rounded-[14px]">
+                    <table className="w-full text-left text-xs min-w-[400px]">
+                      <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
+                        <tr>
+                          <th className="py-2.5 px-3 uppercase tracking-wider">Diagnosis</th>
+                          <th className="py-2.5 px-3 uppercase tracking-wider text-right">Cases Logged</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {data.topDiagnoses?.map((dx, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 font-medium text-slate-800 dark:text-slate-200">{dx.diagnosis}</td>
+                            <td className="py-2 px-3 text-right font-bold text-slate-900 dark:text-slate-100">{dx.frequency}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </Card>
               </div>
             )}
@@ -282,27 +290,27 @@ export default function ReportsPage() {
                 <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                   <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Comprehensive Pharmacy Stock Valuation Ledger</h3>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
+                <div className="overflow-x-auto rounded-[14px]">
+                  <table className="w-full text-left text-xs min-w-[750px]">
+                    <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                       <tr>
-                        <th className="py-2.5 px-4">Brand Name</th>
-                        <th className="py-2.5 px-4">Generic Name</th>
-                        <th className="py-2.5 px-4">Form</th>
-                        <th className="py-2.5 px-4 text-center">Current Stock</th>
-                        <th className="py-2.5 px-4 text-right">Cost Value (Rs.)</th>
-                        <th className="py-2.5 px-4 text-right">Retail Value (Rs.)</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider">Brand Name</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider">Generic Name</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider">Form</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-center">Current Stock</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-right">Cost Value (Rs.)</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-right">Retail Value (Rs.)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {pharmacyStockPagination.paginatedItems.map((s) => (
                         <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                          <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{s.brand_name}</td>
-                          <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{s.generic_name}</td>
-                          <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{s.category}</td>
-                          <td className="py-2 px-4 text-center font-mono font-bold text-slate-800 dark:text-slate-200">{s.current_stock}</td>
-                          <td className="py-2 px-4 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(s.cost_value).toFixed(2)}</td>
-                          <td className="py-2 px-4 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">Rs. {parseFloat(s.retail_value).toFixed(2)}</td>
+                          <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{s.brand_name}</td>
+                          <td className="py-2 px-3 text-slate-500 dark:text-slate-400">{s.generic_name}</td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{s.category}</td>
+                          <td className="py-2 px-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200">{s.current_stock}</td>
+                          <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-400">Rs. {parseFloat(s.cost_value).toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-teal-700 dark:text-[#087F8C]">Rs. {parseFloat(s.retail_value).toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -327,25 +335,25 @@ export default function ReportsPage() {
                 <div className="px-4 py-3 border-b border-slate-200 dark:border-navy-700">
                   <h3 className="font-semibold text-slate-900 dark:text-slate-100 text-sm">Laboratory Test Investigation Volumes & Flag Analysis</h3>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-[#0E1B33]/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-navy-700">
+                <div className="overflow-x-auto rounded-[14px]">
+                  <table className="w-full text-left text-xs min-w-[750px]">
+                    <thead className="bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px] border-b border-slate-200 dark:border-navy-700">
                       <tr>
-                        <th className="py-2.5 px-4">Diagnostic Test</th>
-                        <th className="py-2.5 px-4">Category</th>
-                        <th className="py-2.5 px-4 text-center">Total Orders</th>
-                        <th className="py-2.5 px-4 text-center">Abnormal Results</th>
-                        <th className="py-2.5 px-4 text-center">Critical Flags</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider">Diagnostic Test</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider">Category</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-center">Total Orders</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-center">Abnormal Results</th>
+                        <th className="py-2.5 px-3 uppercase tracking-wider text-center">Critical Flags</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {labVolumesPagination.paginatedItems.map((t, idx) => (
                         <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                          <td className="py-2 px-4 font-semibold text-slate-900 dark:text-slate-100">{t.test_name}</td>
-                          <td className="py-2 px-4 text-slate-600 dark:text-slate-400">{t.category}</td>
-                          <td className="py-2 px-4 text-center font-mono font-bold text-slate-900 dark:text-slate-100">{t.total_tests_ordered}</td>
-                          <td className="py-2 px-4 text-center font-mono font-bold text-amber-600 dark:text-amber-400">{t.abnormal_count}</td>
-                          <td className="py-2 px-4 text-center font-mono font-bold text-rose-600 dark:text-rose-400">{t.critical_count}</td>
+                          <td className="py-2 px-3 font-semibold text-slate-900 dark:text-slate-100">{t.test_name}</td>
+                          <td className="py-2 px-3 text-slate-600 dark:text-slate-400">{t.category}</td>
+                          <td className="py-2 px-3 text-center font-mono font-bold text-slate-900 dark:text-slate-100">{t.total_tests_ordered}</td>
+                          <td className="py-2 px-3 text-center font-mono font-bold text-amber-600 dark:text-amber-400">{t.abnormal_count}</td>
+                          <td className="py-2 px-3 text-center font-mono font-bold text-rose-600 dark:text-rose-400">{t.critical_count}</td>
                         </tr>
                       ))}
                     </tbody>

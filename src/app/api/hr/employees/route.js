@@ -166,19 +166,48 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM employees WHERE id = ?`, [id]);
     if (!existing) return apiError('Employee not found', 404);
 
-    await query(`UPDATE employees SET status = 'terminated' WHERE id = ?`, [id]);
+    const depChecks = [
+      { name: 'Payroll Records', sql: `SELECT COUNT(*) as cnt FROM payrolls WHERE employee_id = ?`, params: [id] },
+      { name: 'Attendance Records', sql: `SELECT COUNT(*) as cnt FROM attendance WHERE employee_id = ?`, params: [id] },
+      { name: 'Leave Records', sql: `SELECT COUNT(*) as cnt FROM leaves WHERE employee_id = ?`, params: [id] },
+      { name: 'System User Link', sql: `SELECT COUNT(*) as cnt FROM users WHERE employee_id = ? OR employee_id = ?`, params: [String(id), existing.employee_code] },
+    ];
+
+    const conflicts = [];
+    for (const c of depChecks) {
+      const res = await query(c.sql, c.params);
+      const cnt = Number(res[0]?.cnt || 0);
+      if (cnt > 0) conflicts.push(`${c.name} (${cnt})`);
+    }
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete employee "${existing.first_name} ${existing.last_name}" (${existing.employee_code}). ` +
+        `Linked HR records exist: ${conflicts.join(', ')}. ` +
+        `Please update employment status to Terminated or Inactive instead to preserve historical records.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM employees WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Employee record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'EMPLOYEE_TERMINATED',
+      action: 'EMPLOYEE_DELETE_PERMANENT',
       module: 'hr',
       recordId: id,
-      details: { employee_code: existing.employee_code },
+      details: { employee_code: existing.employee_code, name: `${existing.first_name} ${existing.last_name}` },
     });
 
-    return apiSuccess(null, 'Employee record deactivated/terminated successfully');
+    return apiSuccess({ id, employee_code: existing.employee_code }, `Employee "${existing.first_name} ${existing.last_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete employee because linked HR/payroll records exist. Update employment status instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }

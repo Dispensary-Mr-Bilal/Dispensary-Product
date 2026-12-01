@@ -282,19 +282,50 @@ export async function DELETE(request) {
     const [existing] = await query(`SELECT * FROM assets WHERE id = ?`, [id]);
     if (!existing) return apiError('Asset not found', 404);
 
-    await query(`UPDATE assets SET status = 'disposed' WHERE id = ?`, [id]);
+    const conflicts = [];
+    const depRes = await query(`SELECT COUNT(*) as cnt FROM asset_depreciation_runs WHERE asset_id = ?`, [id]);
+    const depCnt = Number(depRes[0]?.cnt || 0);
+    if (depCnt > 0) conflicts.push(`Depreciation Runs (${depCnt})`);
+
+    const maintRes = await query(`SELECT COUNT(*) as cnt FROM asset_maintenances WHERE asset_id = ?`, [id]);
+    const maintCnt = Number(maintRes[0]?.cnt || 0);
+    if (maintCnt > 0) conflicts.push(`Maintenance Records (${maintCnt})`);
+
+    const jRes = await query(
+      `SELECT COUNT(*) as cnt FROM journal_entries WHERE reference_id = ? AND reference_type LIKE '%asset%'`,
+      [existing.asset_code]
+    );
+    const jCnt = Number(jRes[0]?.cnt || 0);
+    if (jCnt > 0) conflicts.push(`General Ledger Journals (${jCnt})`);
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete asset "${existing.asset_name}" (${existing.asset_code}). ` +
+        `Linked accounting or maintenance records exist: ${conflicts.join(', ')}. ` +
+        `Please use the authorized Dispose Asset action instead to derecognize capitalized assets.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM assets WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Asset record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'ASSET_DEACTIVATED',
+      action: 'ASSET_DELETE_PERMANENT',
       module: 'assets',
       recordId: id,
-      details: { asset_code: existing.asset_code },
+      details: { asset_code: existing.asset_code, asset_name: existing.asset_name },
     });
 
-    return apiSuccess(null, 'Asset marked as disposed/deactivated');
+    return apiSuccess({ id, asset_code: existing.asset_code }, `Asset "${existing.asset_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete asset due to existing relational database references. Dispose or deactivate it instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }

@@ -59,18 +59,34 @@ export async function PATCH(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { id, account_name, parent_id } = await request.json();
-    if (!id || !account_name) {
-      return apiError('Account ID and name are required', 400);
+    const { id, account_name, parent_id, is_active } = await request.json();
+    if (!id) {
+      return apiError('Account ID is required', 400);
     }
 
     const [account] = await query(`SELECT * FROM chart_of_accounts WHERE id = ?`, [id]);
     if (!account) return apiError('Account not found', 404);
 
-    await query(
-      `UPDATE chart_of_accounts SET account_name = ?, parent_id = ? WHERE id = ?`,
-      [account_name.trim(), parent_id || null, id]
-    );
+    const updates = [];
+    const params = [];
+    if (account_name !== undefined) {
+      if (!String(account_name).trim()) return apiError('Account name cannot be empty', 400);
+      updates.push('account_name = ?');
+      params.push(String(account_name).trim());
+    }
+    if (parent_id !== undefined) {
+      updates.push('parent_id = ?');
+      params.push(parent_id || null);
+    }
+    if (is_active !== undefined) {
+      updates.push('is_active = ?');
+      params.push(is_active ? 1 : 0);
+    }
+
+    if (updates.length > 0) {
+      params.push(id);
+      await query(`UPDATE chart_of_accounts SET ${updates.join(', ')} WHERE id = ?`, params);
+    }
 
     await logAudit({
       userId: user.id,
@@ -78,10 +94,10 @@ export async function PATCH(request) {
       action: 'ACCOUNT_UPDATED',
       module: 'finance',
       recordId: id,
-      details: { account_name, parent_id },
+      details: { account_name, parent_id, is_active },
     });
 
-    return apiSuccess({ id, account_name }, 'Account updated successfully');
+    return apiSuccess({ id, account_name: account_name ?? account.account_name }, 'Account updated successfully');
   } catch (err) {
     return apiError(err.message, 400);
   }
@@ -99,28 +115,72 @@ export async function DELETE(request) {
     const [account] = await query(`SELECT * FROM chart_of_accounts WHERE id = ?`, [id]);
     if (!account) return apiError('Account not found', 404);
 
-    if (parseFloat(account.current_balance) !== 0) {
-      return apiError('Cannot deactivate account with a non-zero balance', 400);
+    const conflicts = [];
+    if (parseFloat(account.current_balance || 0) !== 0) {
+      conflicts.push(`Non-zero current balance (${account.current_balance})`);
     }
 
-    const [journalLines] = await query(`SELECT COUNT(*) as count FROM journal_items WHERE account_id = ?`, [id]);
-    if (journalLines && journalLines[0]?.count > 0) {
-      return apiError('Cannot deactivate account with historical journal transactions', 400);
+    const [journalLines] = await query(`SELECT COUNT(*) as count FROM journal_entry_lines WHERE account_id = ?`, [id]);
+    if (journalLines && Number(journalLines.count) > 0) {
+      conflicts.push(`Posted Journal Lines (${journalLines.count})`);
     }
 
-    await query(`UPDATE chart_of_accounts SET is_active = 0 WHERE id = ?`, [id]);
+    const [childAccounts] = await query(`SELECT COUNT(*) as count FROM chart_of_accounts WHERE parent_id = ?`, [id]);
+    if (childAccounts && Number(childAccounts.count) > 0) {
+      conflicts.push(`Child Sub-Accounts (${childAccounts.count})`);
+    }
+
+    const [expenseRefs] = await query(`SELECT COUNT(*) as count FROM expenses WHERE account_id = ?`, [id]);
+    if (expenseRefs && Number(expenseRefs.count) > 0) {
+      conflicts.push(`Expenses (${expenseRefs.count})`);
+    }
+
+    const [openingRefs] = await query(`SELECT COUNT(*) as count FROM opening_balances WHERE account_code = ?`, [account.account_code]);
+    if (openingRefs && Number(openingRefs.count) > 0) {
+      conflicts.push(`Opening Balances (${openingRefs.count})`);
+    }
+
+    const [reconRefs] = await query(`SELECT COUNT(*) as count FROM bank_reconciliations WHERE account_code = ?`, [account.account_code]);
+    if (reconRefs && Number(reconRefs.count) > 0) {
+      conflicts.push(`Bank Reconciliations (${reconRefs.count})`);
+    }
+
+    const [transferRefs] = await query(
+      `SELECT COUNT(*) as count FROM fund_transfers WHERE from_account_code = ? OR to_account_code = ?`,
+      [account.account_code, account.account_code]
+    );
+    if (transferRefs && Number(transferRefs.count) > 0) {
+      conflicts.push(`Fund Transfers (${transferRefs.count})`);
+    }
+
+    if (conflicts.length > 0) {
+      return apiError(
+        `Cannot permanently delete ledger account "${account.account_name}" (${account.account_code}). ` +
+        `Financial ledger dependencies exist: ${conflicts.join(', ')}. ` +
+        `To preserve double-entry accounting integrity, please deactivate the account instead.`,
+        409
+      );
+    }
+
+    const delRes = await query(`DELETE FROM chart_of_accounts WHERE id = ?`, [id]);
+    if (delRes.affectedRows === 0) {
+      return apiError('Chart of accounts record could not be deleted', 404);
+    }
 
     await logAudit({
       userId: user.id,
       userName: user.username,
-      action: 'ACCOUNT_DEACTIVATED',
+      action: 'ACCOUNT_DELETE_PERMANENT',
       module: 'finance',
       recordId: id,
-      details: { account_code: account.account_code },
+      details: { account_code: account.account_code, account_name: account.account_name },
     });
 
-    return apiSuccess(null, 'Account deactivated successfully');
+    return apiSuccess({ id, account_code: account.account_code }, `Ledger account "${account.account_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 400);
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete ledger account due to linked accounting records. Deactivate the account instead.', 409);
+    }
+    return apiError(err.message, 500);
   }
 }
