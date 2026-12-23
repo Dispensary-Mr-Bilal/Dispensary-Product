@@ -84,14 +84,22 @@ export function getSslConfig() {
 
 export function getPool() {
   if (!_poolInstance) {
+    const host = process.env.MYSQL_HOST?.trim();
+    const database = process.env.MYSQL_DATABASE?.trim();
+    const user = process.env.MYSQL_USER?.trim();
+
+    if (!host || !database || !user) {
+      throw new Error('Database configuration missing: MYSQL_HOST, MYSQL_DATABASE, and MYSQL_USER must be configured.');
+    }
+
     const ssl = getSslConfig();
 
     _poolInstance = mysql.createPool({
-      host: process.env.MYSQL_HOST || '127.0.0.1',
+      host,
       port: parseInt(process.env.MYSQL_PORT || '3306', 10),
-      user: process.env.MYSQL_USER || 'root',
-      password: process.env.MYSQL_PASSWORD || '',
-      database: process.env.MYSQL_DATABASE || 'dispensary_erp',
+      user,
+      password: process.env.MYSQL_PASSWORD ?? '',
+      database,
       waitForConnections: true,
       connectionLimit: 15,
       maxIdle: 10,

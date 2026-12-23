@@ -22,6 +22,13 @@ export const PatientSchema = z.object({
   chronic_conditions: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   consent_agreed: z.boolean().default(true),
+  patient_category: z.enum(['regular', 'clinic_employee', 'employee_family']).optional().default('regular'),
+  benefit_employee_id: z.union([z.number().int().positive(), z.string(), z.null()]).optional().nullable(),
+  benefit_relationship: z.enum(['self', 'father', 'mother', 'wife', 'son', 'daughter']).optional().nullable(),
+  eligibility_status: z.enum(['active', 'inactive', 'revoked']).optional().default('active'),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Effective from date must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Effective to date must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
+  benefit_notes: z.string().max(255).optional().nullable(),
 });
 
 export const DoctorSchema = z.object({

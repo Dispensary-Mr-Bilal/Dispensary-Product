@@ -235,11 +235,12 @@ export default function CRMPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="CRM, Patient Feedback & Grievance Tickets"
           subtitle="Workflow H: Patient satisfaction ratings, formal complaint resolution tracking and doctor follow-up schedules"
           breadcrumb="Operations / CRM"
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => setIsFeedbackModalOpen(true)}>
                 <Star className="w-4 h-4 mr-1 text-amber-500" /> Log Patient Rating
               </Button>

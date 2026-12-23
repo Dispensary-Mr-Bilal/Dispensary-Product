@@ -643,11 +643,12 @@ export default function OperationsPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Hospital Operations & Inpatient Care"
           subtitle="Clinical procedures, inpatient admissions, ward rooms & beds, and operation theater schedules"
           breadcrumb="Hospital / Operations"
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => { setEditingRoom(null); setError(''); setRoomForm({ room_number: '', room_name: '', department: 'General Ward', floor: 'Ground Floor', room_type: 'general', charge_per_day: '50.00', capacity: '2' }); setIsAddRoomModalOpen(true); }}>
                 <DoorOpen className="w-4 h-4 mr-1.5 text-[#087F8C]" /> Add Room
               </Button>

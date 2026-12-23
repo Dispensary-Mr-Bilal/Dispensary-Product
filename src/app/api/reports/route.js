@@ -57,6 +57,8 @@ export async function GET(request) {
           COALESCE(SUM(grand_total), 0) as total_billed,
           COALESCE(SUM(paid_amount), 0) as total_collected,
           COALESCE(SUM(balance_amount), 0) as total_receivable,
+          COALESCE(SUM(CASE WHEN benefit_type = 'employee_free_treatment' THEN benefit_amount ELSE 0 END), 0) as total_employee_benefit_waived,
+          SUM(CASE WHEN benefit_type = 'employee_free_treatment' THEN 1 ELSE 0 END) as employee_benefit_count,
           COUNT(*) as invoice_count
         FROM invoices ${invWhere}
       `, invParams);
@@ -90,6 +92,8 @@ export async function GET(request) {
           totalBilled: parseFloat(invTotals?.total_billed || 0),
           totalCollected: parseFloat(invTotals?.total_collected || 0),
           totalReceivable: parseFloat(invTotals?.total_receivable || 0),
+          totalEmployeeBenefitWaived: parseFloat(invTotals?.total_employee_benefit_waived || 0),
+          employeeBenefitCount: Number(invTotals?.employee_benefit_count || 0),
           totalExpenses: parseFloat(expTotals?.total_expenses || 0),
           netIncome: parseFloat(invTotals?.total_collected || 0) - parseFloat(expTotals?.total_expenses || 0),
           invoiceCount: invTotals?.invoice_count || 0,

@@ -83,6 +83,10 @@ export async function POST(request) {
 
       const invoice = invRows[0];
 
+      if (invoice.benefit_type === 'employee_free_treatment') {
+        throw new Error('Employee/Family free-treatment benefit invoices have Rs. 0.00 patient payable and require no cash payment.');
+      }
+
       if (invoice.payment_status === 'paid') {
         throw new Error('This invoice is already fully paid');
       }

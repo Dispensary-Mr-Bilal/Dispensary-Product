@@ -1,22 +1,41 @@
 'use client';
 import { useState, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit, Trash2
+  Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit, Trash2, ShieldCheck, Ticket
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, formatPKR } from '@/components/ui/UiElements';
+import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, Tabs, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { PrintPatientSlip, PrintVisitReceipt } from '@/components/print/PrintTemplates';
+
+const FAMILY_RELATION_OPTIONS = [
+  { value: 'father', label: 'Father' },
+  { value: 'mother', label: 'Mother' },
+  { value: 'wife', label: 'Wife' },
+  { value: 'son', label: 'Son' },
+  { value: 'daughter', label: 'Daughter' },
+];
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 function PatientsContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get('search') || '';
+  const urlCategory = searchParams.get('category') || 'ALL';
+  const urlRegisterBenefit = searchParams.get('registerBenefit') === '1';
+  const urlEmployeeId = searchParams.get('employeeId') || '';
+  const ALLOWED_CATEGORIES = ['ALL', 'regular', 'clinic_employee', 'employee_family', 'free_treatment', 'inactive_benefit'];
+
   const [patients, setPatients] = useState([]);
+  const [eligibleEmployees, setEligibleEmployees] = useState([]);
+  const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(urlSearch);
+  const [categoryFilter, setCategoryFilter] = useState(ALLOWED_CATEGORIES.includes(urlCategory) ? urlCategory : 'ALL');
+  const [categoryCounts, setCategoryCounts] = useState({ ALL: 0, regular: 0, clinic_employee: 0, employee_family: 0, free_treatment: 0, inactive_benefit: 0 });
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [total, setTotal] = useState(0);
@@ -25,6 +44,25 @@ function PatientsContent() {
     setSearch(urlSearch);
     setPage(1);
   }, [urlSearch]);
+  useEffect(() => {
+    if (ALLOWED_CATEGORIES.includes(urlCategory)) {
+      setCategoryFilter(urlCategory);
+      setPage(1);
+    }
+  }, [urlCategory]);
+
+  const handleCategoryChange = (nextCategory) => {
+    const valid = ['ALL', 'regular', 'clinic_employee', 'employee_family', 'free_treatment', 'inactive_benefit'].includes(nextCategory)
+      ? nextCategory
+      : 'ALL';
+    setCategoryFilter(valid);
+    setPage(1);
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (valid !== 'ALL') params.set('category', valid);
+    const qs = params.toString();
+    router.replace(qs ? `/patients?${qs}` : '/patients', { scroll: false });
+  };
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -35,6 +73,7 @@ function PatientsContent() {
     guardian_name: '', guardian_phone: '', emergency_contact_name: '',
     emergency_contact_phone: '', referral_source: 'Walk-in',
     allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
   });
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [patientDetails, setPatientDetails] = useState(null);
@@ -47,6 +86,7 @@ function PatientsContent() {
     guardian_name: '', guardian_phone: '', emergency_contact_name: '',
     emergency_contact_phone: '', referral_source: 'Walk-in',
     allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
   });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -63,13 +103,63 @@ function PatientsContent() {
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  // Independent Generate Token vs Generate Patient Slip state
+  const [tokenTargetPatient, setTokenTargetPatient] = useState(null);
+  const [tokenForm, setTokenForm] = useState({ doctor_id: '', department: 'General OPD', priority: 'normal' });
+  const [tokenSubmitting, setTokenSubmitting] = useState(false);
+  const [tokenError, setTokenError] = useState('');
+  const [existingTokenConflict, setExistingTokenConflict] = useState(null);
+  const [printTokenReceipt, setPrintTokenReceipt] = useState(null);
+  const [isTokenReprint, setIsTokenReprint] = useState(false);
+
+  const [printSlipData, setPrintSlipData] = useState(null);
+  const [isSlipReprint, setIsSlipReprint] = useState(false);
+  const [slipLoadingPatientId, setSlipLoadingPatientId] = useState(null);
+  const [actionBannerError, setActionBannerError] = useState('');
+
+  const fetchDoctors = useCallback(async () => {
+    try {
+      const res = await fetch('/api/doctors');
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success) setDoctors(json.data || []);
+    } catch {
+      // Optional directory when user lacks doctors:view
+    }
+  }, []);
+
+  const fetchEligibleEmployees = useCallback(async () => {
+    try {
+      const res = await fetch('/api/patients?eligibleEmployees=1');
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success) setEligibleEmployees(json.data?.employees || []);
+    } catch {
+      // Optional directory only when user has create/edit permission
+    }
+  }, []);
+
+  useEffect(() => {
+    if (urlRegisterBenefit) {
+      setFormData((prev) => ({
+        ...prev,
+        patient_category: 'employee_family',
+        benefit_employee_id: urlEmployeeId || prev.benefit_employee_id,
+        benefit_relationship: prev.benefit_relationship || 'wife',
+      }));
+      setIsAddModalOpen(true);
+    }
+  }, [urlRegisterBenefit, urlEmployeeId]);
+
   const fetchPatients = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}`);
+      const catParam = categoryFilter && categoryFilter !== 'ALL' ? `&category=${encodeURIComponent(categoryFilter)}` : '';
+      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${catParam}`);
       const json = await res.json();
       if (json.success) {
         setPatients(json.data.patients || []);
+        if (json.data.categoryCounts) setCategoryCounts(json.data.categoryCounts);
         setTotalPages(json.data.pagination?.totalPages || 1);
         setTotal(json.data.pagination?.total || 0);
       }
@@ -78,9 +168,93 @@ function PatientsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, page, limit]);
+  }, [search, categoryFilter, page, limit]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
+  useEffect(() => { fetchEligibleEmployees(); }, [fetchEligibleEmployees]);
+  useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
+
+  const handleOpenTokenModal = (patient) => {
+    setTokenError('');
+    setExistingTokenConflict(null);
+    setTokenTargetPatient(patient);
+    const defaultDoc = doctors[0];
+    setTokenForm({
+      doctor_id: defaultDoc ? String(defaultDoc.id) : '',
+      department: defaultDoc?.department || 'General OPD',
+      priority: 'normal',
+    });
+  };
+
+  const handleSubmitGenerateToken = async (e) => {
+    e.preventDefault();
+    if (!tokenTargetPatient) return;
+    setTokenError('');
+    setExistingTokenConflict(null);
+    if (!tokenForm.doctor_id) {
+      setTokenError('Please select an attending doctor before generating a token.');
+      return;
+    }
+    setTokenSubmitting(true);
+    try {
+      const res = await fetch('/api/reception', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patient_id: tokenTargetPatient.id,
+          doctor_id: parseInt(tokenForm.doctor_id, 10),
+          department: tokenForm.department || 'General OPD',
+          priority: tokenForm.priority || 'normal',
+        }),
+      });
+      const json = await res.json();
+      if (res.status === 409 && json?.errors?.existingQueue) {
+        setExistingTokenConflict(json.errors.existingQueue);
+        setTokenError(json.message || 'An active token already exists for this visit today.');
+        return;
+      }
+      if (!res.ok || !json.success) {
+        setTokenError(json.message || 'Failed to generate queue token.');
+        return;
+      }
+      setTokenTargetPatient(null);
+      setIsTokenReprint(false);
+      setPrintTokenReceipt(json.data.receipt);
+    } catch (err) {
+      setTokenError('Network error generating token: ' + err.message);
+    } finally {
+      setTokenSubmitting(false);
+    }
+  };
+
+  const handleGeneratePatientSlip = async (patient, mode = 'generate') => {
+    setActionBannerError('');
+    setSlipLoadingPatientId(patient.id);
+    try {
+      const url = mode === 'reprint' ? `/api/patients/${patient.id}?slip=1` : `/api/patients/${patient.id}`;
+      const res = await fetch(
+        url,
+        mode === 'reprint'
+          ? { method: 'GET' }
+          : {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'generate_slip', mode }),
+            }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data?.slip) {
+        setActionBannerError(json.message || 'Failed to generate patient clinical slip.');
+        return;
+      }
+      setIsSlipReprint(mode === 'reprint' || !json.data.createdNewVisit);
+      setPrintSlipData(json.data.slip);
+    } catch (err) {
+      setActionBannerError('Error preparing patient clinical slip: ' + err.message);
+    } finally {
+      setSlipLoadingPatientId(null);
+    }
+  };
 
   const handleOpenDetails = async (patient) => {
     setSelectedPatient(patient);
@@ -102,17 +276,36 @@ function PatientsContent() {
     guardian_name: '', guardian_phone: '', emergency_contact_name: '',
     emergency_contact_phone: '', referral_source: 'Walk-in',
     allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
+  });
+
+  const buildPatientPayload = (data) => ({
+    ...data,
+    benefit_employee_id: data.patient_category === 'regular' || !data.benefit_employee_id ? null : parseInt(data.benefit_employee_id, 10),
+    benefit_relationship: data.patient_category === 'clinic_employee'
+      ? 'self'
+      : data.patient_category === 'employee_family'
+      ? (data.benefit_relationship || null)
+      : null,
   });
 
   const handleCreatePatient = async (allowDuplicate = false) => {
     setFormError('');
     setDuplicateWarning(null);
+    if (formData.patient_category !== 'regular' && !formData.benefit_employee_id) {
+      setFormError('Please select an active Clinic Employee for employee or family free-treatment eligibility.');
+      return;
+    }
+    if (formData.patient_category === 'employee_family' && !formData.benefit_relationship) {
+      setFormError('Please select the immediate family relationship (Father, Mother, Wife, Son, or Daughter).');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/patients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, allow_duplicate: allowDuplicate }),
+        body: JSON.stringify({ ...buildPatientPayload(formData), allow_duplicate: allowDuplicate }),
       });
       const json = await res.json();
       if (res.status === 409) { setDuplicateWarning(json.message); return; }
@@ -157,6 +350,7 @@ function PatientsContent() {
       const res = await fetch(`/api/patients/${patient.id}`);
       const json = await res.json();
       const p = json.data?.patient || patient;
+      const ben = json.data?.benefit || p.benefit || {};
       setEditFormData({
         first_name: p.first_name || '',
         last_name: p.last_name || '',
@@ -177,6 +371,11 @@ function PatientsContent() {
         chronic_conditions: p.chronic_conditions || '',
         notes: p.notes || '',
         consent_agreed: true,
+        patient_category: ben.hasBenefitRecord ? (ben.beneficiary_type || 'regular') : 'regular',
+        benefit_employee_id: ben.employee_id ? String(ben.employee_id) : '',
+        benefit_relationship: ben.relationship && ben.relationship !== 'self' ? ben.relationship : '',
+        eligibility_status: ben.eligibility_status || 'active',
+        benefit_notes: ben.notes || '',
       });
       setIsEditModalOpen(true);
     } catch (err) {
@@ -188,12 +387,20 @@ function PatientsContent() {
     e.preventDefault();
     if (!editingPatient) return;
     setFormError('');
+    if (editFormData.patient_category !== 'regular' && !editFormData.benefit_employee_id) {
+      setFormError('Please select an active Clinic Employee for employee or family free-treatment eligibility.');
+      return;
+    }
+    if (editFormData.patient_category === 'employee_family' && !editFormData.benefit_relationship) {
+      setFormError('Please select the immediate family relationship (Father, Mother, Wife, Son, or Daughter).');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch(`/api/patients/${editingPatient.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editFormData),
+        body: JSON.stringify(buildPatientPayload(editFormData)),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -244,11 +451,12 @@ function PatientsContent() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Patient Master Index & Registry"
           subtitle="Demographics, Medical Record Numbers (MRN), allergy profiles and visit history"
           breadcrumb={['Clinical', 'Patients']}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" onClick={() => setIsMergeModalOpen(true)}>
                 <GitMerge className="w-4 h-4 mr-1.5" /> Merge Duplicate
               </Button>
@@ -259,16 +467,51 @@ function PatientsContent() {
           }
         />
 
+        <Tabs
+          tabs={[
+            { id: 'ALL', label: 'All Patients', badge: categoryCounts.ALL },
+            { id: 'free_treatment', label: 'Free-Treatment Eligible', badge: categoryCounts.free_treatment },
+            { id: 'clinic_employee', label: 'Clinic Employees', badge: categoryCounts.clinic_employee },
+            { id: 'employee_family', label: 'Employee Family', badge: categoryCounts.employee_family },
+            { id: 'regular', label: 'Regular Patients', badge: categoryCounts.regular },
+            { id: 'inactive_benefit', label: 'Inactive / Revoked Benefits', badge: categoryCounts.inactive_benefit },
+          ]}
+          activeTab={categoryFilter}
+          onChange={handleCategoryChange}
+        />
+
         {/* Search + Filter Bar */}
-        <div className="flex items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+        {actionBannerError && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{actionBannerError}</span>
+            </div>
+            <button type="button" onClick={() => setActionBannerError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
+          </div>
+        )}
+        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
           <SearchInput
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by MRN, Name, Phone, or CNIC..."
-            className="flex-1"
+            className="flex-1 w-full"
           />
+          <select
+            value={categoryFilter}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C] w-full sm:w-auto"
+            aria-label="Filter by patient category"
+          >
+            <option value="ALL">All Patients</option>
+            <option value="regular">Regular Patients</option>
+            <option value="clinic_employee">Clinic Employees</option>
+            <option value="employee_family">Employee Family Members</option>
+            <option value="free_treatment">Free-Treatment Eligible</option>
+            <option value="inactive_benefit">Inactive or Revoked Benefits</option>
+          </select>
           <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
-            {patients.length} record{patients.length !== 1 ? 's' : ''}
+            {total} record{total !== 1 ? 's' : ''}
           </span>
         </div>
 
@@ -280,6 +523,7 @@ function PatientsContent() {
                 <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60">
                   <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MRN</th>
                   <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Full Name</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-[230px]">Category / Benefit</th>
                   <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Gender / DOB</th>
                   <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Contact</th>
                   <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Blood Group</th>
@@ -289,9 +533,9 @@ function PatientsContent() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
-                  <tr><td colSpan="7" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
+                  <tr><td colSpan="8" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
                 ) : patients.length === 0 ? (
-                  <tr><td colSpan="7">
+                  <tr><td colSpan="8">
                     <EmptyState icon={Users} title="No patients registered" description='Click "Register New Patient" to add your first patient.' />
                   </td></tr>
                 ) : patients.map((p) => (
@@ -300,6 +544,35 @@ function PatientsContent() {
                     <td className="px-4 py-3">
                       <span className="font-semibold text-slate-900 dark:text-slate-100 block">{p.first_name} {p.last_name}</span>
                       {p.cnic && <span className="text-[10px] text-slate-400 dark:text-slate-500">CNIC: {p.cnic}</span>}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.benefit?.hasBenefitRecord ? (
+                        <div className="space-y-1">
+                          <Badge
+                            className="whitespace-nowrap"
+                            variant={
+                              p.benefit_eligible
+                                ? 'success'
+                                : p.benefit?.needs_verification
+                                ? 'warning'
+                                : 'danger'
+                            }
+                          >
+                            <ShieldCheck className="w-3 h-3 mr-1 inline shrink-0" />
+                            {p.benefit.benefit_badge}
+                          </Badge>
+                          <div className="text-[10.5px] text-slate-600 dark:text-slate-300 leading-snug">
+                            <span className="font-semibold text-teal-800 dark:text-teal-300 block whitespace-nowrap">
+                              {p.benefit_employee_name} ({p.benefit_employee_code})
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400 block whitespace-nowrap">
+                              Relation: <strong>{p.benefit_relationship_label}</strong> • Emp: <strong className="capitalize">{p.benefit.employee_status}</strong> • Benefit: <strong className="capitalize">{p.benefit_eligibility_status?.replace('_', ' ')}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <Badge className="whitespace-nowrap" variant="neutral">Regular Patient</Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                       <span>{p.gender}</span>
@@ -320,8 +593,25 @@ function PatientsContent() {
                         <span className="text-slate-400 text-xs">None recorded</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleOpenTokenModal(p)}
+                          title="Generate Queue Token (independent from clinical slip)"
+                        >
+                          <Ticket className="w-3.5 h-3.5 mr-1" /> Generate Token
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          loading={slipLoadingPatientId === p.id}
+                          onClick={() => handleGeneratePatientSlip(p, 'generate')}
+                          title="Generate Clinical Patient Slip (no queue token created)"
+                        >
+                          <FileText className="w-3.5 h-3.5 mr-1 text-[#1E2460] dark:text-[#087F8C]" /> Generate Patient Slip
+                        </Button>
                         <Button variant="outline" size="sm" onClick={() => handleOpenDetails(p)} title="View clinical chart">
                           <Eye className="w-3 h-3 mr-0.5" /> View
                         </Button>
@@ -416,6 +706,78 @@ function PatientsContent() {
               </div>
               <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={formData.chronic_conditions} onChange={(e) => setF('chronic_conditions', e.target.value)} className={inputCls} placeholder="e.g. Hypertension, Diabetes" /></div>
             </div>
+
+            {/* Patient Category & Employee Free-Treatment Benefit */}
+            <div className="p-3.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/80 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#087F8C]" /> Patient Category & Free-Treatment Eligibility
+                </span>
+                <span className="text-[10px] text-teal-700 dark:text-teal-400 font-medium">Server-verified benefit</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls}>Patient Category</label>
+                  <select
+                    value={formData.patient_category}
+                    onChange={(e) => {
+                      const nextCat = e.target.value;
+                      setFormData((prev) => ({
+                        ...prev,
+                        patient_category: nextCat,
+                        benefit_employee_id: nextCat === 'regular' ? '' : prev.benefit_employee_id,
+                        benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
+                      }));
+                    }}
+                    className={inputCls}
+                  >
+                    <option value="regular">Regular Patient</option>
+                    <option value="clinic_employee">Clinic Employee (Free Treatment)</option>
+                    <option value="employee_family">Employee Family Member (Free Treatment)</option>
+                  </select>
+                </div>
+
+                {formData.patient_category !== 'regular' && (
+                  <div>
+                    <label className={labelCls}>Active Clinic Employee <span className="text-rose-500">*</span></label>
+                    <SearchableSelect
+                      value={formData.benefit_employee_id}
+                      onChange={(e) => setF('benefit_employee_id', e.target.value)}
+                      placeholder="-- Select Clinic Employee --"
+                      searchPlaceholder="Search employee name or code..."
+                    >
+                      <option value="">-- Select Clinic Employee --</option>
+                      {eligibleEmployees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})
+                        </option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+                )}
+
+                {formData.patient_category === 'employee_family' && (
+                  <div>
+                    <label className={labelCls}>Family Relationship <span className="text-rose-500">*</span></label>
+                    <select
+                      value={formData.benefit_relationship}
+                      onChange={(e) => setF('benefit_relationship', e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">-- Select Relationship --</option>
+                      {FAMILY_RELATION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+              {formData.patient_category !== 'regular' && eligibleEmployees.length === 0 && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                  No active employees found in HR. Onboard an active employee in the HR &amp; Payroll module first before linking free-treatment eligibility.
+                </p>
+              )}
+            </div>
           </div>
         </Modal>
 
@@ -430,11 +792,95 @@ function PatientsContent() {
             <div className="py-12 flex flex-col items-center gap-3"><LoadingSpinner size="lg" /><p className="text-sm text-slate-500">Loading clinical record...</p></div>
           ) : patientDetails ? (
             <div className="space-y-6 text-sm">
+              <div className="flex flex-wrap items-center justify-end gap-2 pb-2 border-b border-slate-200 dark:border-navy-700">
+                <Button variant="primary" size="sm" onClick={() => { const target = selectedPatient; setSelectedPatient(null); handleOpenTokenModal(target); }}>
+                  <Ticket className="w-3.5 h-3.5 mr-1" /> Generate Token
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => { const target = selectedPatient; setSelectedPatient(null); handleGeneratePatientSlip(target, 'generate'); }}>
+                  <FileText className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Generate Patient Slip
+                </Button>
+              </div>
               <div className="p-4 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">MRN</span><span className="font-bold text-slate-900 dark:text-slate-100">{patientDetails.patient?.mrn}</span></div>
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Phone</span><span className="font-semibold text-slate-800 dark:text-slate-200">{patientDetails.patient?.phone}</span></div>
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Blood Group</span><Badge variant="primary">{patientDetails.patient?.blood_group || 'N/A'}</Badge></div>
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">Allergies</span><span className="font-bold text-rose-600 dark:text-rose-400">{patientDetails.patient?.allergies || 'None'}</span></div>
+              </div>
+              {/* Employee Healthcare Benefit Section */}
+              <div className={`p-4 rounded-xl border text-xs space-y-3 ${
+                patientDetails.benefit?.isEligible
+                  ? 'bg-teal-50/80 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800 text-teal-950 dark:text-teal-100'
+                  : patientDetails.benefit?.hasBenefitRecord
+                  ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-950 dark:text-amber-200'
+                  : 'bg-slate-50 dark:bg-[#0E1B33] border-slate-200 dark:border-navy-700 text-slate-700 dark:text-slate-300'
+              }`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="font-bold uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[#087F8C] shrink-0" />
+                    Employee Healthcare Benefit
+                  </h4>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={patientDetails.benefit?.isEligible ? 'success' : patientDetails.benefit?.hasBenefitRecord ? 'warning' : 'neutral'}>
+                      {patientDetails.benefit?.hasBenefitRecord ? patientDetails.benefit.benefit_badge : 'Regular Patient'}
+                    </Badge>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        const pat = selectedPatient;
+                        setSelectedPatient(null);
+                        handleOpenEdit(pat);
+                      }}
+                    >
+                      <Edit className="w-3 h-3 mr-1" /> Manage Benefit
+                    </Button>
+                  </div>
+                </div>
+
+                {patientDetails.benefit?.hasBenefitRecord ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 border-t border-slate-200/70 dark:border-navy-700/70">
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Linked Employee</span>
+                      <span className="font-bold">{patientDetails.benefit.employee_name || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Employee Code</span>
+                      <span className="font-mono font-bold">{patientDetails.benefit.employee_code || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Family Relationship</span>
+                      <span className="font-semibold">{patientDetails.benefit.relationship_label || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Employment Status</span>
+                      <span className="font-semibold capitalize">{patientDetails.benefit.employee_status?.replace('_', ' ') || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Eligibility Status</span>
+                      <span className="font-bold capitalize">{patientDetails.benefit.effective_status?.replace('_', ' ') || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Benefit Activation Date</span>
+                      <span className="font-mono">{patientDetails.benefit.activation_date || 'N/A'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Verification Details</span>
+                      <span>
+                        {patientDetails.benefit.verified_at
+                          ? `${patientDetails.benefit.verified_by_name || 'Verified Staff'} (${new Date(patientDetails.benefit.verified_at).toLocaleDateString()})`
+                          : 'Pending Verification'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Treatment Coverage</span>
+                      <span className="font-semibold">{patientDetails.benefit.treatment_coverage}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Registered as a <strong>Regular Patient</strong> under standard clinic billing. Use <strong>Manage Benefit</strong> above to link to an active clinic employee if eligible.
+                  </p>
+                )}
               </div>
               {/* Visits */}
               <div>
@@ -481,10 +927,20 @@ function PatientsContent() {
                   <div className="space-y-1.5">
                     {patientDetails.invoices.map((inv) => (
                       <div key={inv.id} className="p-2.5 bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 rounded flex justify-between items-center">
-                        <div><span className="font-bold text-slate-800 dark:text-slate-200">{inv.invoice_number}</span> <span className="text-slate-500 dark:text-slate-400 uppercase text-xs">({inv.invoice_type})</span></div>
+                        <div>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{inv.invoice_number}</span>{' '}
+                          <span className="text-slate-500 dark:text-slate-400 uppercase text-xs">({inv.invoice_type})</span>
+                          {inv.benefit_type === 'employee_free_treatment' && (
+                            <span className="ml-2 text-[10px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/40 px-1.5 py-0.5 rounded">
+                              Free Treatment (Orig: Rs. {parseFloat(inv.subtotal || 0).toFixed(2)})
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-3">
                           <span className="font-bold text-slate-900 dark:text-slate-100">Rs. {parseFloat(inv.grand_total || 0).toFixed(2)}</span>
-                          <Badge variant={inv.payment_status === 'paid' ? 'success' : 'danger'}>{inv.payment_status}</Badge>
+                          <Badge variant={inv.payment_status === 'paid' ? 'success' : 'danger'}>
+                            {inv.benefit_type === 'employee_free_treatment' ? 'benefit waived' : inv.payment_status}
+                          </Badge>
                         </div>
                       </div>
                     ))}
@@ -652,7 +1108,206 @@ function PatientsContent() {
               <div><label className={labelCls}>Known Allergies</label><input type="text" value={editFormData.allergies} onChange={(e) => setEF('allergies', e.target.value)} className={inputCls} placeholder="Penicillin, NSAIDs, etc." /></div>
               <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={editFormData.chronic_conditions} onChange={(e) => setEF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Hypertension, Type 2 Diabetes, etc." /></div>
             </div>
+
+            {/* Edit Patient Category & Employee Benefit */}
+            <div className="p-3.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/80 space-y-3">
+              <span className="text-xs font-bold text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#087F8C]" /> Patient Category &amp; Free-Treatment Eligibility
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Patient Category</label>
+                  <select
+                    value={editFormData.patient_category}
+                    onChange={(e) => {
+                      const nextCat = e.target.value;
+                      setEditFormData((prev) => ({
+                        ...prev,
+                        patient_category: nextCat,
+                        benefit_employee_id: nextCat === 'regular' ? '' : prev.benefit_employee_id,
+                        benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
+                        eligibility_status: nextCat === 'regular' ? 'inactive' : 'active',
+                      }));
+                    }}
+                    className={inputCls}
+                  >
+                    <option value="regular">Regular Patient (Standard Billing)</option>
+                    <option value="clinic_employee">Clinic Employee (Free Treatment)</option>
+                    <option value="employee_family">Employee Family Member (Free Treatment)</option>
+                  </select>
+                </div>
+
+                {editFormData.patient_category !== 'regular' && (
+                  <div>
+                    <label className={labelCls}>Eligibility Status</label>
+                    <select
+                      value={editFormData.eligibility_status}
+                      onChange={(e) => setEF('eligibility_status', e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="active">Active (Free Treatment Enabled)</option>
+                      <option value="inactive">Inactive (Temporarily Paused)</option>
+                      <option value="revoked">Revoked</option>
+                    </select>
+                  </div>
+                )}
+
+                {editFormData.patient_category !== 'regular' && (
+                  <div>
+                    <label className={labelCls}>Linked Clinic Employee <span className="text-rose-500">*</span></label>
+                    <SearchableSelect
+                      value={editFormData.benefit_employee_id}
+                      onChange={(e) => setEF('benefit_employee_id', e.target.value)}
+                      placeholder="-- Select Clinic Employee --"
+                      searchPlaceholder="Search employee name or code..."
+                    >
+                      <option value="">-- Select Clinic Employee --</option>
+                      {eligibleEmployees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})
+                        </option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+                )}
+
+                {editFormData.patient_category === 'employee_family' && (
+                  <div>
+                    <label className={labelCls}>Family Relationship <span className="text-rose-500">*</span></label>
+                    <select
+                      value={editFormData.benefit_relationship}
+                      onChange={(e) => setEF('benefit_relationship', e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">-- Select Relationship --</option>
+                      {FAMILY_RELATION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
+        </Modal>
+
+        {/* Independent Generate Token Modal from Patient Registry */}
+        <Modal
+          isOpen={!!tokenTargetPatient}
+          onClose={() => { setTokenTargetPatient(null); setTokenError(''); setExistingTokenConflict(null); }}
+          title={tokenTargetPatient ? `Generate Queue Token — ${tokenTargetPatient.first_name} ${tokenTargetPatient.last_name}` : 'Generate Token'}
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setTokenTargetPatient(null)}>Cancel</Button>
+              {existingTokenConflict ? (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const existing = existingTokenConflict;
+                    setTokenTargetPatient(null);
+                    setIsTokenReprint(true);
+                    setPrintTokenReceipt(existing);
+                  }}
+                >
+                  <Printer className="w-3.5 h-3.5 mr-1" /> Reprint Token ({existingTokenConflict.token_number})
+                </Button>
+              ) : (
+                <Button variant="primary" loading={tokenSubmitting} onClick={handleSubmitGenerateToken}>
+                  <Ticket className="w-3.5 h-3.5 mr-1" /> Issue Token
+                </Button>
+              )}
+            </>
+          }
+        >
+          {tokenTargetPatient && (
+            <form onSubmit={handleSubmitGenerateToken} className="space-y-4 text-xs">
+              {tokenError && (
+                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{tokenError}</span>
+                </div>
+              )}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700">
+                <span className="font-bold text-slate-900 dark:text-white block">{tokenTargetPatient.first_name} {tokenTargetPatient.last_name}</span>
+                <span className="text-[11px] font-mono text-teal-700 dark:text-[#087F8C]">{tokenTargetPatient.mrn} • {tokenTargetPatient.phone}</span>
+              </div>
+              <div>
+                <label className={labelCls}>Attending Doctor <span className="text-rose-500">*</span></label>
+                <SearchableSelect
+                  required
+                  value={tokenForm.doctor_id}
+                  onChange={(e) => {
+                    const doc = doctors.find((d) => String(d.id) === String(e.target.value));
+                    setTokenForm((prev) => ({
+                      ...prev,
+                      doctor_id: e.target.value,
+                      department: doc?.department || prev.department,
+                    }));
+                  }}
+                  placeholder="— Choose Doctor —"
+                  searchPlaceholder="Search doctor by name or specialty..."
+                >
+                  <option value="">— Choose Doctor —</option>
+                  {doctors.map((d) => (
+                    <option key={d.id} value={d.id}>{d.full_name} ({d.specialty})</option>
+                  ))}
+                </SearchableSelect>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Department</label>
+                  <input
+                    type="text"
+                    value={tokenForm.department}
+                    onChange={(e) => setTokenForm((prev) => ({ ...prev, department: e.target.value }))}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Priority</label>
+                  <select
+                    value={tokenForm.priority}
+                    onChange={(e) => setTokenForm((prev) => ({ ...prev, priority: e.target.value }))}
+                    className={inputCls}
+                  >
+                    <option value="normal">Normal</option>
+                    <option value="emergency">Emergency</option>
+                    <option value="elderly">Elderly / Disabled</option>
+                    <option value="vip">VIP</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        {/* Independent Token Print Modal */}
+        <Modal
+          isOpen={!!printTokenReceipt}
+          onClose={() => setPrintTokenReceipt(null)}
+          title={isTokenReprint ? 'Queue Token Slip (Reprint)' : 'Queue Token Slip'}
+          size="md"
+        >
+          <PrintVisitReceipt
+            visit={printTokenReceipt}
+            isReprint={isTokenReprint}
+            onClose={() => setPrintTokenReceipt(null)}
+          />
+        </Modal>
+
+        {/* Independent Clinical Patient Slip Print Modal */}
+        <Modal
+          isOpen={!!printSlipData}
+          onClose={() => setPrintSlipData(null)}
+          title={isSlipReprint ? 'Clinical Patient Slip (Reprint)' : 'Clinical Patient Slip'}
+          size="md"
+        >
+          <PrintPatientSlip
+            slip={printSlipData}
+            isReprint={isSlipReprint}
+            onClose={() => setPrintSlipData(null)}
+          />
         </Modal>
 
         {/* Permanent Deletion Confirmation Modal */}

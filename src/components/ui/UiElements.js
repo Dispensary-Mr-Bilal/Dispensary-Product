@@ -318,25 +318,43 @@ export function LoadingSpinner({ size = 'md', className = '' }) {
 }
 
 // ─── PageHeader (20px-26px Responsive Title, Compact Actions) ──────────────────────────────────
-export function PageHeader({ title, subtitle, breadcrumb, actions, children }) {
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-      <div className="min-w-0">
-        {breadcrumb && (
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
-            {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
-              <span key={i} className="flex items-center gap-1.5">
-                {i > 0 && <span className="text-slate-400">/</span>}
-                <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
-                  {crumb}
-                </span>
+export function PageHeader({ title, subtitle, breadcrumb, actions, children, stacked = false }) {
+  const headingContent = (
+    <div className={stacked ? 'w-full min-w-0' : 'min-w-0'}>
+      {breadcrumb && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
+          {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
+            <span key={i} className="flex items-center gap-1.5">
+              {i > 0 && <span className="text-slate-400">/</span>}
+              <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
+                {crumb}
               </span>
-            ))}
+            </span>
+          ))}
+        </div>
+      )}
+      <h1 className="page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold text-[#0B2D5B] dark:text-white tracking-tight leading-tight font-heading">{title}</h1>
+      {subtitle && <p className="caption-text text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5">{subtitle}</p>}
+    </div>
+  );
+
+  if (stacked) {
+    return (
+      <div className="flex flex-col gap-3.5 mb-5">
+        {headingContent}
+        {(actions || children) && (
+          <div className="flex items-center gap-2.5 flex-wrap w-full">
+            {actions}
+            {children}
           </div>
         )}
-        <h1 className="page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold text-[#0B2D5B] dark:text-white tracking-tight leading-tight font-heading">{title}</h1>
-        {subtitle && <p className="caption-text text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5">{subtitle}</p>}
       </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      {headingContent}
       {(actions || children) && (
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           {actions}

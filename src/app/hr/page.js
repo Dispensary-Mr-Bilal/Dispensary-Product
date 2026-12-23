@@ -1,8 +1,9 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
-  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power
+  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power, ShieldCheck, UserPlus
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
@@ -13,6 +14,7 @@ const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border b
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function HRPage() {
+  const router = useRouter();
   const [employees, setEmployees] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [payrolls, setPayrolls] = useState([]);
@@ -36,6 +38,11 @@ export default function HRPage() {
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const [selectedPayslip, setSelectedPayslip] = useState(null);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [selectedBenefitEmp, setSelectedBenefitEmp] = useState(null);
+  const [benefitPatientsList, setBenefitPatientsList] = useState([]);
+  const [benefitLinkForm, setBenefitLinkForm] = useState({ patient_id: '', beneficiary_type: 'employee_family', relationship: 'wife', notes: '' });
+  const [benefitError, setBenefitError] = useState('');
+  const [benefitSubmitting, setBenefitSubmitting] = useState(false);
 
   // Employee Form
   const [empForm, setEmpForm] = useState({
@@ -234,7 +241,7 @@ export default function HRPage() {
       });
       const json = await res.json();
       if (res.ok && json.success) {
-        setSuccessMsg(`Employee ${emp.first_name} ${emp.last_name} status updated to ${newStatus}.`);
+        setSuccessMsg(json.message || `Employee ${emp.first_name} ${emp.last_name} status updated to ${newStatus}.`);
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchHRData();
       } else {
@@ -242,6 +249,88 @@ export default function HRPage() {
       }
     } catch (err) {
       setError(err.message || 'Error updating status.');
+    }
+  };
+
+  const handleOpenBenefitsModal = async (emp) => {
+    setSelectedBenefitEmp(emp);
+    setBenefitError('');
+    setBenefitLinkForm({ patient_id: '', beneficiary_type: 'employee_family', relationship: 'wife', notes: '' });
+    try {
+      const res = await fetch('/api/hr/employees?benefitPatients=1');
+      const json = await res.json();
+      if (json.success) setBenefitPatientsList(json.data?.patients || []);
+    } catch {
+      // ignore optional directory error
+    }
+  };
+
+  const handleLinkBeneficiary = async (e) => {
+    e.preventDefault();
+    if (!selectedBenefitEmp) return;
+    if (!benefitLinkForm.patient_id) {
+      setBenefitError('Please select a registered patient record to link.');
+      return;
+    }
+    setBenefitSubmitting(true);
+    setBenefitError('');
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'link_patient_benefit',
+          employee_id: selectedBenefitEmp.id,
+          patient_id: parseInt(benefitLinkForm.patient_id, 10),
+          beneficiary_type: benefitLinkForm.beneficiary_type,
+          relationship: benefitLinkForm.beneficiary_type === 'clinic_employee' ? 'self' : benefitLinkForm.relationship,
+          notes: benefitLinkForm.notes || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setBenefitError(extractFriendlyError(json, 'Failed to link patient free-treatment benefit'));
+        return;
+      }
+      setSuccessMsg('Patient linked to employee free-treatment benefit successfully.');
+      setBenefitLinkForm({ patient_id: '', beneficiary_type: 'employee_family', relationship: 'wife', notes: '' });
+      await fetchHRData();
+      setSelectedBenefitEmp((prev) => {
+        if (!prev) return null;
+        return null;
+      });
+    } catch (err) {
+      setBenefitError(err.message);
+    } finally {
+      setBenefitSubmitting(false);
+    }
+  };
+
+  const handleToggleBeneficiaryStatus = async (patientId, nextStatus) => {
+    setBenefitError('');
+    setBenefitSubmitting(true);
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'revoke_patient_benefit',
+          patient_id: patientId,
+          eligibility_status: nextStatus,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setBenefitError(extractFriendlyError(json, 'Failed to update benefit eligibility'));
+        return;
+      }
+      setSuccessMsg(json.message || `Beneficiary status updated to ${nextStatus}.`);
+      setSelectedBenefitEmp(null);
+      fetchHRData();
+    } catch (err) {
+      setBenefitError(err.message);
+    } finally {
+      setBenefitSubmitting(false);
     }
   };
 
@@ -441,11 +530,12 @@ export default function HRPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Human Resources, Attendance & Payroll"
           subtitle="Workflow F: Staff directory, biometric verification, overtime rules and automated payroll disbursements"
           breadcrumb={['Operations', 'HR & Payroll']}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
                 <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C]" /> Log Attendance
               </Button>
@@ -602,9 +692,22 @@ export default function HRPage() {
                               <Badge variant={isActive ? 'success' : emp.status === 'on_leave' ? 'warning' : 'neutral'}>
                                 {emp.status ? emp.status.replace(/_/g, ' ') : 'active'}
                               </Badge>
+                              {(emp.beneficiaries?.length || 0) > 0 && (
+                                <span className="block text-[10px] font-semibold text-teal-700 dark:text-teal-300 mt-1">
+                                  {emp.active_beneficiary_count || 0} Free-Care Linked
+                                </span>
+                              )}
                             </td>
                             <td className="px-3.5 py-2.5 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1">
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => handleOpenBenefitsModal(emp)}
+                                  title="Manage Employee & Family Free-Treatment Beneficiaries"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5 mr-0.5 text-teal-600" /> Benefits
+                                </Button>
                                 <Button
                                   variant="outline"
                                   size="xs"
@@ -1412,6 +1515,153 @@ export default function HRPage() {
               Notice: Hard deletion is strictly blocked with HTTP 409 Conflict if this employee has linked payroll batches, attendance logs, or leave applications.
             </p>
           </div>
+        </Modal>
+
+        {/* Employee & Immediate Family Free-Treatment Benefits Modal */}
+        <Modal
+          isOpen={!!selectedBenefitEmp}
+          onClose={() => setSelectedBenefitEmp(null)}
+          title={selectedBenefitEmp ? `Free-Treatment Beneficiaries — ${selectedBenefitEmp.first_name} ${selectedBenefitEmp.last_name} (${selectedBenefitEmp.employee_code})` : ''}
+          size="lg"
+        >
+          {selectedBenefitEmp && (
+            <div className="space-y-5 text-xs">
+              {benefitError && (
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{benefitError}</span>
+                </div>
+              )}
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-slate-900 dark:text-slate-100">{selectedBenefitEmp.designation} • {selectedBenefitEmp.department}</span>
+                  <span className="block text-[11px] text-slate-500">Employment Status: <strong>{selectedBenefitEmp.status}</strong></span>
+                </div>
+                <Badge variant={selectedBenefitEmp.status === 'active' ? 'success' : 'warning'}>
+                  {selectedBenefitEmp.status === 'active' ? 'Eligible Sponsor' : 'Inactive Sponsor'}
+                </Badge>
+              </div>
+
+              <div>
+                <h4 className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider mb-2">
+                  Linked Beneficiaries ({selectedBenefitEmp.beneficiaries?.length || 0})
+                </h4>
+                {(selectedBenefitEmp.beneficiaries || []).length === 0 ? (
+                  <p className="text-slate-400 italic py-2">No patient or immediate family members are linked to this employee yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedBenefitEmp.beneficiaries.map((b) => (
+                      <div key={b.id} className="p-3 rounded-xl bg-white dark:bg-[#0E1B33] border border-slate-200 dark:border-navy-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-slate-900 dark:text-slate-100">{b.patient_name}</span>{' '}
+                          <span className="font-mono text-[11px] text-teal-700 dark:text-[#087F8C]">({b.mrn})</span>
+                          <span className="block text-[11px] text-slate-500 mt-0.5">
+                            Category: <strong>{b.beneficiary_type === 'clinic_employee' ? 'Clinic Employee (Self)' : 'Employee Family'}</strong> • Relationship: <strong>{b.relationship_label}</strong>
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={b.eligibility_status === 'active' && selectedBenefitEmp.status === 'active' ? 'success' : 'warning'}>
+                            {b.eligibility_status}
+                          </Badge>
+                          {b.eligibility_status === 'active' ? (
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              disabled={benefitSubmitting}
+                              onClick={() => handleToggleBeneficiaryStatus(b.patient_id, 'revoked')}
+                            >
+                              Revoke Eligibility
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              size="xs"
+                              disabled={benefitSubmitting || selectedBenefitEmp.status !== 'active'}
+                              onClick={() => handleToggleBeneficiaryStatus(b.patient_id, 'active')}
+                            >
+                              Restore Eligibility
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={handleLinkBeneficiary} className="p-4 rounded-xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800 space-y-3">
+                <span className="font-bold text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#087F8C]" /> Link Registered Patient for Free Treatment
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className={labelCls}>Registered Patient *</label>
+                    <SearchableSelect
+                      value={benefitLinkForm.patient_id}
+                      onChange={(e) => setBenefitLinkForm((prev) => ({ ...prev, patient_id: e.target.value }))}
+                      placeholder="-- Choose Patient --"
+                      searchPlaceholder="Search patient name or MRN..."
+                    >
+                      <option value="">-- Choose Patient --</option>
+                      {benefitPatientsList.map((pt) => (
+                        <option key={pt.id} value={pt.id}>
+                          {pt.first_name} {pt.last_name} ({pt.mrn})
+                        </option>
+                      ))}
+                    </SearchableSelect>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Benefit Category *</label>
+                    <select
+                      value={benefitLinkForm.beneficiary_type}
+                      onChange={(e) => setBenefitLinkForm((prev) => ({ ...prev, beneficiary_type: e.target.value }))}
+                      className={inputCls}
+                    >
+                      <option value="clinic_employee">Clinic Employee (Self)</option>
+                      <option value="employee_family">Immediate Family Member</option>
+                    </select>
+                  </div>
+                  {benefitLinkForm.beneficiary_type === 'employee_family' && (
+                    <div>
+                      <label className={labelCls}>Relationship *</label>
+                      <select
+                        value={benefitLinkForm.relationship}
+                        onChange={(e) => setBenefitLinkForm((prev) => ({ ...prev, relationship: e.target.value }))}
+                        className={inputCls}
+                      >
+                        <option value="father">Father</option>
+                        <option value="mother">Mother</option>
+                        <option value="wife">Wife</option>
+                        <option value="son">Son</option>
+                        <option value="daughter">Daughter</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    type="button"
+                    onClick={() => {
+                      const empId = selectedBenefitEmp.id;
+                      setSelectedBenefitEmp(null);
+                      router.push(`/patients?registerBenefit=1&employeeId=${empId}`);
+                    }}
+                  >
+                    <UserPlus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Register New Family / Employee Patient
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" type="button" onClick={() => setSelectedBenefitEmp(null)}>Close</Button>
+                    <Button variant="primary" size="sm" type="submit" loading={benefitSubmitting} disabled={selectedBenefitEmp.status !== 'active'}>
+                      Link Free-Treatment Benefit
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
         </Modal>
       </div>
     </AppLayout>

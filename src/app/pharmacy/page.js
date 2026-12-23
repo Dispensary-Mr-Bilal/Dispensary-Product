@@ -447,7 +447,11 @@ function PharmacyContent() {
       if (!res.ok || !json.success) {
         setError(extractFriendlyError(json, 'Dispensing failed'));
       } else {
-        setSuccessMsg(`Dispensed successfully! Invoiced under ${json.data.invoiceNumber} (Rs. ${parseFloat(json.data.grandTotal).toFixed(2)})`);
+        setSuccessMsg(
+          json.data.isFreeTreatment
+            ? `Dispensed under Employee Free Treatment! Invoice ${json.data.invoiceNumber} — Original: Rs. ${parseFloat(json.data.subtotal || 0).toFixed(2)}, Patient Payable: Rs. 0.00`
+            : `Dispensed successfully! Invoiced under ${json.data.invoiceNumber} (Rs. ${parseFloat(json.data.grandTotal || 0).toFixed(2)})`
+        );
         setDispenseForm({ patient_id: '', items: [] });
         fetchMedicines();
         fetchBatches();
@@ -585,11 +589,12 @@ function PharmacyContent() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title={headerMeta.title}
           subtitle={headerMeta.subtitle}
           breadcrumb={headerMeta.breadcrumb}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => { setError(''); setIsAddBatchModalOpen(true); }}>
                 <Layers className="w-4 h-4 mr-1.5 text-blue-500" /> Stock Batch Receipt
               </Button>
@@ -996,7 +1001,7 @@ function PharmacyContent() {
                 return <PrerequisiteAlert items={dispensePrereqs} />;
               })()}
               <form onSubmit={handleExecuteDispense} className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                   <div>
                     <label className={labelCls}>Select Patient *</label>
                     <SearchableSelect
@@ -1008,10 +1013,29 @@ function PharmacyContent() {
                     >
                       <option value="">-- Choose Patient for Dispense --</option>
                       {patients.map((p) => (
-                        <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
+                        <option key={p.id} value={p.id}>
+                          {p.first_name} {p.last_name} ({p.mrn}){p.benefit_eligible ? ' • Free Treatment' : ''}
+                        </option>
                       ))}
                     </SearchableSelect>
                   </div>
+                  {(() => {
+                    const selPat = patients.find((p) => String(p.id) === String(dispenseForm.patient_id));
+                    if (!selPat?.benefit_eligible) return null;
+                    return (
+                      <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-900 dark:text-teal-200 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold block">
+                            {selPat.patient_category === 'clinic_employee' ? 'Clinic Employee Free Treatment' : `Employee Family Free Treatment (${selPat.benefit_relationship_label || 'Dependent'})`}
+                          </span>
+                          <span className="text-[10px] text-teal-700 dark:text-teal-300">
+                            {selPat.benefit_employee_name} ({selPat.benefit_employee_code})
+                          </span>
+                        </div>
+                        <Badge variant="success">Payable: Rs. 0.00</Badge>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Dispense Line Builder */}
@@ -1130,7 +1154,22 @@ function PharmacyContent() {
 
                 <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100 dark:border-navy-800">
                   <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Cart Total: <span className="text-sm font-bold font-mono text-[#087F8C] ml-1">{formatPKR(dispenseCartTotal)}</span>
+                    {(() => {
+                      const selPat = patients.find((p) => String(p.id) === String(dispenseForm.patient_id));
+                      if (selPat?.benefit_eligible) {
+                        return (
+                          <span>
+                            Catalog Total: <span className="line-through text-slate-400 font-mono mx-1">{formatPKR(dispenseCartTotal)}</span>
+                            <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 ml-1">Patient Payable: Rs. 0.00 (Free Treatment)</span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <span>
+                          Cart Total: <span className="text-sm font-bold font-mono text-[#087F8C] ml-1">{formatPKR(dispenseCartTotal)}</span>
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-2">
                     {dispenseForm.items.length > 0 && (

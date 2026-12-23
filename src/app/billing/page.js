@@ -349,11 +349,12 @@ function BillingContent() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Billing, POS & Cash Management"
           subtitle="Workflow E: Consolidated invoices, payment postings, automated double-entry ledger & drawer shifts"
           breadcrumb="Financial / Billing"
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => { setRc11Error(''); setIsAdvanceModalOpen(true); }}>
                 + Collect Advance
               </Button>
@@ -488,19 +489,31 @@ function BillingContent() {
                           {inv.invoice_type}
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">{formatPKR(parseFloat(inv.grand_total))}
+                      <td className="py-2.5 px-3 text-right font-bold text-slate-900 dark:text-slate-100 font-mono whitespace-nowrap">
+                        {formatPKR(parseFloat(inv.grand_total))}
+                        {inv.benefit_type === 'employee_free_treatment' && (
+                          <span className="block text-[10px] text-teal-700 dark:text-teal-300 font-normal">
+                            Orig: {formatPKR(parseFloat(inv.subtotal || 0))} • Waiver
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 font-mono whitespace-nowrap">{formatPKR(parseFloat(inv.paid_amount))}
                       </td>
                       <td className="py-2.5 px-3 text-right font-bold font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">{formatPKR(parseFloat(inv.balance_amount))}
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <Badge variant={
-                          inv.payment_status === 'paid' ? 'success' :
-                          inv.payment_status === 'partially_paid' ? 'warning' : 'danger'
-                        }>
-                          {inv.payment_status.replace('_', ' ')}
-                        </Badge>
+                        {inv.benefit_type === 'employee_free_treatment' ? (
+                          <Badge variant="success">
+                            Free Treatment
+                          </Badge>
+                        ) : (
+                          <Badge variant={
+                            inv.payment_status === 'paid' ? 'success' :
+                            inv.payment_status === 'partially_paid' ? 'warning' : 'danger'
+                          }>
+                            {inv.payment_status.replace('_', ' ')}
+                          </Badge>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">

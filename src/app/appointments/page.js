@@ -196,7 +196,12 @@ export default function AppointmentsPage() {
                     <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400 font-semibold text-xs">{apt.appointment_number}</td>
                     <td className="px-4 py-3">
                       <span className="font-bold text-slate-900 dark:text-slate-100 block">{apt.patient_name}</span>
-                      <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">{apt.mrn} • {apt.patient_phone}</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500 font-mono block">{apt.mrn} • {apt.patient_phone}</span>
+                      {apt.benefit_eligible && (
+                        <Badge variant="success" className="mt-1">
+                          {apt.patient_category === 'clinic_employee' ? 'Clinic Employee — Free Treatment' : `Employee Family (${apt.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
+                        </Badge>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-semibold text-slate-800 dark:text-slate-200 block">{apt.doctor_name}</span>

@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -99,16 +100,36 @@ export async function POST(request) {
       );
       const requestId = reqRes.insertId;
 
-      // Automatically generate invoice for service procedure
+      // Automatically generate invoice for service procedure (with server-verified benefit check)
       const charge = parseFloat(srv.charge || 0);
       const invoiceNumber = await generateInvoiceNumber();
+      const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+        patientId: patient_id,
+        subtotal: charge,
+        baseNote: `Clinical procedure: ${srv.service_name}`,
+      });
 
       const [invRes] = await conn.query(
         `INSERT INTO invoices (
           invoice_number, patient_id, invoice_type, reference_id,
-          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
-        ) VALUES (?, ?, 'procedure', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
-        [invoiceNumber, patient_id, requestNumber, charge, charge, charge, `Clinical procedure: ${srv.service_name}`]
+          subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+          tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
+        ) VALUES (?, ?, 'procedure', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        [
+          invoiceNumber,
+          patient_id,
+          requestNumber,
+          benefitPlan.subtotal,
+          benefitPlan.discountAmount,
+          benefitPlan.benefitType,
+          benefitPlan.benefitEmployeeId,
+          benefitPlan.benefitRelationship,
+          benefitPlan.benefitAmount,
+          benefitPlan.grandTotal,
+          benefitPlan.balanceAmount,
+          benefitPlan.paymentStatus,
+          benefitPlan.notes,
+        ]
       );
       const invoiceId = invRes.insertId;
 
@@ -118,7 +139,7 @@ export async function POST(request) {
         [invoiceId, service_id, srv.service_name, charge, charge]
       );
 
-      return { requestId, requestNumber, invoiceId, invoiceNumber, charge };
+      return { requestId, requestNumber, invoiceId, invoiceNumber, charge, payableAmount: benefitPlan.grandTotal, isFreeTreatment: benefitPlan.isFreeTreatment };
     });
 
     await logAudit({

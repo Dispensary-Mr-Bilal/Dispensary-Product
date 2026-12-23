@@ -470,11 +470,12 @@ export default function FinancePage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Finance, Chart of Accounts & General Ledger"
           subtitle="Double-entry accounting, balanced journals, trial balance and operational expenses"
           breadcrumb="Financial / Finance"
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="primary" size="md" onClick={() => setIsAccountModalOpen(true)}>
                 <Plus className="w-4 h-4 mr-1.5" /> New Account
               </Button>

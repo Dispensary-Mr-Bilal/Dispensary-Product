@@ -1,9 +1,10 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import { Ticket, UserCheck, PhoneCall, CheckCircle2, AlertTriangle, Printer, Clock } from 'lucide-react';
+import { Ticket, UserCheck, PhoneCall, CheckCircle2, AlertTriangle, Printer, Clock, Eye, ShieldCheck, FileText } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, StatCard, EmptyState, LoadingSpinner, SearchableSelect, SearchInput, Pagination, usePagination, PrerequisiteAlert } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
+import { PrintPatientSlip, PrintVisitReceipt } from '@/components/print/PrintTemplates';
 import { extractFriendlyError } from '@/lib/validation';
 
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
@@ -16,6 +17,16 @@ export default function ReceptionQueuePage() {
   const [loading, setLoading] = useState(true);
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
   const [printToken, setPrintToken] = useState(null);
+  const [isReprintMode, setIsReprintMode] = useState(false);
+  const [existingTokenConflict, setExistingTokenConflict] = useState(null);
+
+  // Independent Generate Patient Slip modal & print state
+  const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
+  const [slipForm, setSlipForm] = useState({ patient_id: '', doctor_id: '' });
+  const [slipSubmitting, setSlipSubmitting] = useState(false);
+  const [slipError, setSlipError] = useState('');
+  const [printSlipData, setPrintSlipData] = useState(null);
+  const [isSlipReprint, setIsSlipReprint] = useState(false);
   const [formData, setFormData] = useState({ patient_id: '', doctor_id: '', department: 'General OPD', priority: 'normal' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +63,7 @@ export default function ReceptionQueuePage() {
   const handleCheckIn = async (e) => {
     e.preventDefault();
     setError('');
+    setExistingTokenConflict(null);
     if (missingPrerequisites.length > 0) return setError(missingPrerequisites[0].message);
     if (!formData.patient_id) return setError('Please select a patient.');
     if (!formData.doctor_id) return setError('Please select a doctor.');
@@ -63,13 +75,40 @@ export default function ReceptionQueuePage() {
         body: JSON.stringify({ ...formData, patient_id: parseInt(formData.patient_id, 10), doctor_id: parseInt(formData.doctor_id, 10) }),
       });
       const json = await res.json();
+      if (res.status === 409 && json?.errors?.existingQueue) {
+        setExistingTokenConflict(json.errors.existingQueue);
+        setError(json.message || 'Patient already has an active token for this doctor today.');
+        return;
+      }
       if (!res.ok || !json.success) {
         setError(extractFriendlyError(json, 'Check-in failed'));
       } else {
         setIsCheckInOpen(false);
         const selPat = patients.find(p => p.id === parseInt(formData.patient_id, 10));
         const selDoc = doctors.find(d => d.id === parseInt(formData.doctor_id, 10));
-        setPrintToken({ token_number: json.data.tokenNumber, patient_name: `${selPat?.first_name} ${selPat?.last_name}`, mrn: selPat?.mrn, doctor_name: selDoc?.full_name, room_number: selDoc?.room_number, priority: formData.priority, time: new Date().toLocaleTimeString() });
+        const receipt = json.data.receipt || {
+          id: json.data.id,
+          token_number: json.data.tokenNumber,
+          patient_name: `${selPat?.first_name || ''} ${selPat?.last_name || ''}`.trim(),
+          mrn: selPat?.mrn,
+          patient_phone: selPat?.phone,
+          gender: selPat?.gender,
+          doctor_name: selDoc?.full_name,
+          specialty: selDoc?.specialty,
+          room_number: selDoc?.room_number,
+          consultation_fee: selDoc?.consultation_fee,
+          department: formData.department,
+          priority: formData.priority,
+          queue_date: new Date().toISOString().split('T')[0],
+          created_at: new Date().toISOString(),
+          benefit_eligible: selPat?.benefit_eligible,
+          benefit: selPat?.benefit,
+          benefit_relationship_label: selPat?.benefit_relationship_label,
+          benefit_employee_code: selPat?.benefit_employee_code,
+          benefit_employee_name: selPat?.benefit_employee_name,
+        };
+        setIsReprintMode(false);
+        setPrintToken(receipt);
         setFormData({ patient_id: '', doctor_id: '', department: 'General OPD', priority: 'normal' });
         fetchQueues();
       }
@@ -82,6 +121,55 @@ export default function ReceptionQueuePage() {
       await fetch(`/api/reception/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
       fetchQueues();
     } catch (err) { console.error('Error:', err); }
+  };
+
+  const handleOpenRowPatientSlip = async (q) => {
+    try {
+      const res = await fetch(`/api/patients/${q.patient_id}?slip=1&queueId=${q.id}`);
+      const json = await res.json();
+      if (res.ok && json.success && json.data?.slip) {
+        setIsSlipReprint(true);
+        setPrintSlipData(json.data.slip);
+      } else {
+        setError(json.message || 'Unable to load patient clinical slip');
+      }
+    } catch (err) {
+      setError(err.message || 'Network error loading patient slip');
+    }
+  };
+
+  const handleGenerateSlipSubmit = async (e) => {
+    e.preventDefault();
+    setSlipError('');
+    if (!slipForm.patient_id) {
+      setSlipError('Please select a registered patient.');
+      return;
+    }
+    setSlipSubmitting(true);
+    try {
+      const res = await fetch(`/api/patients/${parseInt(slipForm.patient_id, 10)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'generate_slip',
+          doctor_id: slipForm.doctor_id ? parseInt(slipForm.doctor_id, 10) : null,
+          mode: 'generate',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data?.slip) {
+        setSlipError(extractFriendlyError(json, 'Failed to generate patient clinical slip'));
+        return;
+      }
+      setIsSlipModalOpen(false);
+      setIsSlipReprint(!json.data.createdNewVisit);
+      setPrintSlipData(json.data.slip);
+      setSlipForm({ patient_id: '', doctor_id: '' });
+    } catch (err) {
+      setSlipError(err.message || 'Error generating patient slip');
+    } finally {
+      setSlipSubmitting(false);
+    }
   };
 
   const waitingList = queues.filter(q => q.status === 'waiting' || q.status === 'calling');
@@ -117,13 +205,19 @@ export default function ReceptionQueuePage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Token & Reception Queue"
           subtitle="Automated token generation, patient prioritization and queue transitions"
           breadcrumb={['Clinical', 'Reception']}
           actions={
-            <Button variant="primary" onClick={() => setIsCheckInOpen(true)}>
-              <UserCheck className="w-4 h-4" /> Check-in & Issue Token
-            </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button variant="primary" onClick={() => { setError(''); setExistingTokenConflict(null); setIsCheckInOpen(true); }}>
+                <Ticket className="w-4 h-4 mr-1.5" /> Generate Token
+              </Button>
+              <Button variant="outline" onClick={() => { setSlipError(''); setIsSlipModalOpen(true); }}>
+                <FileText className="w-4 h-4 mr-1.5 text-[#1E2460] dark:text-[#087F8C]" /> Generate Patient Slip
+              </Button>
+            </div>
           }
         />
 
@@ -210,6 +304,12 @@ export default function ReceptionQueuePage() {
                     <td className="px-3.5 py-2.5">
                       <span className="font-bold text-slate-900 dark:text-slate-100 block">{q.patient_name}</span>
                       <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{q.mrn} • {q.gender}</span>
+                      {q.benefit_eligible && (
+                        <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                          <ShieldCheck className="w-3 h-3" />
+                          {q.patient_category === 'clinic_employee' ? 'Employee Free' : `Family Free (${q.benefit_relationship_label || 'Dependent'})`}
+                        </span>
+                      )}
                     </td>
                     <td className="px-3.5 py-2.5">
                       <span className="font-semibold text-slate-800 dark:text-slate-200 block text-xs">{q.doctor_name}</span>
@@ -232,6 +332,22 @@ export default function ReceptionQueuePage() {
                         {q.status === 'calling' && (<><Button variant="primary" size="sm" onClick={() => handleQueueAction(q.id, 'with_doctor')}>In Chamber</Button><Button variant="outline" size="sm" onClick={() => handleQueueAction(q.id, 'hold')}>Hold</Button></>)}
                         {q.status === 'with_doctor' && <Button variant="outline" size="sm" onClick={() => handleQueueAction(q.id, 'complete')}><CheckCircle2 className="w-3 h-3 text-emerald-600" /> Complete</Button>}
                         {q.status === 'hold' && <Button variant="outline" size="sm" onClick={() => handleQueueAction(q.id, 'recall')}>Recall</Button>}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => { setIsReprintMode(true); setPrintToken(q); }}
+                          title="View or Reprint Saved Token Slip"
+                        >
+                          <Printer className="w-3 h-3 mr-1" /> Token
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenRowPatientSlip(q)}
+                          title="Print or Reprint Clinical Patient Slip for this Visit"
+                        >
+                          <FileText className="w-3 h-3 mr-1 text-[#1E2460] dark:text-[#087F8C]" /> Slip
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -252,9 +368,30 @@ export default function ReceptionQueuePage() {
           />
         </Card>
 
-        {/* Check-in Modal */}
-        <Modal isOpen={isCheckInOpen} onClose={() => setIsCheckInOpen(false)} title="Patient Reception Check-in" size="sm"
-          footer={<><Button variant="outline" onClick={() => setIsCheckInOpen(false)}>Cancel</Button><Button variant="primary" loading={submitting} disabled={missingPrerequisites.length > 0} onClick={handleCheckIn}>Issue Token Slip</Button></>}
+        {/* Check-in & Generate Token Modal */}
+        <Modal isOpen={isCheckInOpen} onClose={() => { setIsCheckInOpen(false); setError(''); setExistingTokenConflict(null); }} title="Generate Queue Token" size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setIsCheckInOpen(false)}>Cancel</Button>
+              {existingTokenConflict ? (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const existing = existingTokenConflict;
+                    setIsCheckInOpen(false);
+                    setIsReprintMode(true);
+                    setPrintToken(existing);
+                  }}
+                >
+                  <Printer className="w-3.5 h-3.5 mr-1" /> Reprint Token ({existingTokenConflict.token_number})
+                </Button>
+              ) : (
+                <Button variant="primary" loading={submitting} disabled={missingPrerequisites.length > 0} onClick={handleCheckIn}>
+                  Issue Token Slip
+                </Button>
+              )}
+            </>
+          }
         >
           <PrerequisiteAlert items={missingPrerequisites} />
           {error && <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span></div>}
@@ -269,7 +406,11 @@ export default function ReceptionQueuePage() {
                 searchPlaceholder="Search patients by name or MRN..."
               >
                 <option value="">— Choose Patient —</option>
-                {patients.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>)}
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.first_name} {p.last_name} ({p.mrn}){p.benefit_eligible ? ` • ${p.patient_category === 'clinic_employee' ? 'Employee Free' : 'Family Free'}` : ''}
+                  </option>
+                ))}
               </SearchableSelect>
             </div>
             <div>
@@ -300,28 +441,91 @@ export default function ReceptionQueuePage() {
           </form>
         </Modal>
 
-        {/* Token Print Modal */}
-        <Modal isOpen={!!printToken} onClose={() => setPrintToken(null)} title="Queue Token Slip" size="sm"
-          footer={<><Button variant="outline" onClick={() => setPrintToken(null)}>Close</Button><Button variant="primary" onClick={() => window.print()}><Printer className="w-3.5 h-3.5" /> Print Slip</Button></>}
+        {/* Token & Patient Visit Receipt Print Modal */}
+        <Modal
+          isOpen={!!printToken}
+          onClose={() => setPrintToken(null)}
+          title={isReprintMode ? 'Queue Token & Visit Receipt (Reprint)' : 'Queue Token & Visit Receipt'}
+          size="md"
         >
-          {printToken && (
-            <div className="p-6 bg-white border border-slate-300 rounded-xl text-center font-mono text-slate-800 print-card shadow-sm">
-              <h3 className="text-sm font-bold tracking-wider">DISPENSARY ERP CLINIC</h3>
-              <p className="text-xs text-slate-500">OPD Queue Ticket</p>
-              <div className="my-4 py-3 border-y border-dashed border-slate-400">
-                <span className="text-xs text-slate-500 block uppercase">Your Token Number</span>
-                <span className="text-4xl font-black text-slate-900 block my-1">{printToken.token_number}</span>
-                <span className="text-xs font-bold text-teal-800 uppercase bg-teal-50 px-2 py-0.5 rounded">Priority: {printToken.priority}</span>
-              </div>
-              <div className="text-xs space-y-1 text-left">
-                <p><strong>Patient:</strong> {printToken.patient_name}</p>
-                <p><strong>MRN:</strong> {printToken.mrn}</p>
-                <p><strong>Doctor:</strong> {printToken.doctor_name}</p>
-                <p><strong>Chamber:</strong> {printToken.room_number || 'Room 1'}</p>
-                <p className="text-xs text-slate-400 mt-2">Issued at: {printToken.time}</p>
-              </div>
+          <PrintVisitReceipt
+            visit={printToken}
+            isReprint={isReprintMode}
+            onClose={() => setPrintToken(null)}
+          />
+        </Modal>
+
+        {/* Standalone Generate Clinical Patient Slip Selector Modal */}
+        <Modal
+          isOpen={isSlipModalOpen}
+          onClose={() => { setIsSlipModalOpen(false); setSlipError(''); }}
+          title="Generate Clinical Patient Slip"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setIsSlipModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" loading={slipSubmitting} disabled={patients.length === 0} onClick={handleGenerateSlipSubmit}>
+                <FileText className="w-3.5 h-3.5 mr-1" /> Generate Slip (No Token)
+              </Button>
+            </>
+          }
+        >
+          {patients.length === 0 && (
+            <PrerequisiteAlert items={[{ message: 'No patients available. Please register a patient first.', href: '/patients', linkLabel: 'Register Patient', module: 'patients' }]} />
+          )}
+          {slipError && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" /><span>{slipError}</span>
             </div>
           )}
+          <form onSubmit={handleGenerateSlipSubmit} className="space-y-4">
+            <div>
+              <label className={labelCls}>Select Registered Patient <span className="text-rose-500">*</span></label>
+              <SearchableSelect
+                required
+                value={slipForm.patient_id}
+                onChange={(e) => setSlipForm((p) => ({ ...p, patient_id: e.target.value }))}
+                placeholder="— Choose Patient —"
+                searchPlaceholder="Search patients by name or MRN..."
+              >
+                <option value="">— Choose Patient —</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.first_name} {p.last_name} ({p.mrn}){p.benefit_eligible ? ` • ${p.patient_category === 'clinic_employee' ? 'Employee Free' : 'Family Free'}` : ''}
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Attending Doctor (Optional)</label>
+              <SearchableSelect
+                value={slipForm.doctor_id}
+                onChange={(e) => setSlipForm((p) => ({ ...p, doctor_id: e.target.value }))}
+                placeholder="— Auto-match active visit or primary doctor —"
+                searchPlaceholder="Search doctors by name or specialty..."
+              >
+                <option value="">— Auto-match active visit or primary doctor —</option>
+                {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name} ({d.specialty})</option>)}
+              </SearchableSelect>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Prepares the clinical OPD slip using existing patient/visit data without generating a queue token or invoice.
+            </p>
+          </form>
+        </Modal>
+
+        {/* Independent Clinical Patient Slip Print Modal */}
+        <Modal
+          isOpen={!!printSlipData}
+          onClose={() => setPrintSlipData(null)}
+          title={isSlipReprint ? 'Clinical Patient Slip (Reprint)' : 'Clinical Patient Slip'}
+          size="md"
+        >
+          <PrintPatientSlip
+            slip={printSlipData}
+            isReprint={isSlipReprint}
+            onClose={() => setPrintSlipData(null)}
+          />
         </Modal>
       </div>
     </AppLayout>

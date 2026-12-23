@@ -1,10 +1,12 @@
 // Module 01: Single Patient Details, Update & History Route Handler
-import { query } from '@/lib/db';
+import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { PatientSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
+import { getPatientBenefitEligibility, upsertPatientBenefit } from '@/lib/benefits';
+import { buildPatientSlipData } from '@/lib/patientSlip';
 
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +19,24 @@ export async function GET(request, { params }) {
   const { id } = await params;
   const patientId = parseInt(id, 10);
   if (!patientId) return apiError('Invalid patient ID', 400);
+
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get('slip') === '1') {
+    try {
+      const slip = await buildPatientSlipData(query, {
+        patientId,
+        doctorId: searchParams.get('doctorId'),
+        queueId: searchParams.get('queueId'),
+        appointmentId: searchParams.get('appointmentId'),
+        consultationId: searchParams.get('consultationId'),
+        user,
+        createVisitIfMissing: false,
+      });
+      return apiSuccess({ slip });
+    } catch (err) {
+      return apiError(err.message, err.status || 500);
+    }
+  }
 
   try {
     const rows = await query(`SELECT * FROM patients WHERE id = ? LIMIT 1`, [patientId]);
@@ -60,12 +80,14 @@ export async function GET(request, { params }) {
 
     // Invoices & Billing History
     const invoices = await query(
-      `SELECT id, invoice_number, invoice_type, grand_total, paid_amount, balance_amount, payment_status, created_at
+      `SELECT id, invoice_number, invoice_type, subtotal, discount_amount, benefit_type, benefit_amount, benefit_relationship, grand_total, paid_amount, balance_amount, payment_status, created_at
        FROM invoices
        WHERE patient_id = ?
        ORDER BY id DESC`,
       [patientId]
     );
+
+    const benefit = await getPatientBenefitEligibility(query, patientId);
 
     const normRole = normalizeRole(user.role);
 
@@ -108,8 +130,13 @@ export async function GET(request, { params }) {
       }
     }
 
+    sanitizedPatient.benefit = benefit;
+    sanitizedPatient.patient_category = benefit.isEligible ? benefit.beneficiary_type : benefit.registered_category || 'regular';
+    sanitizedPatient.benefit_eligible = benefit.isEligible;
+
     return apiSuccess({
       patient: sanitizedPatient,
+      benefit,
       visits: sanitizedVisits,
       prescriptions: sanitizedPrescriptions,
       labOrders: sanitizedLabOrders,
@@ -118,6 +145,71 @@ export async function GET(request, { params }) {
   } catch (err) {
     console.error('Fetch patient details error:', err);
     return apiError('Failed to fetch patient record: ' + err.message, 500);
+  }
+}
+
+export async function POST(request, { params }) {
+  const [patCreate, patEdit, recCreate, consCreate] = await Promise.all([
+    authorize('patients', 'create'),
+    authorize('patients', 'edit'),
+    authorize('reception', 'create'),
+    authorize('consultations', 'create'),
+  ]);
+  const actor = patCreate.authorized ? patCreate : patEdit.authorized ? patEdit : recCreate.authorized ? recCreate : consCreate;
+  if (!actor.authorized) {
+    return apiError(
+      actor.user ? 'Access forbidden: insufficient permissions to generate patient clinical slips' : 'Unauthorized: please sign in',
+      actor.user ? 403 : 401
+    );
+  }
+  const user = actor.user;
+
+  const { id } = await params;
+  const patientId = parseInt(id, 10);
+  if (!patientId) return apiError('Invalid patient ID', 400);
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const action = body?.action || 'generate_slip';
+    if (action !== 'generate_slip') {
+      return apiError('Unsupported patient action', 400);
+    }
+
+    const mode = body?.mode === 'reprint' ? 'reprint' : 'generate';
+    const slip = await withTransaction(async (conn) =>
+      buildPatientSlipData(conn, {
+        patientId,
+        doctorId: body?.doctor_id || null,
+        queueId: body?.queue_id || null,
+        appointmentId: body?.appointment_id || null,
+        consultationId: body?.consultation_id || null,
+        user,
+        createVisitIfMissing: mode !== 'reprint',
+      })
+    );
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: mode === 'reprint' ? 'PATIENT_SLIP_REPRINTED' : 'PATIENT_SLIP_GENERATED',
+      module: 'patients',
+      recordId: patientId,
+      details: {
+        serial_number: slip.encounter?.serial_number,
+        visit_number: slip.encounter?.visit_number,
+        appointment_id: slip.encounter?.appointment_id,
+        queue_id: slip.encounter?.queue_id,
+        created_new_visit: slip.createdNewVisit,
+      },
+    });
+
+    return apiSuccess(
+      { slip, createdNewVisit: slip.createdNewVisit },
+      slip.createdNewVisit ? 'OPD visit initialized and patient slip prepared' : 'Patient clinical slip loaded from saved visit',
+      slip.createdNewVisit ? 201 : 200
+    );
+  } catch (err) {
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -149,37 +241,56 @@ export async function PUT(request, { params }) {
       }
     }
 
-    await query(
-      `UPDATE patients SET
-        first_name = ?, last_name = ?, gender = ?, dob = ?, cnic = ?, phone = ?, email = ?,
-        address = ?, city = ?, blood_group = ?, marital_status = ?, guardian_name = ?,
-        guardian_phone = ?, emergency_contact_name = ?, emergency_contact_phone = ?,
-        referral_source = ?, allergies = ?, chronic_conditions = ?, notes = ?, consent_agreed = ?
-       WHERE id = ?`,
-      [
-        validated.first_name,
-        validated.last_name,
-        validated.gender,
-        validated.dob,
-        validated.cnic || null,
-        validated.phone,
-        validated.email || null,
-        validated.address || null,
-        validated.city || 'Local',
-        validated.blood_group || null,
-        validated.marital_status || null,
-        validated.guardian_name || null,
-        validated.guardian_phone || null,
-        validated.emergency_contact_name || null,
-        validated.emergency_contact_phone || null,
-        validated.referral_source || 'Walk-in',
-        finalAllergies,
-        finalChronic,
-        finalNotes,
-        validated.consent_agreed ? 1 : 0,
-        patientId,
-      ]
-    );
+    const updatedBenefit = await withTransaction(async (conn) => {
+      await conn.query(
+        `UPDATE patients SET
+          first_name = ?, last_name = ?, gender = ?, dob = ?, cnic = ?, phone = ?, email = ?,
+          address = ?, city = ?, blood_group = ?, marital_status = ?, guardian_name = ?,
+          guardian_phone = ?, emergency_contact_name = ?, emergency_contact_phone = ?,
+          referral_source = ?, allergies = ?, chronic_conditions = ?, notes = ?, consent_agreed = ?
+         WHERE id = ?`,
+        [
+          validated.first_name,
+          validated.last_name,
+          validated.gender,
+          validated.dob,
+          validated.cnic || null,
+          validated.phone,
+          validated.email || null,
+          validated.address || null,
+          validated.city || 'Local',
+          validated.blood_group || null,
+          validated.marital_status || null,
+          validated.guardian_name || null,
+          validated.guardian_phone || null,
+          validated.emergency_contact_name || null,
+          validated.emergency_contact_phone || null,
+          validated.referral_source || 'Walk-in',
+          finalAllergies,
+          finalChronic,
+          finalNotes,
+          validated.consent_agreed ? 1 : 0,
+          patientId,
+        ]
+      );
+
+      if (body.patient_category !== undefined || body.benefit_employee_id !== undefined || body.eligibility_status !== undefined) {
+        return upsertPatientBenefit(conn, {
+          patientId,
+          categoryInput: {
+            patient_category: validated.patient_category,
+            benefit_employee_id: validated.benefit_employee_id,
+            benefit_relationship: validated.benefit_relationship,
+            eligibility_status: validated.eligibility_status,
+            effective_from: validated.effective_from,
+            effective_to: validated.effective_to,
+            benefit_notes: validated.benefit_notes,
+          },
+          user,
+        });
+      }
+      return getPatientBenefitEligibility(conn, patientId);
+    });
 
     await logAudit({
       userId: user.id,
@@ -187,10 +298,14 @@ export async function PUT(request, { params }) {
       action: 'PATIENT_UPDATE',
       module: 'patients',
       recordId: patientId,
-      details: { name: `${validated.first_name} ${validated.last_name}` },
+      details: {
+        name: `${validated.first_name} ${validated.last_name}`,
+        patient_category: validated.patient_category,
+        benefit_status: updatedBenefit?.effective_status || 'none',
+      },
     });
 
-    return apiSuccess(null, 'Patient record updated successfully');
+    return apiSuccess({ benefit: updatedBenefit }, 'Patient record updated successfully');
   } catch (err) {
     console.error('Update patient error:', err);
     return apiError(err.message, 400);

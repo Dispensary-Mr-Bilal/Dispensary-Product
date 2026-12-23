@@ -6,6 +6,7 @@ import { generateInvoiceNumber } from '@/lib/utilities';
 import { postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { attachBenefitsToRows, calculateBenefitInvoiceTotals } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -68,7 +69,8 @@ export async function GET(request) {
     }
 
     const invoices = await query(sql, dataParams);
-    return apiSuccess(invoices, 'Success', 200, isPaginated ? buildMeta(total) : null);
+    const enrichedInvoices = await attachBenefitsToRows(query, invoices, 'patient_id');
+    return apiSuccess(enrichedInvoices, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch invoices error:', err);
     return apiError(err.message, 500);
@@ -125,16 +127,50 @@ export async function POST(request) {
           }
 
           const invoiceNumber = await generateInvoiceNumber(conn);
+          const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+            patientId: patient_id,
+            subtotal,
+            baseDiscount: discount,
+            baseTax: tax,
+            baseNote: notes || '',
+          });
+
+          const finalDiscount = benefitPlan.isFreeTreatment ? benefitPlan.discountAmount : discount;
+          const finalTax = benefitPlan.isFreeTreatment ? 0 : tax;
+          const finalGrandTotal = benefitPlan.isFreeTreatment ? 0 : grandTotal;
+          const finalBalance = benefitPlan.isFreeTreatment ? 0 : grandTotal;
+          const finalStatus = benefitPlan.isFreeTreatment ? benefitPlan.paymentStatus : (finalGrandTotal <= 0 ? 'paid' : 'unpaid');
+          const finalNotes = benefitPlan.notes;
 
           let invoiceId;
           try {
             const [invRes] = await conn.query(
               `INSERT INTO invoices (
                 invoice_number, patient_id, invoice_type, reference_id,
-                subtotal, discount_amount, tax_amount, tax_code_id, grand_total, paid_amount, balance_amount,
+                subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+                tax_amount, tax_code_id, grand_total, paid_amount, balance_amount,
                 payment_status, due_date, is_finalized, cashier_id, notes
-              ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, ?, 0.00, ?, 'unpaid', ?, ?, ?, ?)`,
-              [invoiceNumber, patient_id, invoice_type || 'procedure', subtotal, discount, tax, tax_code_id || null, grandTotal, grandTotal, due_date || null, is_finalized ? 1 : 0, user.id, notes || null]
+              ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, ?)`,
+              [
+                invoiceNumber,
+                patient_id,
+                invoice_type || 'procedure',
+                subtotal,
+                finalDiscount,
+                benefitPlan.benefitType,
+                benefitPlan.benefitEmployeeId,
+                benefitPlan.benefitRelationship,
+                benefitPlan.benefitAmount,
+                finalTax,
+                benefitPlan.isFreeTreatment ? null : (tax_code_id || null),
+                finalGrandTotal,
+                finalBalance,
+                finalStatus,
+                due_date || null,
+                is_finalized ? 1 : 0,
+                user.id,
+                finalNotes,
+              ]
             );
             invoiceId = invRes.insertId;
           } catch (colErr) {
@@ -144,8 +180,8 @@ export async function POST(request) {
                 invoice_number, patient_id, invoice_type, reference_id,
                 subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
                 payment_status, cashier_id, notes
-              ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, 0.00, ?, 'unpaid', ?, ?)`,
-              [invoiceNumber, patient_id, invoice_type || 'procedure', subtotal, discount, tax, grandTotal, grandTotal, user.id, notes || null]
+              ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, 0.00, ?, ?, ?, ?)`,
+              [invoiceNumber, patient_id, invoice_type || 'procedure', subtotal, finalDiscount, finalTax, finalGrandTotal, finalBalance, finalStatus, user.id, finalNotes]
             );
             invoiceId = invRes.insertId;
           }
@@ -160,20 +196,30 @@ export async function POST(request) {
           }
 
           let accrualJournal = null;
-          if (is_finalized && grandTotal > 0) {
+          if (is_finalized && finalGrandTotal > 0) {
             accrualJournal = await postInvoiceAccrualJournal(conn, {
               invoiceId,
               invoiceNumber,
               invoiceType: invoice_type || 'procedure',
               items,
-              discountAmount: discount,
-              taxAmount: tax,
-              grandTotal,
+              discountAmount: finalDiscount,
+              taxAmount: finalTax,
+              grandTotal: finalGrandTotal,
               createdBy: user.id,
             });
           }
 
-          return { invoiceId, invoiceNumber, subtotal, taxAmount: tax, grandTotal, journalEntry: accrualJournal?.entryNumber || null };
+          return {
+            invoiceId,
+            invoiceNumber,
+            subtotal,
+            discountAmount: finalDiscount,
+            taxAmount: finalTax,
+            grandTotal: finalGrandTotal,
+            isFreeTreatment: benefitPlan.isFreeTreatment,
+            benefitAmount: benefitPlan.benefitAmount,
+            journalEntry: accrualJournal?.entryNumber || null,
+          };
         });
         break;
       } catch (e) {

@@ -358,11 +358,12 @@ export default function LaboratoryPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Laboratory & Diagnostic Investigations"
           subtitle="Workflow C: Sample accessioning, observation result entry, verification and authorized release"
           breadcrumb="Clinical / Laboratory"
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={openNewOrderModal}>
                 <FlaskConical className="w-4 h-4 mr-1.5 text-[#087F8C]" /> New Lab Order
               </Button>
@@ -433,7 +434,12 @@ export default function LaboratoryPage() {
                           <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 font-mono text-[11px] whitespace-nowrap">{new Date(ord.order_date).toLocaleDateString()}</td>
                           <td className="py-2.5 px-3">
                             <span className="font-semibold text-slate-900 dark:text-slate-100 block">{ord.patient_name}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">{ord.mrn}</span>
+                            <span className="text-[10px] text-slate-400 font-mono block">{ord.mrn}</span>
+                            {ord.benefit_eligible && (
+                              <Badge variant="success" className="mt-1">
+                                {ord.patient_category === 'clinic_employee' ? 'Clinic Employee — Free Treatment' : `Employee Family (${ord.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
+                              </Badge>
+                            )}
                           </td>
                           <td className="py-2.5 px-3">
                             <div className="flex flex-wrap gap-1">

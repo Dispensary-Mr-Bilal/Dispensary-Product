@@ -6,6 +6,7 @@ import { DispenseSchema } from '@/lib/validation';
 import { generateInvoiceNumber } from '@/lib/utilities';
 import { postJournalEntry, postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
+import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -137,22 +138,35 @@ export async function POST(request) {
         }
       }
 
-      // 2. Generate Pharmacy Invoice
+      // 2. Generate Pharmacy Invoice (with server-verified Employee/Family Benefit check)
       const invoiceNumber = await generateInvoiceNumber();
+      const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+        patientId: validated.patient_id,
+        subtotal: grandTotal,
+        baseNote: 'Pharmacy dispensed medicines',
+      });
+
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
           invoice_number, patient_id, invoice_type, reference_id,
-          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
+          subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+          tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'pharmacy', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
+        ) VALUES (?, ?, 'pharmacy', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           validated.patient_id,
           validated.prescription_id ? `RX-${validated.prescription_id}` : 'Counter Sale',
-          grandTotal,
-          grandTotal,
-          grandTotal,
-          'Pharmacy dispensed medicines',
+          benefitPlan.subtotal,
+          benefitPlan.discountAmount,
+          benefitPlan.benefitType,
+          benefitPlan.benefitEmployeeId,
+          benefitPlan.benefitRelationship,
+          benefitPlan.benefitAmount,
+          benefitPlan.grandTotal,
+          benefitPlan.balanceAmount,
+          benefitPlan.paymentStatus,
+          benefitPlan.notes,
         ]
       );
       const invoiceId = invResult.insertId;
@@ -165,8 +179,8 @@ export async function POST(request) {
         );
       }
 
-      // 2b. Accrual Invoice Journal (Dr 1030 / Cr 4020) + Perpetual COGS Journal (Dr 5010 / Cr 1040)
-      if (grandTotal > 0) {
+      // 2b. Accrual Invoice Journal (Dr 1030 / Cr 4020) when patient payable > 0 + Perpetual COGS Journal (Dr 5010 / Cr 1040)
+      if (benefitPlan.grandTotal > 0) {
         await postInvoiceAccrualJournal(conn, {
           invoiceId,
           invoiceNumber,
@@ -176,7 +190,7 @@ export async function POST(request) {
             unit_price: x.unitPrice,
             quantity: x.quantity,
           })),
-          grandTotal,
+          grandTotal: benefitPlan.grandTotal,
           createdBy: user.id,
           entryDate: today,
         });
@@ -211,7 +225,10 @@ export async function POST(request) {
       return {
         invoiceId,
         invoiceNumber,
-        grandTotal,
+        subtotal: benefitPlan.subtotal,
+        grandTotal: benefitPlan.grandTotal,
+        benefitAmount: benefitPlan.benefitAmount,
+        isFreeTreatment: benefitPlan.isFreeTreatment,
         itemsDispensed: validated.items.length,
       };
     });

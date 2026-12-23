@@ -7,6 +7,7 @@ import { ConsultationSchema } from '@/lib/validation';
 import { generatePrescriptionNumber, generateLabOrderNumber, generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { attachBenefitsToRows, calculateBenefitInvoiceTotals } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -72,7 +73,8 @@ export async function GET(request) {
     }
 
     const consultations = await query(sql, dataParams);
-    return apiSuccess(consultations, 'Success', 200, isPaginated ? buildMeta(total) : null);
+    const enrichedConsultations = await attachBenefitsToRows(query, consultations, 'patient_id');
+    return apiSuccess(enrichedConsultations, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch consultations error:', err);
     return apiError('Failed to fetch consultations: ' + err.message, 500);
@@ -197,25 +199,38 @@ export async function POST(request) {
         }
       }
 
-      // 5. Automatically create Consultation Invoice
+      // 5. Automatically create Consultation Invoice (with server-verified Employee/Family Benefit check)
       const [doctorRows] = await conn.query(`SELECT consultation_fee, full_name FROM doctors WHERE id = ?`, [validated.doctor_id]);
       const doctorFee = parseFloat(doctorRows[0]?.consultation_fee || 0);
 
       const invoiceNumber = await generateInvoiceNumber();
+      const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+        patientId: validated.patient_id,
+        subtotal: doctorFee,
+        baseNote: `Consultation fee for Dr. ${doctorRows[0]?.full_name || 'Physician'}`,
+      });
+
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
           invoice_number, patient_id, invoice_type, reference_id,
-          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
+          subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+          tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'consultation', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
+        ) VALUES (?, ?, 'consultation', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           validated.patient_id,
           consultationNumber,
-          doctorFee,
-          doctorFee,
-          doctorFee,
-          `Consultation fee for Dr. ${doctorRows[0]?.full_name || 'Physician'}`,
+          benefitPlan.subtotal,
+          benefitPlan.discountAmount,
+          benefitPlan.benefitType,
+          benefitPlan.benefitEmployeeId,
+          benefitPlan.benefitRelationship,
+          benefitPlan.benefitAmount,
+          benefitPlan.grandTotal,
+          benefitPlan.balanceAmount,
+          benefitPlan.paymentStatus,
+          benefitPlan.notes,
         ]
       );
       const invoiceId = invResult.insertId;
@@ -251,6 +266,9 @@ export async function POST(request) {
         labOrderNumber,
         invoiceId,
         invoiceNumber,
+        isFreeTreatment: benefitPlan.isFreeTreatment,
+        benefitAmount: benefitPlan.benefitAmount,
+        payableAmount: benefitPlan.grandTotal,
       };
     });
 

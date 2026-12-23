@@ -4,13 +4,15 @@ import { useTheme } from '@/components/providers/ThemeProvider';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Menu, Search, Moon, Sun, Bell, ChevronDown, Calendar as CalendarIcon,
-  CheckCircle2, AlertTriangle, X, User, Settings, LogOut, Shield
+  CheckCircle2, AlertTriangle, X, User, Settings, LogOut, Shield, Maximize2, Minimize2
 } from 'lucide-react';
 
 export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
@@ -26,6 +28,47 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
   const langRef = useRef(null);
 
   useEffect(() => setMounted(true), []);
+
+  // Synchronize native browser Fullscreen state (handles Escape key & browser exit controls)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const supported = Boolean(
+      document.fullscreenEnabled ||
+      document.webkitFullscreenEnabled ||
+      document.documentElement?.requestFullscreen ||
+      document.documentElement?.webkitRequestFullscreen
+    );
+    setCanFullscreen(supported);
+
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    };
+
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  const handleToggleFullscreen = async () => {
+    try {
+      if (typeof document === 'undefined') return;
+      const activeEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (activeEl) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+      } else {
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen) await root.webkitRequestFullscreen();
+      }
+    } catch {
+      // Gracefully ignore rejected or blocked fullscreen transitions
+    }
+  };
 
   // Global Ctrl + K shortcut
   useEffect(() => {
@@ -192,6 +235,24 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           <span>{formattedDate}</span>
           <ChevronDown className="w-3 h-3 text-slate-400 ml-0.5" />
         </div>
+
+        {/* Global Full-Screen Control */}
+        {mounted && canFullscreen && (
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            className="w-9 h-9 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#087F8C] hover:bg-[#EAF3FF] dark:hover:bg-navy-800 transition-all cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
+            title={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
+            aria-label={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen'}
+            aria-pressed={isFullscreen}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4 text-[#087F8C]" />
+            ) : (
+              <Maximize2 className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+            )}
+          </button>
+        )}
 
         {/* Dark/Light Theme Switcher Button */}
         {mounted && (

@@ -508,11 +508,12 @@ export default function ProcurementPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Procurement, Suppliers & Stores"
           subtitle="Workflow D: Purchase requests, vendor orders, Goods Receipt Notes (GRN), inventory stock-in and accounts payable"
           breadcrumb={['Operations', 'Procurement']}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => { setEditingSupplier(null); setError(''); setSupForm({ supplier_name: '', contact_person: '', phone: '', email: '', address: '', tax_number: '' }); setIsAddSupplierOpen(true); }}>
                 <Plus className="w-4 h-4 mr-1 text-slate-500" /> New Supplier
               </Button>

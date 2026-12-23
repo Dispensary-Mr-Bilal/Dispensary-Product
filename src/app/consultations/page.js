@@ -355,25 +355,39 @@ export default function ConsultationsPage() {
             {/* Top Patient & Doctor Select */}
             {(() => {
               const selectedPatient = patients.find((p) => String(p.id) === String(formData.patient_id));
-              if (selectedPatient?.allergies && selectedPatient.allergies.trim() !== '') {
-                return (
-                  <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-400 dark:border-rose-700 rounded-xl flex items-start gap-2.5 text-rose-900 dark:text-rose-200 animate-pulse">
-                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
-                        ⚠️ Critical Allergy Warning ({selectedPatient.first_name} {selectedPatient.last_name}):
-                      </span>
-                      <p className="text-xs font-semibold mt-0.5 text-rose-800 dark:text-rose-300">
-                        {selectedPatient.allergies}
-                      </p>
-                      <span className="text-[10px] text-rose-600 dark:text-rose-400">
-                        Verify all prescribed items against known patient contraindications before prescribing.
-                      </span>
+              return (
+                <>
+                  {selectedPatient?.benefit_eligible && (
+                    <div className="p-3 bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 rounded-xl flex items-center justify-between gap-2 text-teal-900 dark:text-teal-200">
+                      <div>
+                        <span className="font-bold text-xs block">
+                          {selectedPatient.patient_category === 'clinic_employee' ? 'Clinic Employee Free Treatment' : `Employee Family Free Treatment (${selectedPatient.benefit_relationship_label || 'Dependent'})`}
+                        </span>
+                        <span className="text-[11px] text-teal-700 dark:text-teal-300">
+                          Linked Staff: {selectedPatient.benefit_employee_name} ({selectedPatient.benefit_employee_code})
+                        </span>
+                      </div>
+                      <Badge variant="success">Patient Payable: Rs. 0.00</Badge>
                     </div>
-                  </div>
-                );
-              }
-              return null;
+                  )}
+                  {selectedPatient?.allergies && selectedPatient.allergies.trim() !== '' && (
+                    <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-400 dark:border-rose-700 rounded-xl flex items-start gap-2.5 text-rose-900 dark:text-rose-200 animate-pulse">
+                      <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-xs uppercase tracking-wide flex items-center gap-1.5">
+                          ⚠️ Critical Allergy Warning ({selectedPatient.first_name} {selectedPatient.last_name}):
+                        </span>
+                        <p className="text-xs font-semibold mt-0.5 text-rose-800 dark:text-rose-300">
+                          {selectedPatient.allergies}
+                        </p>
+                        <span className="text-[10px] text-rose-600 dark:text-rose-400">
+                          Verify all prescribed items against known patient contraindications before prescribing.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
             })()}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 bg-slate-50 dark:bg-[#0E1B33]/40 rounded-xl border border-slate-200 dark:border-navy-700">

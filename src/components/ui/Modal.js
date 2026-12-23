@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
@@ -42,25 +42,25 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', footer })
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 select-text"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 select-text print-modal-root"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
     >
       {/* Full Background Blur & Dimming Overlay covering entire window, Topbar and Sidebar */}
       <div
-        className="fixed inset-0 bg-[#071629]/75 backdrop-blur-md transition-all duration-300"
+        className="fixed inset-0 bg-[#071629]/75 backdrop-blur-md transition-all duration-300 no-print"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Centered Modal Card - Sharp, Fully Visible Above Blurred App */}
       <div
-        className={`relative w-full ${sizes[size] || sizes.md} bg-white dark:bg-[#102746] rounded-2xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5)] border border-[#E2EDF8] dark:border-[#1E3A63] flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200`}
+        className={`relative w-full ${sizes[size] || sizes.md} bg-white dark:bg-[#102746] rounded-2xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5)] border border-[#E2EDF8] dark:border-[#1E3A63] flex flex-col max-h-[92vh] overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200 print-modal-shell`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2EDF8] dark:border-[#1E3A63] shrink-0 bg-white dark:bg-[#102746]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2EDF8] dark:border-[#1E3A63] shrink-0 bg-white dark:bg-[#102746] no-print">
           <h2 id="modal-title" className="text-base font-bold text-[#102746] dark:text-white tracking-tight">
             {title}
           </h2>
@@ -75,7 +75,7 @@ export function Modal({ isOpen, onClose, title, children, size = 'md', footer })
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-[#102746] dark:text-slate-100">
+        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-[#102746] dark:text-slate-100 print-modal-body">
           {children}
         </div>
 

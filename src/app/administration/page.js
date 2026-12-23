@@ -534,11 +534,12 @@ export default function AdministrationPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Security, Administration & System Audit"
           subtitle="Real MySQL-backed user authentication, canonical roles, departments, designations and RBAC permissions"
           breadcrumb="DMS / Administration"
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" size="md" onClick={() => setIsAddBranchOpen(true)}>
                 <GitFork className="w-4 h-4 mr-1.5 text-[#16C79A]" /> Add Branch
               </Button>
@@ -1241,6 +1242,29 @@ export default function AdministrationPage() {
                       value={sysSettings.clinic_address || ''}
                       onChange={(e) => setSysSettings({ ...sysSettings, clinic_address: e.target.value })}
                       placeholder="Full facility address"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Clinic Urdu Header (Optional RTL Title)</label>
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={sysSettings.clinic_urdu_name || ''}
+                      onChange={(e) => setSysSettings({ ...sysSettings, clinic_urdu_name: e.target.value })}
+                      placeholder="کشور رزاق ویلفیئر میڈیکل سینٹر"
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>Clinical Slip Footer Disclaimer</label>
+                    <input
+                      type="text"
+                      value={sysSettings.clinic_slip_disclaimer ?? 'NOT VALID FOR COURT'}
+                      onChange={(e) => setSysSettings({ ...sysSettings, clinic_slip_disclaimer: e.target.value })}
+                      placeholder="NOT VALID FOR COURT"
                       className={inputCls}
                     />
                   </div>

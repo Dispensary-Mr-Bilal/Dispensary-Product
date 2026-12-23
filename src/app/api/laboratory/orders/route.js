@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generateLabOrderNumber, generateInvoiceNumber, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { calculateBenefitInvoiceTotals, attachBenefitsToRows } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -81,7 +82,8 @@ export async function GET(request) {
       targetProp: 'items',
     });
 
-    return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
+    const enrichedOrders = await attachBenefitsToRows(query, orders, 'patient_id');
+    return apiSuccess(enrichedOrders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch lab orders error:', err);
     return apiError(err.message, 500);
@@ -126,15 +128,36 @@ export async function POST(request) {
         );
       }
 
-      // Generate Lab Invoice
+      // Generate Lab Invoice (with server-verified Employee/Family Benefit check)
       const invoiceNumber = await generateInvoiceNumber();
+      const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+        patientId: patient_id,
+        subtotal: totalAmount,
+        baseNote: 'Laboratory Diagnostic Investigation Order',
+      });
+
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
           invoice_number, patient_id, invoice_type, reference_id,
-          subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount,
+          subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+          tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'laboratory', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
-        [invoiceNumber, patient_id, orderNumber, totalAmount, totalAmount, totalAmount, 'Laboratory Diagnostic Investigation Order']
+        ) VALUES (?, ?, 'laboratory', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        [
+          invoiceNumber,
+          patient_id,
+          orderNumber,
+          benefitPlan.subtotal,
+          benefitPlan.discountAmount,
+          benefitPlan.benefitType,
+          benefitPlan.benefitEmployeeId,
+          benefitPlan.benefitRelationship,
+          benefitPlan.benefitAmount,
+          benefitPlan.grandTotal,
+          benefitPlan.balanceAmount,
+          benefitPlan.paymentStatus,
+          benefitPlan.notes,
+        ]
       );
       const invoiceId = invResult.insertId;
 
@@ -146,7 +169,16 @@ export async function POST(request) {
         );
       }
 
-      return { orderId, orderNumber, invoiceId, invoiceNumber, totalAmount };
+      return {
+        orderId,
+        orderNumber,
+        invoiceId,
+        invoiceNumber,
+        totalAmount: benefitPlan.subtotal,
+        payableAmount: benefitPlan.grandTotal,
+        isFreeTreatment: benefitPlan.isFreeTreatment,
+        benefitAmount: benefitPlan.benefitAmount,
+      };
     });
 
     await logAudit({

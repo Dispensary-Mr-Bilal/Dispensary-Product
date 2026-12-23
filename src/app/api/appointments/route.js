@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { AppointmentSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { attachBenefitsToRows } from '@/lib/benefits';
 
 
 export const dynamic = 'force-dynamic';
@@ -74,7 +75,8 @@ export async function GET(request) {
     }
 
     const appointments = await query(sql, dataParams);
-    return apiSuccess(appointments, 'Success', 200, isPaginated ? buildMeta(total) : null);
+    const enrichedAppointments = await attachBenefitsToRows(query, appointments, 'patient_id');
+    return apiSuccess(enrichedAppointments, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch appointments error:', err);
     return apiError('Failed to fetch appointments: ' + err.message, 500);

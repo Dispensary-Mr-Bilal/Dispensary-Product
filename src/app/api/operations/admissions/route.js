@@ -6,6 +6,7 @@ import { generateInvoiceNumber } from '@/lib/utilities';
 import { postInvoiceAccrualJournal } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -337,19 +338,32 @@ export async function PATCH(request) {
         let invoiceNumber = null;
         if (totalCharges > 0) {
           invoiceNumber = await generateInvoiceNumber();
+          const benefitPlan = await calculateBenefitInvoiceTotals(conn, {
+            patientId: lockedAdm.patient_id,
+            subtotal: totalCharges,
+            baseNote: `Inpatient Stay Charges (${daysStayed} day(s)) for Admission ${lockedAdm.admission_number}`,
+          });
+
           const [invRes] = await conn.query(
             `INSERT INTO invoices (
               invoice_number, patient_id, invoice_type, reference_id,
-              subtotal, discount_amount, tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
-            ) VALUES (?, ?, 'ipd', ?, ?, 0.00, 0.00, ?, 0.00, ?, 'unpaid', ?)`,
+              subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
+              tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
+            ) VALUES (?, ?, 'ipd', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
             [
               invoiceNumber,
               lockedAdm.patient_id,
               lockedAdm.admission_number,
-              totalCharges,
-              totalCharges,
-              totalCharges,
-              `Inpatient Stay Charges (${daysStayed} day(s)) for Admission ${lockedAdm.admission_number}`
+              benefitPlan.subtotal,
+              benefitPlan.discountAmount,
+              benefitPlan.benefitType,
+              benefitPlan.benefitEmployeeId,
+              benefitPlan.benefitRelationship,
+              benefitPlan.benefitAmount,
+              benefitPlan.grandTotal,
+              benefitPlan.balanceAmount,
+              benefitPlan.paymentStatus,
+              benefitPlan.notes,
             ]
           );
           invoiceId = invRes.insertId;
@@ -371,18 +385,20 @@ export async function PATCH(request) {
             );
           }
 
-          // Post dedicated IPD accrual journal (Dr 1030 / Cr 4050)
+          // Post dedicated IPD accrual journal (Dr 1030 / Cr 4050) only when patient payable > 0
           const ipdItems = [];
           if (roomCharge > 0) ipdItems.push({ item_type: 'room_charge', unit_price: roomCharge, quantity: daysStayed });
           if (bedCharge > 0) ipdItems.push({ item_type: 'bed_charge', unit_price: bedCharge, quantity: daysStayed });
-          await postInvoiceAccrualJournal(conn, {
-            invoiceId,
-            invoiceNumber,
-            invoiceType: 'ipd',
-            items: ipdItems,
-            grandTotal: totalCharges,
-            createdBy: user.id,
-          });
+          if (benefitPlan.grandTotal > 0) {
+            await postInvoiceAccrualJournal(conn, {
+              invoiceId,
+              invoiceNumber,
+              invoiceType: 'ipd',
+              items: ipdItems,
+              grandTotal: benefitPlan.grandTotal,
+              createdBy: user.id,
+            });
+          }
         }
 
         // 4. Update admission record to discharged

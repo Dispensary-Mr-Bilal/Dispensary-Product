@@ -78,11 +78,12 @@ export default function ReportsPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
+          stacked
           title="Executive Clinical & Financial Analytics"
           subtitle="Calculated entirely from live database records with date range filters and CSV export"
           breadcrumb="Analytics / Reports"
           actions={
-            <div className="flex items-center gap-2 no-print">
+            <div className="flex flex-wrap items-center gap-2.5 no-print">
               <Button variant="outline" size="sm" onClick={() => window.print()}>
                 <Printer className="w-3.5 h-3.5 mr-1" /> Print Report
               </Button>
@@ -172,6 +173,11 @@ export default function ReportsPage() {
                     <span className="text-[10px] text-teal-700 dark:text-[#087F8C] font-bold uppercase block">Net Income</span>
                     <span className="text-[17px] font-bold font-mono text-teal-900 dark:text-teal-200 mt-1 block">Rs. {data.totals.netIncome.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </span>
+                    {Number(data.totals.totalEmployeeBenefitWaived || 0) > 0 && (
+                      <span className="text-[10px] text-teal-700 dark:text-teal-300 block mt-0.5">
+                        Employee Benefit Waived: Rs. {Number(data.totals.totalEmployeeBenefitWaived).toLocaleString('en-US', { minimumFractionDigits: 2 })} ({data.totals.employeeBenefitCount || 0})
+                      </span>
+                    )}
                   </Card>
                 </div>
 

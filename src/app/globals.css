@@ -259,17 +259,73 @@
 }
 
 /* Print styles */
+@page dms-patient-slip {
+  size: 128mm 211mm;
+  margin: 0;
+}
+
 @media print {
-  body { background: #fff !important; color: #000 !important; overflow: visible !important; }
+  html, body { min-height: 0 !important; height: auto !important; background: #fff !important; color: #000 !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; }
   .no-print, aside, header, nav, .print-hide { display: none !important; }
+  body:has([role="dialog"] .print-card) > :not([role="dialog"]) { display: none !important; }
+  .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    display: block !important;
+    background: transparent !important;
+  }
+  .print-modal-shell {
+    position: static !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .print-modal-body {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
   .print-only { display: block !important; }
   .print-card {
     box-shadow: none !important;
-    border: 1px solid #cbd5e1 !important;
+    border: none !important;
     margin: 0 !important;
-    padding: 20px !important;
+    padding: 0 !important;
     width: 100% !important;
     background: #ffffff !important;
     color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .print-patient-slip {
+    page: dms-patient-slip;
+    max-width: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-patient-slip--reference {
+    width: 128mm !important;
+    min-height: 209mm !important;
+    height: 209mm !important;
+    max-height: 209mm !important;
+    overflow: hidden !important;
+    border: none !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    break-inside: avoid !important;
+  }
+  .print-patient-slip--thermal80,
+  .print-patient-slip--thermal58,
+  .print-token-thermal80,
+  .print-token-thermal58 {
+    min-height: auto !important;
+    border: none !important;
+    color: #000000 !important;
+    background: #ffffff !important;
   }
 }
