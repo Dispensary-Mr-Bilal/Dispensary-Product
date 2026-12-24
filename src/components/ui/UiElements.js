@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { Search, Loader2, AlertCircle, Lock, Eye, EyeOff, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react';
 import { SearchableSelect, Combobox } from './SearchableSelect';
@@ -317,50 +317,118 @@ export function LoadingSpinner({ size = 'md', className = '' }) {
   return <Loader2 className={`animate-spin text-[#087F8C] ${sizes[size] || sizes.md} ${className}`} />;
 }
 
-// ─── PageHeader (20px-26px Responsive Title, Right-Aligned Actions) ─────────────────────────────
+// ─── PageHeader (Container-Width Adaptive Title & Right-Aligned Actions) ───────────────────────
 export function PageHeader({ title, subtitle, breadcrumb, actions, children, stacked = false }) {
-  const headingContent = (
-    <div className="min-w-0 flex-1">
-      {breadcrumb && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
-          {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
-            <span key={i} className="flex items-center gap-1.5">
-              {i > 0 && <span className="text-slate-400">/</span>}
-              <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
-                {crumb}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
-      <h1 className="page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold text-[#0B2D5B] dark:text-white tracking-tight leading-tight font-heading">{title}</h1>
-      {subtitle && <p className="caption-text text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5">{subtitle}</p>}
-    </div>
-  );
+  const hasActions = Boolean(actions || children);
+  const [isStacked, setIsStacked] = useState(Boolean(stacked));
+  const headerRef = useRef(null);
+  const titleMeasureRef = useRef(null);
+  const subMeasureRef = useRef(null);
+  const actionsRef = useRef(null);
 
-  if (stacked) {
-    return (
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-5">
-        {headingContent}
-        {(actions || children) && (
-          <div className="flex items-center justify-end gap-2.5 flex-wrap shrink-0 self-end lg:self-auto max-w-full">
+  const recomputeLayout = useCallback(() => {
+    if (!hasActions) {
+      setIsStacked(false);
+      return;
+    }
+    const container = headerRef.current;
+    if (!container) return;
+    const availableWidth = container.clientWidth;
+    if (!availableWidth) return;
+
+    const titleWidth = titleMeasureRef.current?.offsetWidth || 0;
+    const subWidth = subMeasureRef.current?.offsetWidth || 0;
+    const headingNeeded = Math.max(titleWidth, subWidth);
+
+    let actionsNeeded = 0;
+    const actionsEl = actionsRef.current;
+    if (actionsEl) {
+      let items = Array.from(actionsEl.children);
+      if (items.length === 1 && items[0].tagName === 'DIV') {
+        items = Array.from(items[0].children);
+      }
+      if (items.length > 0) {
+        const widthsSum = items.reduce((sum, el) => sum + (el.offsetWidth || 0), 0);
+        actionsNeeded = widthsSum + Math.max(0, items.length - 1) * 10;
+      }
+    }
+
+    const shouldStack = availableWidth < headingNeeded + actionsNeeded + 28;
+    setIsStacked(shouldStack);
+  }, [hasActions]);
+
+  useEffect(() => {
+    recomputeLayout();
+    const container = headerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', recomputeLayout);
+      return () => window.removeEventListener('resize', recomputeLayout);
+    }
+    const observer = new ResizeObserver(() => {
+      recomputeLayout();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [recomputeLayout, title, subtitle, actions, children]);
+
+  return (
+    <div ref={headerRef} className="w-full mb-5">
+      {/* Off-flow intrinsic single-line measurement probes (never affect layout or scrollWidth) */}
+      <div className="overflow-hidden h-0 w-0 pointer-events-none select-none" aria-hidden="true">
+        <span
+          ref={titleMeasureRef}
+          className="inline-block whitespace-nowrap page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold tracking-tight leading-tight font-heading"
+        >
+          {title}
+        </span>
+        {subtitle && (
+          <span
+            ref={subMeasureRef}
+            className="inline-block whitespace-nowrap caption-text text-xs sm:text-[13px]"
+          >
+            {subtitle}
+          </span>
+        )}
+      </div>
+
+      <div className={isStacked ? 'flex flex-col gap-3.5' : 'flex items-center justify-between gap-4'}>
+        <div className={isStacked ? 'w-full min-w-0' : 'min-w-0 flex-1'}>
+          {breadcrumb && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
+              {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
+                <span key={i} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-slate-400">/</span>}
+                  <span className={i === arr.length - 1 ? 'text-[#087F8C] font-semibold' : ''}>
+                    {crumb}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+          <h1 className="page-title text-[20px] sm:text-[24px] lg:text-[26px] font-bold text-[#0B2D5B] dark:text-white tracking-tight leading-tight font-heading">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="caption-text text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5">
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        {hasActions && (
+          <div
+            ref={actionsRef}
+            className={
+              isStacked
+                ? 'flex items-center justify-end gap-2.5 flex-wrap w-full [&>div]:justify-end'
+                : 'flex items-center justify-end gap-2.5 shrink-0 [&>div]:justify-end'
+            }
+          >
             {actions}
             {children}
           </div>
         )}
       </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-5">
-      {headingContent}
-      {(actions || children) && (
-        <div className="flex items-center justify-end gap-2.5 shrink-0 flex-wrap self-end lg:self-auto max-w-full">
-          {actions}
-          {children}
-        </div>
-      )}
     </div>
   );
 }
