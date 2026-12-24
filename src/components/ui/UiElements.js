@@ -317,10 +317,10 @@ export function LoadingSpinner({ size = 'md', className = '' }) {
   return <Loader2 className={`animate-spin text-[#087F8C] ${sizes[size] || sizes.md} ${className}`} />;
 }
 
-// ─── PageHeader (20px-26px Responsive Title, Compact Actions) ──────────────────────────────────
+// ─── PageHeader (20px-26px Responsive Title, Right-Aligned Actions) ─────────────────────────────
 export function PageHeader({ title, subtitle, breadcrumb, actions, children, stacked = false }) {
   const headingContent = (
-    <div className={stacked ? 'w-full min-w-0' : 'min-w-0'}>
+    <div className="min-w-0 flex-1">
       {breadcrumb && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-[#64748B] mb-1">
           {(Array.isArray(breadcrumb) ? breadcrumb : [breadcrumb]).map((crumb, i, arr) => (
@@ -340,10 +340,10 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, children, sta
 
   if (stacked) {
     return (
-      <div className="flex flex-col gap-3.5 mb-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-5">
         {headingContent}
         {(actions || children) && (
-          <div className="flex items-center gap-2.5 flex-wrap w-full">
+          <div className="flex items-center justify-end gap-2.5 flex-wrap shrink-0 self-end lg:self-auto max-w-full">
             {actions}
             {children}
           </div>
@@ -353,10 +353,10 @@ export function PageHeader({ title, subtitle, breadcrumb, actions, children, sta
   }
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 mb-5">
       {headingContent}
       {(actions || children) && (
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+        <div className="flex items-center justify-end gap-2.5 shrink-0 flex-wrap self-end lg:self-auto max-w-full">
           {actions}
           {children}
         </div>

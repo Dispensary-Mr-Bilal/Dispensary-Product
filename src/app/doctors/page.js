@@ -1,13 +1,14 @@
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Stethoscope, UserPlus, Clock, AlertCircle, Edit, Trash2,
-  CheckCircle2, Phone, Mail, Power, ShieldAlert
+  CheckCircle2, Phone, Mail, Power, ShieldAlert, Tags, Plus
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import {
   Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner,
-  SearchableSelect, SearchInput, Pagination, usePagination, formatPKR
+  SearchableSelect, SearchInput, Pagination, usePagination, Tabs, formatPKR
 } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { extractFriendlyError } from '@/lib/validation';
@@ -20,12 +21,37 @@ const DEPARTMENTS = [
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
-export default function DoctorsPage() {
+function DoctorsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams.get('tab') === 'categories' ? 'categories' : 'directory';
+
+  const [activeTab, setActiveTab] = useState(urlTab);
   const [doctors, setDoctors] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [catSearch, setCatSearch] = useState('');
+  const [isCatModalOpen, setIsCatModalOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState(null);
+  const [catForm, setCatForm] = useState({ name: '', code: '', description: '', status: 'active' });
+  const [catSubmitting, setCatSubmitting] = useState(false);
+  const [catDeleteTarget, setCatDeleteTarget] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
+  const [selectedSpecialty, setSelectedSpecialty] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+
+  useEffect(() => {
+    setActiveTab(urlTab);
+  }, [urlTab]);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    router.replace(nextTab === 'categories' ? '/doctors?tab=categories' : '/doctors', { scroll: false });
+  };
 
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -55,20 +81,119 @@ export default function DoctorsPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const fetchDoctors = async () => {
+  const fetchDoctors = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/doctors');
-      const json = await res.json();
-      if (json.success) setDoctors(json.data || []);
+      const [docRes, catRes] = await Promise.all([
+        fetch('/api/doctors'),
+        fetch('/api/doctors/categories'),
+      ]);
+      const [docJson, catJson] = await Promise.all([docRes.json(), catRes.json()]);
+      if (docJson.success) setDoctors(docJson.data || []);
+      if (catJson.success) setCategories(catJson.data || []);
     } catch (err) {
       console.error('Error fetching doctors:', err);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => { fetchDoctors(); }, [fetchDoctors]);
+
+  const specialtyOptions = useMemo(() => {
+    const names = new Set();
+    for (const c of categories) {
+      if (c.status === 'active' && c.name) names.add(c.name);
+    }
+    for (const d of doctors) {
+      if (d.specialty) names.add(d.specialty);
+    }
+    return Array.from(names).sort();
+  }, [categories, doctors]);
+
+  const filteredCategories = useMemo(() => {
+    const q = catSearch.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) =>
+      (c.name && c.name.toLowerCase().includes(q)) ||
+      (c.code && c.code.toLowerCase().includes(q)) ||
+      (c.description && c.description.toLowerCase().includes(q))
+    );
+  }, [categories, catSearch]);
+
+  const handleSaveCategory = async (e) => {
+    e.preventDefault();
+    setError('');
+    setCatSubmitting(true);
+    try {
+      const method = editingCat ? 'PATCH' : 'POST';
+      const payload = editingCat ? { id: editingCat.id, ...catForm } : catForm;
+      const res = await fetch('/api/doctors/categories', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to save doctor category');
+      } else {
+        setIsCatModalOpen(false);
+        setEditingCat(null);
+        setCatForm({ name: '', code: '', description: '', status: 'active' });
+        setSuccessMsg(editingCat ? 'Doctor category updated.' : 'Doctor category created.');
+        setTimeout(() => setSuccessMsg(''), 3500);
+        fetchDoctors();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCatSubmitting(false);
+    }
   };
 
-  useEffect(() => { fetchDoctors(); }, []);
+  const handleToggleCategoryStatus = async (cat) => {
+    const nextStatus = cat.status === 'active' ? 'inactive' : 'active';
+    try {
+      const res = await fetch('/api/doctors/categories', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: cat.id, status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update category status');
+      } else {
+        setSuccessMsg(`Category "${cat.name}" marked ${nextStatus}.`);
+        setTimeout(() => setSuccessMsg(''), 3000);
+        fetchDoctors();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteCategory = async () => {
+    if (!catDeleteTarget) return;
+    setCatSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/doctors/categories?id=${catDeleteTarget.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to delete doctor category');
+      } else {
+        setSuccessMsg(`Doctor category "${catDeleteTarget.name}" permanently deleted.`);
+        setTimeout(() => setSuccessMsg(''), 3500);
+        fetchDoctors();
+      }
+      setCatDeleteTarget(null);
+    } catch (err) {
+      setError(err.message);
+      setCatDeleteTarget(null);
+    } finally {
+      setCatSubmitting(false);
+    }
+  };
 
   const handleCreateDoctor = async (e) => {
     e.preventDefault();
@@ -226,13 +351,17 @@ export default function DoctorsPage() {
         (doc.phone && doc.phone.toLowerCase().includes(q));
 
       const matchDept = selectedDept === 'ALL' || doc.department === selectedDept;
+      const matchSpec = selectedSpecialty === 'ALL' || doc.specialty === selectedSpecialty;
+      const docDate = doc.created_at ? String(doc.created_at).slice(0, 10) : '';
+      const matchFrom = !dateFrom || (docDate && docDate >= dateFrom);
+      const matchTo = !dateTo || (docDate && docDate <= dateTo);
       const matchStatus = selectedStatus === 'ALL' ||
         (selectedStatus === 'ACTIVE' && (doc.is_active === 1 || doc.is_active === true)) ||
         (selectedStatus === 'INACTIVE' && (doc.is_active === 0 || doc.is_active === false));
 
-      return matchSearch && matchDept && matchStatus;
+      return matchSearch && matchDept && matchSpec && matchFrom && matchTo && matchStatus;
     });
-  }, [doctors, search, selectedDept, selectedStatus]);
+  }, [doctors, search, selectedDept, selectedSpecialty, dateFrom, dateTo, selectedStatus]);
 
   // Client-side pagination hook
   const {
@@ -253,13 +382,28 @@ export default function DoctorsPage() {
       <div className="space-y-6">
         <PageHeader
           title="Doctors, Specialties & Duty Rosters"
-          subtitle="Clinical specialists, consultation fees, chamber rooms and scheduling"
-          breadcrumb={['Clinical', 'Doctors']}
+          subtitle="Clinical specialists, specialty categories, consultation fees, and duty schedules"
+          breadcrumb={['Clinic Operations', activeTab === 'categories' ? 'Doctor Category' : 'Doctors']}
           actions={
-            <Button variant="primary" onClick={() => setIsAddModalOpen(true)}>
-              <UserPlus className="w-4 h-4 mr-1.5" /> Register Doctor
-            </Button>
+            activeTab === 'categories' ? (
+              <Button variant="primary" onClick={() => { setEditingCat(null); setCatForm({ name: '', code: '', description: '', status: 'active' }); setError(''); setIsCatModalOpen(true); }}>
+                <Plus className="w-4 h-4 mr-1.5" /> Add Doctor Category
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => setIsAddModalOpen(true)}>
+                <UserPlus className="w-4 h-4 mr-1.5" /> Add Doctor
+              </Button>
+            )
           }
+        />
+
+        <Tabs
+          tabs={[
+            { id: 'directory', label: 'Doctors Directory', badge: doctors.length },
+            { id: 'categories', label: 'Doctor Category', badge: categories.length },
+          ]}
+          activeTab={activeTab}
+          onChange={handleTabChange}
         />
 
         {successMsg && (
@@ -276,8 +420,10 @@ export default function DoctorsPage() {
           </div>
         )}
 
+        {activeTab === 'directory' && (
+          <>
         {/* Filter & Search Bar */}
-        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
           <SearchInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -285,7 +431,17 @@ export default function DoctorsPage() {
             className="flex-1 w-full"
           />
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <select
+              value={selectedSpecialty}
+              onChange={(e) => setSelectedSpecialty(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Filter by doctor specialty"
+            >
+              <option value="ALL">All Specialties</option>
+              {specialtyOptions.map((sp) => <option key={sp} value={sp}>{sp}</option>)}
+            </select>
+
             <select
               value={selectedDept}
               onChange={(e) => setSelectedDept(e.target.value)}
@@ -295,6 +451,23 @@ export default function DoctorsPage() {
               <option value="ALL">All Departments</option>
               {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
+
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Date From"
+              title="Date From"
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Date To"
+              title="Date To"
+            />
 
             <select
               value={selectedStatus}
@@ -500,6 +673,153 @@ export default function DoctorsPage() {
             limits={[10, 25, 50, 100]}
           />
         </Card>
+          </>
+        )}
+
+        {activeTab === 'categories' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={catSearch}
+                onChange={(e) => setCatSearch(e.target.value)}
+                placeholder="Search doctor specialty categories by name or code..."
+                className="flex-1 w-full"
+              />
+              <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+                {filteredCategories.length} categor{filteredCategories.length === 1 ? 'y' : 'ies'}
+              </span>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[680px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Code</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Specialty Category</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Description</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-center">Doctors</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-center">Status</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredCategories.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-12">
+                          <EmptyState icon={Tags} title="No doctor categories found" description="Add a specialty category or adjust your search." />
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredCategories.map((cat) => (
+                        <tr key={cat.id} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors">
+                          <td className="px-4 py-3 font-mono font-bold text-[#087F8C]">{cat.code || '—'}</td>
+                          <td className="px-4 py-3 font-semibold text-[#102746] dark:text-slate-100">{cat.name}</td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{cat.description || '—'}</td>
+                          <td className="px-4 py-3 text-center font-semibold">{cat.doctor_count || 0}</td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant={cat.status === 'active' ? 'success' : 'danger'}>{cat.status}</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setEditingCat(cat);
+                                  setCatForm({ name: cat.name, code: cat.code || '', description: cat.description || '', status: cat.status || 'active' });
+                                  setError('');
+                                  setIsCatModalOpen(true);
+                                }}
+                              >
+                                <Edit className="w-3 h-3 mr-1" /> Edit
+                              </Button>
+                              <Button variant="outline" size="xs" onClick={() => handleToggleCategoryStatus(cat)}>
+                                <Power className="w-3 h-3 mr-1" /> {cat.status === 'active' ? 'Deactivate' : 'Activate'}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => setCatDeleteTarget(cat)}
+                                className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                title="Delete category"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Add / Edit Doctor Category Modal */}
+        <Modal
+          isOpen={isCatModalOpen}
+          onClose={() => { setIsCatModalOpen(false); setEditingCat(null); setError(''); }}
+          title={editingCat ? `Edit Doctor Category — ${editingCat.name}` : 'Add Doctor Specialty Category'}
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setIsCatModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" loading={catSubmitting} onClick={handleSaveCategory}>
+                {editingCat ? 'Update Category' : 'Save Category'}
+              </Button>
+            </>
+          }
+        >
+          <form onSubmit={handleSaveCategory} className="space-y-4 text-xs">
+            {error && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span>
+              </div>
+            )}
+            <div>
+              <label className={labelCls}>Specialty Category Name <span className="text-rose-500">*</span></label>
+              <input type="text" required value={catForm.name} onChange={(e) => setCatForm((p) => ({ ...p, name: e.target.value }))} className={inputCls} placeholder="e.g. Cardiology" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Code</label>
+                <input type="text" value={catForm.code} onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))} className={inputCls} placeholder="e.g. CARD" />
+              </div>
+              <div>
+                <label className={labelCls}>Status</label>
+                <select value={catForm.status} onChange={(e) => setCatForm((p) => ({ ...p, status: e.target.value }))} className={inputCls}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Description</label>
+              <input type="text" value={catForm.description} onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))} className={inputCls} placeholder="Brief scope of specialty" />
+            </div>
+          </form>
+        </Modal>
+
+        {/* Delete Doctor Category Modal */}
+        <Modal
+          isOpen={!!catDeleteTarget}
+          onClose={() => setCatDeleteTarget(null)}
+          title="Delete Doctor Category"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setCatDeleteTarget(null)}>Cancel</Button>
+              <Button variant="danger" loading={catSubmitting} onClick={handleDeleteCategory}>Delete Category</Button>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Are you sure you want to permanently delete <strong>{catDeleteTarget?.name}</strong>? Categories currently assigned to doctors cannot be deleted.
+          </p>
+        </Modal>
 
         {/* Add Doctor Modal */}
         <Modal
@@ -537,7 +857,18 @@ export default function DoctorsPage() {
                   {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </SearchableSelect>
               </div>
-              <div><label className={labelCls}>Specialty <span className="text-rose-500">*</span></label><input type="text" required value={formData.specialty} onChange={(e) => setF('specialty', e.target.value)} placeholder="Consultant Cardiologist" className={inputCls} /></div>
+              <div>
+                <label className={labelCls}>Specialty <span className="text-rose-500">*</span></label>
+                <SearchableSelect
+                  value={formData.specialty}
+                  onChange={(e) => setF('specialty', e.target.value)}
+                  placeholder="Select Specialty"
+                  searchPlaceholder="Search specialty categories..."
+                  allowClear={false}
+                >
+                  {specialtyOptions.map((sp) => <option key={sp} value={sp}>{sp}</option>)}
+                </SearchableSelect>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label className={labelCls}>Consultation Fee (Rs.)</label><input type="number" step="0.01" min="0" value={formData.consultation_fee} onChange={(e) => setF('consultation_fee', parseFloat(e.target.value) || 0)} className={inputCls} /></div>
@@ -586,7 +917,21 @@ export default function DoctorsPage() {
                   {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </SearchableSelect>
               </div>
-              <div><label className={labelCls}>Specialty <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.specialty} onChange={(e) => setEF('specialty', e.target.value)} className={inputCls} /></div>
+              <div>
+                <label className={labelCls}>Specialty <span className="text-rose-500">*</span></label>
+                <SearchableSelect
+                  value={editFormData.specialty}
+                  onChange={(e) => setEF('specialty', e.target.value)}
+                  placeholder="Select Specialty"
+                  searchPlaceholder="Search specialty categories..."
+                  allowClear={false}
+                >
+                  {!specialtyOptions.includes(editFormData.specialty) && editFormData.specialty && (
+                    <option value={editFormData.specialty}>{editFormData.specialty}</option>
+                  )}
+                  {specialtyOptions.map((sp) => <option key={sp} value={sp}>{sp}</option>)}
+                </SearchableSelect>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label className={labelCls}>Consultation Fee (Rs.)</label><input type="number" step="0.01" min="0" value={editFormData.consultation_fee} onChange={(e) => setEF('consultation_fee', parseFloat(e.target.value) || 0)} className={inputCls} /></div>
@@ -727,5 +1072,13 @@ export default function DoctorsPage() {
         </Modal>
       </div>
     </AppLayout>
+  );
+}
+
+export default function DoctorsPage() {
+  return (
+    <Suspense fallback={<AppLayout><div className="py-16 flex justify-center"><LoadingSpinner size="lg" /></div></AppLayout>}>
+      <DoctorsContent />
+    </Suspense>
   );
 }

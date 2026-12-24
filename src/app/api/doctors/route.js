@@ -15,6 +15,9 @@ export async function GET(request) {
 
   const { searchParams } = new URL(request.url);
   const department = searchParams.get('department');
+  const specialty = searchParams.get('specialty');
+  const dateFrom = (searchParams.get('dateFrom') || '').trim();
+  const dateTo = (searchParams.get('dateTo') || '').trim();
   const search = searchParams.get('search') || '';
 
   try {
@@ -32,6 +35,18 @@ export async function GET(request) {
     if (department) {
       sql += ` AND d.department = ?`;
       params.push(department);
+    }
+    if (specialty) {
+      sql += ` AND d.specialty = ?`;
+      params.push(specialty);
+    }
+    if (dateFrom) {
+      sql += ` AND DATE(d.created_at) >= ?`;
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      sql += ` AND DATE(d.created_at) <= ?`;
+      params.push(dateTo);
     }
     if (search) {
       sql += ` AND (d.full_name LIKE ? OR d.specialty LIKE ? OR d.doctor_code LIKE ?)`;

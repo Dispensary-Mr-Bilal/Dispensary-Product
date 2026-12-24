@@ -241,19 +241,26 @@ export async function PUT(request, { params }) {
       }
     }
 
+    const isBenefitCategory = validated.patient_category === 'clinic_employee' || validated.patient_category === 'employee_family';
+    if (validated.patient_type === 'free' && !isBenefitCategory) {
+      return apiError('Free patient type requires selecting an authorized Employee (Free) or Employee Family Member (Free) category linked to an active employee.', 400);
+    }
+    const resolvedPatientType = isBenefitCategory && (validated.eligibility_status || 'active') === 'active' ? 'free' : 'paid';
+
     const updatedBenefit = await withTransaction(async (conn) => {
       await conn.query(
         `UPDATE patients SET
           first_name = ?, last_name = ?, gender = ?, dob = ?, cnic = ?, phone = ?, email = ?,
           address = ?, city = ?, blood_group = ?, marital_status = ?, guardian_name = ?,
           guardian_phone = ?, emergency_contact_name = ?, emergency_contact_phone = ?,
-          referral_source = ?, allergies = ?, chronic_conditions = ?, notes = ?, consent_agreed = ?
+          referral_source = ?, patient_type = ?, patient_category = ?,
+          allergies = ?, chronic_conditions = ?, notes = ?, consent_agreed = ?
          WHERE id = ?`,
         [
           validated.first_name,
           validated.last_name,
           validated.gender,
-          validated.dob,
+          validated.dob || null,
           validated.cnic || null,
           validated.phone,
           validated.email || null,
@@ -266,6 +273,8 @@ export async function PUT(request, { params }) {
           validated.emergency_contact_name || null,
           validated.emergency_contact_phone || null,
           validated.referral_source || 'Walk-in',
+          resolvedPatientType,
+          validated.patient_category || 'regular',
           finalAllergies,
           finalChronic,
           finalNotes,

@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Pill, FlaskConical, Receipt, DollarSign,
   ShoppingCart, Briefcase, Package, Activity, HeartHandshake,
   BarChart3, ShieldCheck, ChevronDown, LogOut, X, Plus,
-  Stethoscope, Users, Calendar, Ticket, FileText, Settings
+  Stethoscope, Users, Calendar, Ticket, FileText, Settings, Building2, Tags, Heart
 } from 'lucide-react';
 import { FloralPetals } from '@/components/ui/FloralGraphics';
 import { isRoleAuthorizedForRoute } from '@/lib/permissions-config';
@@ -40,15 +40,31 @@ const navGroups = [
   {
     label: 'Clinic Operations',
     items: [
-      { name: 'Patients Directory', href: '/patients', icon: Users },
-      { name: 'Doctors & Rosters', href: '/doctors', icon: Stethoscope },
+      { name: 'Patients', href: '/patients', icon: Users },
+      { name: 'Patient Category', href: '/patients?tab=categories', icon: Tags },
+      { name: 'Doctors', href: '/doctors', icon: Stethoscope },
+      { name: 'Doctor Category', href: '/doctors?tab=categories', icon: Tags },
       { name: 'Appointments', href: '/appointments', icon: Calendar },
       { name: 'Queue & Reception', href: '/reception', icon: Ticket },
       { name: 'Consultations (EMR)', href: '/consultations', icon: FileText },
-      { name: 'HR & Biometric', href: '/hr', icon: Briefcase },
       { name: 'Medical Assets', href: '/assets', icon: Package },
       { name: 'Clinical Procedures', href: '/operations', icon: Activity },
       { name: 'CRM & Grievances', href: '/crm', icon: HeartHandshake },
+    ],
+  },
+  {
+    label: 'Clinics',
+    items: [
+      { name: 'Clinics Directory', href: '/clinics', icon: Building2 },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { name: 'Employees', href: '/hr', icon: Users },
+      { name: 'Employee Category', href: '/hr?tab=categories', icon: Tags },
+      { name: 'Employee Family', href: '/hr?tab=family', icon: Heart },
+      { name: 'HR & Biometric', href: '/hr?tab=attendance', icon: Briefcase },
     ],
   },
   {
@@ -62,9 +78,14 @@ const navGroups = [
 ];
 
 function NavItem({ item, collapsed, onNavigate, pathname, currentTab }) {
-  const isActive =
-    pathname === item.href ||
-    (item.href !== '/dashboard' && pathname?.startsWith(item.href));
+  const [itemPath, itemQuery] = item.href.split('?');
+  const itemTab = itemQuery ? new URLSearchParams(itemQuery).get('tab') : null;
+  const isActive = itemTab
+    ? pathname === itemPath && currentTab === itemTab
+    : (pathname === itemPath || (itemPath !== '/dashboard' && pathname?.startsWith(itemPath))) &&
+      !(itemPath === '/patients' && currentTab === 'categories') &&
+      !(itemPath === '/doctors' && currentTab === 'categories') &&
+      !(itemPath === '/hr' && ['categories', 'family', 'attendance'].includes(currentTab));
   const [expanded, setExpanded] = useState(isActive);
   useEffect(() => {
     if (isActive) setExpanded(true);

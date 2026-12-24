@@ -361,7 +361,7 @@ export default function ConsultationsPage() {
                     <div className="p-3 bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 rounded-xl flex items-center justify-between gap-2 text-teal-900 dark:text-teal-200">
                       <div>
                         <span className="font-bold text-xs block">
-                          {selectedPatient.patient_category === 'clinic_employee' ? 'Clinic Employee Free Treatment' : `Employee Family Free Treatment (${selectedPatient.benefit_relationship_label || 'Dependent'})`}
+                          {selectedPatient.patient_category === 'clinic_employee' ? 'Employee Free Treatment' : `Employee Family Free Treatment (${selectedPatient.benefit_relationship_label || 'Dependent'})`}
                         </span>
                         <span className="text-[11px] text-teal-700 dark:text-teal-300">
                           Linked Staff: {selectedPatient.benefit_employee_name} ({selectedPatient.benefit_employee_code})

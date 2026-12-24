@@ -12,6 +12,7 @@ import { PrintPatientSlip, PrintVisitReceipt } from '@/components/print/PrintTem
 const FAMILY_RELATION_OPTIONS = [
   { value: 'father', label: 'Father' },
   { value: 'mother', label: 'Mother' },
+  { value: 'husband', label: 'Husband' },
   { value: 'wife', label: 'Wife' },
   { value: 'son', label: 'Son' },
   { value: 'daughter', label: 'Daughter' },
@@ -24,22 +25,31 @@ function PatientsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get('search') || '';
+  const urlTab = searchParams.get('tab') === 'categories' ? 'categories' : 'directory';
   const urlCategory = searchParams.get('category') || 'ALL';
   const urlRegisterBenefit = searchParams.get('registerBenefit') === '1';
   const urlEmployeeId = searchParams.get('employeeId') || '';
-  const ALLOWED_CATEGORIES = ['ALL', 'regular', 'clinic_employee', 'employee_family', 'free_treatment', 'inactive_benefit'];
+  const ALLOWED_CATEGORIES = ['ALL', 'walk_in', 'regular', 'clinic_employee', 'employee_family', 'free_treatment', 'inactive_benefit'];
 
+  const [activeViewTab, setActiveViewTab] = useState(urlTab);
   const [patients, setPatients] = useState([]);
   const [eligibleEmployees, setEligibleEmployees] = useState([]);
+  const [employeeDeptFilter, setEmployeeDeptFilter] = useState('ALL');
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(urlSearch);
+  const [patientTypeFilter, setPatientTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(ALLOWED_CATEGORIES.includes(urlCategory) ? urlCategory : 'ALL');
-  const [categoryCounts, setCategoryCounts] = useState({ ALL: 0, regular: 0, clinic_employee: 0, employee_family: 0, free_treatment: 0, inactive_benefit: 0 });
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [categoryCounts, setCategoryCounts] = useState({ ALL: 0, walk_in: 0, regular: 0, clinic_employee: 0, employee_family: 0, free_treatment: 0, inactive_benefit: 0 });
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  useEffect(() => {
+    setActiveViewTab(urlTab);
+  }, [urlTab]);
   useEffect(() => {
     setSearch(urlSearch);
     setPage(1);
@@ -52,12 +62,11 @@ function PatientsContent() {
   }, [urlCategory]);
 
   const handleCategoryChange = (nextCategory) => {
-    const valid = ['ALL', 'regular', 'clinic_employee', 'employee_family', 'free_treatment', 'inactive_benefit'].includes(nextCategory)
-      ? nextCategory
-      : 'ALL';
+    const valid = ALLOWED_CATEGORIES.includes(nextCategory) ? nextCategory : 'ALL';
     setCategoryFilter(valid);
     setPage(1);
     const params = new URLSearchParams();
+    if (activeViewTab === 'categories') params.set('tab', 'categories');
     if (search) params.set('search', search);
     if (valid !== 'ALL') params.set('category', valid);
     const qs = params.toString();
@@ -68,12 +77,12 @@ function PatientsContent() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState(null);
   const [editFormData, setEditFormData] = useState({
-    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
+    patient_name: '', gender: 'Male', dob: '',
     phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
     guardian_name: '', guardian_phone: '', emergency_contact_name: '',
-    emergency_contact_phone: '', referral_source: 'Walk-in',
+    emergency_contact_phone: '',
     allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
-    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
+    patient_type: 'paid', patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
   });
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [patientDetails, setPatientDetails] = useState(null);
@@ -81,12 +90,12 @@ function PatientsContent() {
   const [printCardPatient, setPrintCardPatient] = useState(null);
 
   const [formData, setFormData] = useState({
-    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
+    patient_name: '', gender: 'Male', dob: '',
     phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
     guardian_name: '', guardian_phone: '', emergency_contact_name: '',
-    emergency_contact_phone: '', referral_source: 'Walk-in',
+    emergency_contact_phone: '',
     allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
-    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
+    patient_type: 'paid', patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
   });
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -143,6 +152,7 @@ function PatientsContent() {
     if (urlRegisterBenefit) {
       setFormData((prev) => ({
         ...prev,
+        patient_type: 'free',
         patient_category: 'employee_family',
         benefit_employee_id: urlEmployeeId || prev.benefit_employee_id,
         benefit_relationship: prev.benefit_relationship || 'wife',
@@ -155,7 +165,10 @@ function PatientsContent() {
     try {
       setLoading(true);
       const catParam = categoryFilter && categoryFilter !== 'ALL' ? `&category=${encodeURIComponent(categoryFilter)}` : '';
-      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${catParam}`);
+      const typeParam = patientTypeFilter && patientTypeFilter !== 'ALL' ? `&patientType=${encodeURIComponent(patientTypeFilter)}` : '';
+      const fromParam = dateFrom ? `&dateFrom=${encodeURIComponent(dateFrom)}` : '';
+      const toParam = dateTo ? `&dateTo=${encodeURIComponent(dateTo)}` : '';
+      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${catParam}${typeParam}${fromParam}${toParam}`);
       const json = await res.json();
       if (json.success) {
         setPatients(json.data.patients || []);
@@ -168,7 +181,7 @@ function PatientsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, categoryFilter, page, limit]);
+  }, [search, categoryFilter, patientTypeFilter, dateFrom, dateTo, page, limit]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
   useEffect(() => { fetchEligibleEmployees(); }, [fetchEligibleEmployees]);
@@ -270,34 +283,51 @@ function PatientsContent() {
     }
   };
 
-  const resetForm = () => setFormData({
-    first_name: '', last_name: '', gender: 'Male', dob: '1990-01-01',
-    phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
-    guardian_name: '', guardian_phone: '', emergency_contact_name: '',
-    emergency_contact_phone: '', referral_source: 'Walk-in',
-    allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
-    patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
-  });
+  const resetForm = () => {
+    setEmployeeDeptFilter('ALL');
+    setFormData({
+      patient_name: '', gender: 'Male', dob: '',
+      phone: '', cnic: '', email: '', address: '', city: 'Local', blood_group: 'O+',
+      guardian_name: '', guardian_phone: '', emergency_contact_name: '',
+      emergency_contact_phone: '',
+      allergies: '', chronic_conditions: '', notes: '', consent_agreed: true,
+      patient_type: 'paid', patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
+    });
+  };
 
-  const buildPatientPayload = (data) => ({
-    ...data,
-    benefit_employee_id: data.patient_category === 'regular' || !data.benefit_employee_id ? null : parseInt(data.benefit_employee_id, 10),
-    benefit_relationship: data.patient_category === 'clinic_employee'
-      ? 'self'
-      : data.patient_category === 'employee_family'
-      ? (data.benefit_relationship || null)
-      : null,
-  });
+  const buildPatientPayload = (data) => {
+    const isBenefit = data.patient_category === 'clinic_employee' || data.patient_category === 'employee_family';
+    return {
+      ...data,
+      dob: data.dob ? data.dob : null,
+      patient_type: isBenefit ? 'free' : (data.patient_type || 'paid'),
+      benefit_employee_id: !isBenefit || !data.benefit_employee_id ? null : parseInt(data.benefit_employee_id, 10),
+      benefit_relationship: data.patient_category === 'clinic_employee'
+        ? 'self'
+        : data.patient_category === 'employee_family'
+        ? (data.benefit_relationship || null)
+        : null,
+    };
+  };
 
   const handleCreatePatient = async (allowDuplicate = false) => {
     setFormError('');
     setDuplicateWarning(null);
-    if (formData.patient_category !== 'regular' && !formData.benefit_employee_id) {
-      setFormError('Please select an active Clinic Employee for employee or family free-treatment eligibility.');
+    if (!String(formData.patient_name || '').trim() || String(formData.patient_name || '').trim().length < 2) {
+      setFormError('Patient Name must be at least 2 characters.');
+      return;
+    }
+    const isBenefit = formData.patient_category === 'clinic_employee' || formData.patient_category === 'employee_family';
+    if (formData.patient_type === 'free' && !isBenefit) {
+      setFormError('Free patient type requires selecting Employee (Free) or Employee Family Member (Free) linked to an active employee.');
+      return;
+    }
+    if (isBenefit && !formData.benefit_employee_id) {
+      setFormError('Please select an Active Employee for employee or family free-treatment eligibility.');
       return;
     }
     if (formData.patient_category === 'employee_family' && !formData.benefit_relationship) {
-      setFormError('Please select the immediate family relationship (Father, Mother, Wife, Son, or Daughter).');
+      setFormError('Please select the immediate family relationship (Father, Mother, Husband, Wife, Son, or Daughter).');
       return;
     }
     setSubmitting(true);
@@ -352,10 +382,9 @@ function PatientsContent() {
       const p = json.data?.patient || patient;
       const ben = json.data?.benefit || p.benefit || {};
       setEditFormData({
-        first_name: p.first_name || '',
-        last_name: p.last_name || '',
+        patient_name: `${p.first_name || ''} ${p.last_name || ''}`.trim(),
         gender: p.gender || 'Male',
-        dob: p.dob || '1990-01-01',
+        dob: p.dob ? String(p.dob).slice(0, 10) : '',
         phone: p.phone || '',
         cnic: p.cnic || '',
         email: p.email || '',
@@ -366,12 +395,12 @@ function PatientsContent() {
         guardian_phone: p.guardian_phone || '',
         emergency_contact_name: p.emergency_contact_name || '',
         emergency_contact_phone: p.emergency_contact_phone || '',
-        referral_source: p.referral_source || 'Walk-in',
         allergies: p.allergies || '',
         chronic_conditions: p.chronic_conditions || '',
         notes: p.notes || '',
         consent_agreed: true,
-        patient_category: ben.hasBenefitRecord ? (ben.beneficiary_type || 'regular') : 'regular',
+        patient_type: ben.isEligible ? 'free' : (p.patient_type || 'paid'),
+        patient_category: ben.hasBenefitRecord ? (ben.beneficiary_type || 'regular') : (p.patient_category === 'walk_in' ? 'walk_in' : 'regular'),
         benefit_employee_id: ben.employee_id ? String(ben.employee_id) : '',
         benefit_relationship: ben.relationship && ben.relationship !== 'self' ? ben.relationship : '',
         eligibility_status: ben.eligibility_status || 'active',
@@ -387,12 +416,21 @@ function PatientsContent() {
     e.preventDefault();
     if (!editingPatient) return;
     setFormError('');
-    if (editFormData.patient_category !== 'regular' && !editFormData.benefit_employee_id) {
-      setFormError('Please select an active Clinic Employee for employee or family free-treatment eligibility.');
+    if (!String(editFormData.patient_name || '').trim() || String(editFormData.patient_name || '').trim().length < 2) {
+      setFormError('Patient Name must be at least 2 characters.');
+      return;
+    }
+    const isBenefit = editFormData.patient_category === 'clinic_employee' || editFormData.patient_category === 'employee_family';
+    if (editFormData.patient_type === 'free' && !isBenefit) {
+      setFormError('Free patient type requires selecting Employee (Free) or Employee Family Member (Free) linked to an active employee.');
+      return;
+    }
+    if (isBenefit && !editFormData.benefit_employee_id) {
+      setFormError('Please select an Active Employee for employee or family free-treatment eligibility.');
       return;
     }
     if (editFormData.patient_category === 'employee_family' && !editFormData.benefit_relationship) {
-      setFormError('Please select the immediate family relationship (Father, Mother, Wife, Son, or Daughter).');
+      setFormError('Please select the immediate family relationship (Father, Mother, Husband, Wife, Son, or Daughter).');
       return;
     }
     setSubmitting(true);
@@ -451,28 +489,59 @@ function PatientsContent() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
-          stacked
           title="Patient Master Index & Registry"
-          subtitle="Demographics, Medical Record Numbers (MRN), allergy profiles and visit history"
-          breadcrumb={['Clinical', 'Patients']}
+          subtitle="Demographics, Medical Record Numbers (MRN), patient categories, and free-treatment eligibility"
+          breadcrumb={['Clinic Operations', activeViewTab === 'categories' ? 'Patient Category' : 'Patients']}
           actions={
             <div className="flex flex-wrap items-center gap-2.5">
               <Button variant="outline" onClick={() => setIsMergeModalOpen(true)}>
                 <GitMerge className="w-4 h-4 mr-1.5" /> Merge Duplicate
               </Button>
               <Button variant="primary" onClick={() => setIsAddModalOpen(true)}>
-                <UserPlus className="w-4 h-4 mr-1.5" /> Register New Patient
+                <UserPlus className="w-4 h-4 mr-1.5" /> Add Patient
               </Button>
             </div>
           }
         />
 
+        {activeViewTab === 'categories' && (
+          <Card title="Patient Categories & Free-Treatment Classifications" subtitle="Overview of active patient categories and benefit rules">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              {[
+                { key: 'walk_in', title: 'Walk-in', desc: 'Standard paid walk-in consultation patients.', type: 'Paid', count: categoryCounts.walk_in || 0 },
+                { key: 'regular', title: 'Regular Patient', desc: 'Registered patients under standard clinic billing.', type: 'Paid', count: categoryCounts.regular || 0 },
+                { key: 'clinic_employee', title: 'Employee (Free)', desc: 'Active Factory, Clinic & Dispensary employees eligible for 100% free treatment.', type: 'Free', count: categoryCounts.clinic_employee || 0 },
+                { key: 'employee_family', title: 'Employee Family Member (Free)', desc: 'Verified immediate family (Father, Mother, Husband, Wife, Son, Daughter).', type: 'Free', count: categoryCounts.employee_family || 0 },
+              ].map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => handleCategoryChange(cat.key)}
+                  className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                    categoryFilter === cat.key
+                      ? 'border-[#087F8C] bg-teal-50/70 dark:bg-teal-950/30'
+                      : 'border-slate-200 dark:border-navy-700 bg-slate-50/50 dark:bg-[#0E1B33] hover:border-[#087F8C]/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="font-bold text-[#102746] dark:text-white">{cat.title}</span>
+                    <Badge variant={cat.type === 'Free' ? 'success' : 'neutral'}>{cat.type}</Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">{cat.desc}</p>
+                  <span className="font-mono font-bold text-[#087F8C]">{cat.count} patient{cat.count === 1 ? '' : 's'}</span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
+
         <Tabs
           tabs={[
             { id: 'ALL', label: 'All Patients', badge: categoryCounts.ALL },
             { id: 'free_treatment', label: 'Free-Treatment Eligible', badge: categoryCounts.free_treatment },
-            { id: 'clinic_employee', label: 'Clinic Employees', badge: categoryCounts.clinic_employee },
+            { id: 'clinic_employee', label: 'Employee (Free)', badge: categoryCounts.clinic_employee },
             { id: 'employee_family', label: 'Employee Family', badge: categoryCounts.employee_family },
+            { id: 'walk_in', label: 'Walk-in', badge: categoryCounts.walk_in },
             { id: 'regular', label: 'Regular Patients', badge: categoryCounts.regular },
             { id: 'inactive_benefit', label: 'Inactive / Revoked Benefits', badge: categoryCounts.inactive_benefit },
           ]}
@@ -490,29 +559,58 @@ function PatientsContent() {
             <button type="button" onClick={() => setActionBannerError('')} className="text-[11px] underline cursor-pointer">Dismiss</button>
           </div>
         )}
-        <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
           <SearchInput
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search by MRN, Name, Phone, or CNIC..."
             className="flex-1 w-full"
           />
-          <select
-            value={categoryFilter}
-            onChange={(e) => handleCategoryChange(e.target.value)}
-            className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C] w-full sm:w-auto"
-            aria-label="Filter by patient category"
-          >
-            <option value="ALL">All Patients</option>
-            <option value="regular">Regular Patients</option>
-            <option value="clinic_employee">Clinic Employees</option>
-            <option value="employee_family">Employee Family Members</option>
-            <option value="free_treatment">Free-Treatment Eligible</option>
-            <option value="inactive_benefit">Inactive or Revoked Benefits</option>
-          </select>
-          <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
-            {total} record{total !== 1 ? 's' : ''}
-          </span>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <select
+              value={patientTypeFilter}
+              onChange={(e) => { setPatientTypeFilter(e.target.value); setPage(1); }}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Filter by patient type"
+            >
+              <option value="ALL">All Types (Paid &amp; Free)</option>
+              <option value="paid">Paid</option>
+              <option value="free">Free</option>
+            </select>
+            <select
+              value={categoryFilter}
+              onChange={(e) => handleCategoryChange(e.target.value)}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Filter by patient category"
+            >
+              <option value="ALL">All Categories</option>
+              <option value="walk_in">Walk-in</option>
+              <option value="regular">Regular Patient</option>
+              <option value="clinic_employee">Employee (Free)</option>
+              <option value="employee_family">Employee Family Member (Free)</option>
+              <option value="free_treatment">Free-Treatment Eligible</option>
+              <option value="inactive_benefit">Inactive or Revoked Benefits</option>
+            </select>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Date From"
+              title="Date From"
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+              className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+              aria-label="Date To"
+              title="Date To"
+            />
+            <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+              {total} record{total !== 1 ? 's' : ''}
+            </span>
+          </div>
         </div>
 
         {/* Table */}
@@ -571,12 +669,14 @@ function PatientsContent() {
                           </div>
                         </div>
                       ) : (
-                        <Badge className="whitespace-nowrap" variant="neutral">Regular Patient</Badge>
+                        <Badge className="whitespace-nowrap" variant="neutral">
+                          {p.patient_category === 'walk_in' ? 'Walk-in' : 'Regular Patient'}
+                        </Badge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
                       <span>{p.gender}</span>
-                      <span className="text-slate-400 dark:text-slate-500 block text-xs">{p.dob}</span>
+                      <span className="text-slate-400 dark:text-slate-500 block text-xs">{p.dob || '—'}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 text-sm text-slate-700 dark:text-slate-300">
@@ -673,8 +773,7 @@ function PatientsContent() {
           )}
           <div className="space-y-4 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div><label className={labelCls}>First Name <span className="text-rose-500">*</span></label><input type="text" required value={formData.first_name} onChange={(e) => setF('first_name', e.target.value)} className={inputCls} placeholder="John" /></div>
-              <div><label className={labelCls}>Last Name <span className="text-rose-500">*</span></label><input type="text" required value={formData.last_name} onChange={(e) => setF('last_name', e.target.value)} className={inputCls} placeholder="Doe" /></div>
+              <div className="sm:col-span-2"><label className={labelCls}>Patient Name <span className="text-rose-500">*</span></label><input type="text" required value={formData.patient_name} onChange={(e) => setF('patient_name', e.target.value)} className={inputCls} placeholder="Full Patient Name" /></div>
               <div><label className={labelCls}>Gender <span className="text-rose-500">*</span></label>
                 <select value={formData.gender} onChange={(e) => setF('gender', e.target.value)} className={inputCls}>
                   <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
@@ -682,8 +781,8 @@ function PatientsContent() {
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div><label className={labelCls}>Date of Birth <span className="text-rose-500">*</span></label><input type="date" required value={formData.dob} onChange={(e) => setF('dob', e.target.value)} className={inputCls} /></div>
-              <div><label className={labelCls}>Phone <span className="text-rose-500">*</span></label><input type="text" required value={formData.phone} onChange={(e) => setF('phone', e.target.value)} className={inputCls} placeholder="+1 555-0192" /></div>
+              <div><label className={labelCls}>Date of Birth</label><input type="date" value={formData.dob} onChange={(e) => setF('dob', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Phone <span className="text-rose-500">*</span></label><input type="text" required value={formData.phone} onChange={(e) => setF('phone', e.target.value)} className={inputCls} placeholder="0300-1234567" /></div>
               <div><label className={labelCls}>CNIC / National ID</label><input type="text" value={formData.cnic} onChange={(e) => setF('cnic', e.target.value)} className={inputCls} placeholder="42101-1234567-1" /></div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -693,7 +792,31 @@ function PatientsContent() {
                 </select>
               </div>
               <div><label className={labelCls}>Email</label><input type="email" value={formData.email} onChange={(e) => setF('email', e.target.value)} className={inputCls} placeholder="patient@example.com" /></div>
-              <div><label className={labelCls}>Referral Source</label><input type="text" value={formData.referral_source} onChange={(e) => setF('referral_source', e.target.value)} className={inputCls} placeholder="Walk-in" /></div>
+              <div>
+                <label className={labelCls}>Patient Type</label>
+                <select
+                  value={formData.patient_type}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setFormData((prev) => {
+                      const nextCat = nextType === 'free'
+                        ? (prev.patient_category === 'clinic_employee' || prev.patient_category === 'employee_family' ? prev.patient_category : 'clinic_employee')
+                        : (prev.patient_category === 'walk_in' ? 'walk_in' : 'regular');
+                      return {
+                        ...prev,
+                        patient_type: nextType,
+                        patient_category: nextCat,
+                        benefit_employee_id: nextType === 'paid' ? '' : prev.benefit_employee_id,
+                        benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
+                      };
+                    });
+                  }}
+                  className={inputCls}
+                >
+                  <option value="paid">Paid (Default)</option>
+                  <option value="free">Free (Authorized Employee / Family)</option>
+                </select>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label className={labelCls}>Emergency Contact</label><input type="text" value={formData.emergency_contact_name} onChange={(e) => setF('emergency_contact_name', e.target.value)} className={inputCls} placeholder="Name & Contact" /></div>
@@ -701,17 +824,17 @@ function PatientsContent() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-rose-700 dark:text-rose-400 mb-1">Known Drug / Food Allergies</label>
-                <input type="text" value={formData.allergies} onChange={(e) => setF('allergies', e.target.value)} className={`${inputCls} border-rose-200 dark:border-rose-800`} placeholder="e.g. Penicillin, Sulfa" />
+                <label className={labelCls}>Known Drug / Food Allergies</label>
+                <input type="text" value={formData.allergies} onChange={(e) => setF('allergies', e.target.value)} className={inputCls} placeholder="Optional (e.g. Penicillin, Sulfa)" />
               </div>
-              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={formData.chronic_conditions} onChange={(e) => setF('chronic_conditions', e.target.value)} className={inputCls} placeholder="e.g. Hypertension, Diabetes" /></div>
+              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={formData.chronic_conditions} onChange={(e) => setF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Optional (e.g. Hypertension, Diabetes)" /></div>
             </div>
 
             {/* Patient Category & Employee Free-Treatment Benefit */}
             <div className="p-3.5 rounded-xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/80 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-teal-900 dark:text-teal-300 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#087F8C]" /> Patient Category & Free-Treatment Eligibility
+                  <ShieldCheck className="w-4 h-4 text-[#087F8C]" /> Patient Category &amp; Free-Treatment Eligibility
                 </span>
                 <span className="text-[10px] text-teal-700 dark:text-teal-400 font-medium">Server-verified benefit</span>
               </div>
@@ -722,36 +845,57 @@ function PatientsContent() {
                     value={formData.patient_category}
                     onChange={(e) => {
                       const nextCat = e.target.value;
+                      const isFreeCat = nextCat === 'clinic_employee' || nextCat === 'employee_family';
                       setFormData((prev) => ({
                         ...prev,
+                        patient_type: isFreeCat ? 'free' : 'paid',
                         patient_category: nextCat,
-                        benefit_employee_id: nextCat === 'regular' ? '' : prev.benefit_employee_id,
+                        benefit_employee_id: isFreeCat ? prev.benefit_employee_id : '',
                         benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
                       }));
                     }}
                     className={inputCls}
                   >
+                    <option value="walk_in">Walk-in</option>
                     <option value="regular">Regular Patient</option>
-                    <option value="clinic_employee">Clinic Employee (Free Treatment)</option>
-                    <option value="employee_family">Employee Family Member (Free Treatment)</option>
+                    <option value="clinic_employee">Employee (Free)</option>
+                    <option value="employee_family">Employee Family Member (Free)</option>
                   </select>
                 </div>
 
-                {formData.patient_category !== 'regular' && (
+                {(formData.patient_category === 'clinic_employee' || formData.patient_category === 'employee_family') && (
                   <div>
-                    <label className={labelCls}>Active Clinic Employee <span className="text-rose-500">*</span></label>
+                    <label className={labelCls}>Employee Classification</label>
+                    <select
+                      value={employeeDeptFilter}
+                      onChange={(e) => setEmployeeDeptFilter(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="ALL">All Departments (Factory, Clinic, etc.)</option>
+                      {Array.from(new Set(['Factory', 'Clinic', ...eligibleEmployees.map((emp) => emp.department).filter(Boolean)])).map((dept) => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {(formData.patient_category === 'clinic_employee' || formData.patient_category === 'employee_family') && (
+                  <div>
+                    <label className={labelCls}>Active Employee <span className="text-rose-500">*</span></label>
                     <SearchableSelect
                       value={formData.benefit_employee_id}
                       onChange={(e) => setF('benefit_employee_id', e.target.value)}
-                      placeholder="-- Select Clinic Employee --"
-                      searchPlaceholder="Search employee name or code..."
+                      placeholder="-- Select Employee --"
+                      searchPlaceholder="Search employee name or code"
                     >
-                      <option value="">-- Select Clinic Employee --</option>
-                      {eligibleEmployees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})
-                        </option>
-                      ))}
+                      <option value="">-- Select Employee --</option>
+                      {eligibleEmployees
+                        .filter((emp) => employeeDeptFilter === 'ALL' || String(emp.department || '').toLowerCase() === employeeDeptFilter.toLowerCase())
+                        .map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})
+                          </option>
+                        ))}
                     </SearchableSelect>
                   </div>
                 )}
@@ -1081,8 +1225,7 @@ function PatientsContent() {
           )}
           <div className="space-y-4 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div><label className={labelCls}>First Name <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.first_name} onChange={(e) => setEF('first_name', e.target.value)} className={inputCls} /></div>
-              <div><label className={labelCls}>Last Name <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.last_name} onChange={(e) => setEF('last_name', e.target.value)} className={inputCls} /></div>
+              <div className="sm:col-span-2"><label className={labelCls}>Patient Name <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.patient_name} onChange={(e) => setEF('patient_name', e.target.value)} className={inputCls} /></div>
               <div><label className={labelCls}>Gender <span className="text-rose-500">*</span></label>
                 <select value={editFormData.gender} onChange={(e) => setEF('gender', e.target.value)} className={inputCls}>
                   <option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option>
@@ -1090,7 +1233,7 @@ function PatientsContent() {
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div><label className={labelCls}>Date of Birth <span className="text-rose-500">*</span></label><input type="date" required value={editFormData.dob} onChange={(e) => setEF('dob', e.target.value)} className={inputCls} /></div>
+              <div><label className={labelCls}>Date of Birth</label><input type="date" value={editFormData.dob} onChange={(e) => setEF('dob', e.target.value)} className={inputCls} /></div>
               <div><label className={labelCls}>Phone <span className="text-rose-500">*</span></label><input type="text" required value={editFormData.phone} onChange={(e) => setEF('phone', e.target.value)} className={inputCls} /></div>
               <div><label className={labelCls}>CNIC / National ID</label><input type="text" value={editFormData.cnic} onChange={(e) => setEF('cnic', e.target.value)} className={inputCls} /></div>
             </div>
@@ -1101,12 +1244,37 @@ function PatientsContent() {
                 </select>
               </div>
               <div><label className={labelCls}>Email</label><input type="email" value={editFormData.email} onChange={(e) => setEF('email', e.target.value)} className={inputCls} /></div>
-              <div><label className={labelCls}>City</label><input type="text" value={editFormData.city} onChange={(e) => setEF('city', e.target.value)} className={inputCls} /></div>
+              <div>
+                <label className={labelCls}>Patient Type</label>
+                <select
+                  value={editFormData.patient_type}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setEditFormData((prev) => {
+                      const nextCat = nextType === 'free'
+                        ? (prev.patient_category === 'clinic_employee' || prev.patient_category === 'employee_family' ? prev.patient_category : 'clinic_employee')
+                        : (prev.patient_category === 'walk_in' ? 'walk_in' : 'regular');
+                      return {
+                        ...prev,
+                        patient_type: nextType,
+                        patient_category: nextCat,
+                        benefit_employee_id: nextType === 'paid' ? '' : prev.benefit_employee_id,
+                        benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
+                        eligibility_status: nextType === 'paid' ? 'inactive' : 'active',
+                      };
+                    });
+                  }}
+                  className={inputCls}
+                >
+                  <option value="paid">Paid</option>
+                  <option value="free">Free</option>
+                </select>
+              </div>
             </div>
             <div><label className={labelCls}>Address</label><input type="text" value={editFormData.address} onChange={(e) => setEF('address', e.target.value)} className={inputCls} /></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label className={labelCls}>Known Allergies</label><input type="text" value={editFormData.allergies} onChange={(e) => setEF('allergies', e.target.value)} className={inputCls} placeholder="Penicillin, NSAIDs, etc." /></div>
-              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={editFormData.chronic_conditions} onChange={(e) => setEF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Hypertension, Type 2 Diabetes, etc." /></div>
+              <div><label className={labelCls}>Known Drug / Food Allergies</label><input type="text" value={editFormData.allergies} onChange={(e) => setEF('allergies', e.target.value)} className={inputCls} placeholder="Optional (e.g. Penicillin, NSAIDs)" /></div>
+              <div><label className={labelCls}>Chronic Conditions</label><input type="text" value={editFormData.chronic_conditions} onChange={(e) => setEF('chronic_conditions', e.target.value)} className={inputCls} placeholder="Optional (e.g. Hypertension, Diabetes)" /></div>
             </div>
 
             {/* Edit Patient Category & Employee Benefit */}
@@ -1121,23 +1289,26 @@ function PatientsContent() {
                     value={editFormData.patient_category}
                     onChange={(e) => {
                       const nextCat = e.target.value;
+                      const isFreeCat = nextCat === 'clinic_employee' || nextCat === 'employee_family';
                       setEditFormData((prev) => ({
                         ...prev,
+                        patient_type: isFreeCat ? 'free' : 'paid',
                         patient_category: nextCat,
-                        benefit_employee_id: nextCat === 'regular' ? '' : prev.benefit_employee_id,
+                        benefit_employee_id: isFreeCat ? prev.benefit_employee_id : '',
                         benefit_relationship: nextCat === 'employee_family' ? (prev.benefit_relationship || 'wife') : '',
-                        eligibility_status: nextCat === 'regular' ? 'inactive' : 'active',
+                        eligibility_status: isFreeCat ? 'active' : 'inactive',
                       }));
                     }}
                     className={inputCls}
                   >
-                    <option value="regular">Regular Patient (Standard Billing)</option>
-                    <option value="clinic_employee">Clinic Employee (Free Treatment)</option>
-                    <option value="employee_family">Employee Family Member (Free Treatment)</option>
+                    <option value="walk_in">Walk-in (Paid)</option>
+                    <option value="regular">Regular Patient (Paid)</option>
+                    <option value="clinic_employee">Employee (Free)</option>
+                    <option value="employee_family">Employee Family Member (Free)</option>
                   </select>
                 </div>
 
-                {editFormData.patient_category !== 'regular' && (
+                {(editFormData.patient_category === 'clinic_employee' || editFormData.patient_category === 'employee_family') && (
                   <div>
                     <label className={labelCls}>Eligibility Status</label>
                     <select
@@ -1152,16 +1323,16 @@ function PatientsContent() {
                   </div>
                 )}
 
-                {editFormData.patient_category !== 'regular' && (
+                {(editFormData.patient_category === 'clinic_employee' || editFormData.patient_category === 'employee_family') && (
                   <div>
-                    <label className={labelCls}>Linked Clinic Employee <span className="text-rose-500">*</span></label>
+                    <label className={labelCls}>Active Employee <span className="text-rose-500">*</span></label>
                     <SearchableSelect
                       value={editFormData.benefit_employee_id}
                       onChange={(e) => setEF('benefit_employee_id', e.target.value)}
-                      placeholder="-- Select Clinic Employee --"
-                      searchPlaceholder="Search employee name or code..."
+                      placeholder="-- Select Employee --"
+                      searchPlaceholder="Search employee name or code"
                     >
-                      <option value="">-- Select Clinic Employee --</option>
+                      <option value="">-- Select Employee --</option>
                       {eligibleEmployees.map((emp) => (
                         <option key={emp.id} value={emp.id}>
                           {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})

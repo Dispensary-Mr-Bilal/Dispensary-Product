@@ -199,7 +199,7 @@ export default function AppointmentsPage() {
                       <span className="text-xs text-slate-400 dark:text-slate-500 font-mono block">{apt.mrn} • {apt.patient_phone}</span>
                       {apt.benefit_eligible && (
                         <Badge variant="success" className="mt-1">
-                          {apt.patient_category === 'clinic_employee' ? 'Clinic Employee — Free Treatment' : `Employee Family (${apt.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
+                          {apt.patient_category === 'clinic_employee' ? 'Employee — Free Treatment' : `Employee Family (${apt.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
                         </Badge>
                       )}
                     </td>

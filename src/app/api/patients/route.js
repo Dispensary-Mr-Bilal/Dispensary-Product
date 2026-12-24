@@ -35,7 +35,7 @@ export async function GET(request) {
       );
       return apiSuccess({ employees });
     } catch (err) {
-      return apiError('Failed to fetch eligible clinic employees: ' + err.message, 500);
+      return apiError('Failed to fetch eligible employees: ' + err.message, 500);
     }
   }
 
@@ -44,6 +44,9 @@ export async function GET(request) {
 
   const search = searchParams.get('search') || '';
   const categoryFilter = (searchParams.get('category') || '').trim();
+  const patientTypeFilter = (searchParams.get('patientType') || '').trim().toLowerCase();
+  const dateFrom = (searchParams.get('dateFrom') || '').trim();
+  const dateTo = (searchParams.get('dateTo') || '').trim();
   const page = parseInt(searchParams.get('page') || '1', 10);
   const limit = parseInt(searchParams.get('limit') || '20', 10);
   const offset = (page - 1) * limit;
@@ -53,9 +56,18 @@ export async function GET(request) {
     const params = [];
 
     if (search) {
-      whereClause += ` AND (p.mrn LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ? OR p.phone LIKE ? OR p.cnic LIKE ?)`;
+      whereClause += ` AND (p.mrn LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR p.phone LIKE ? OR p.cnic LIKE ?)`;
       const searchPattern = `%${search}%`;
-      params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+      params.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+    }
+
+    if (dateFrom) {
+      whereClause += ` AND DATE(p.created_at) >= ?`;
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      whereClause += ` AND DATE(p.created_at) <= ?`;
+      params.push(dateTo);
     }
 
     const activeBenefitCond = `(
@@ -68,6 +80,12 @@ export async function GET(request) {
 
     const baseJoin = `LEFT JOIN patient_employee_benefits peb ON peb.patient_id = p.id LEFT JOIN employees e ON peb.employee_id = e.id`;
 
+    if (patientTypeFilter === 'free') {
+      whereClause += ` AND ${activeBenefitCond}`;
+    } else if (patientTypeFilter === 'paid') {
+      whereClause += ` AND NOT ${activeBenefitCond}`;
+    }
+
     if (categoryFilter === 'clinic_employee' || categoryFilter === 'employee_family') {
       whereClause += ` AND ${activeBenefitCond} AND peb.beneficiary_type = ?`;
       params.push(categoryFilter);
@@ -75,8 +93,10 @@ export async function GET(request) {
       whereClause += ` AND ${activeBenefitCond}`;
     } else if (categoryFilter === 'inactive_benefit') {
       whereClause += ` AND peb.id IS NOT NULL AND NOT ${activeBenefitCond}`;
+    } else if (categoryFilter === 'walk_in') {
+      whereClause += ` AND peb.id IS NULL AND p.patient_category = 'walk_in'`;
     } else if (categoryFilter === 'regular') {
-      whereClause += ` AND peb.id IS NULL`;
+      whereClause += ` AND peb.id IS NULL AND (p.patient_category IS NULL OR p.patient_category <> 'walk_in')`;
     }
 
     const [countRows] = await query(
@@ -96,7 +116,8 @@ export async function GET(request) {
     const [catSummary] = await query(
       `SELECT
          COUNT(*) AS all_count,
-         SUM(CASE WHEN peb.id IS NULL THEN 1 ELSE 0 END) AS regular_count,
+         SUM(CASE WHEN peb.id IS NULL AND p.patient_category = 'walk_in' THEN 1 ELSE 0 END) AS walk_in_count,
+         SUM(CASE WHEN peb.id IS NULL AND (p.patient_category IS NULL OR p.patient_category <> 'walk_in') THEN 1 ELSE 0 END) AS regular_count,
          SUM(CASE WHEN ${activeBenefitCond} AND peb.beneficiary_type = 'clinic_employee' THEN 1 ELSE 0 END) AS clinic_employee_count,
          SUM(CASE WHEN ${activeBenefitCond} AND peb.beneficiary_type = 'employee_family' THEN 1 ELSE 0 END) AS employee_family_count,
          SUM(CASE WHEN ${activeBenefitCond} THEN 1 ELSE 0 END) AS free_treatment_count,
@@ -108,7 +129,7 @@ export async function GET(request) {
     );
 
     const patients = await query(
-      `SELECT p.id, p.mrn, p.first_name, p.last_name, p.gender, p.dob, p.phone, p.cnic, p.email, p.blood_group, p.city, p.allergies, p.created_at
+      `SELECT p.id, p.mrn, p.first_name, p.last_name, p.gender, p.dob, p.phone, p.cnic, p.email, p.blood_group, p.city, p.allergies, p.patient_type, p.patient_category, p.created_at
        FROM patients p ${baseJoin} ${whereClause}
        ORDER BY p.id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
@@ -130,6 +151,7 @@ export async function GET(request) {
       patients: sanitizedPatients,
       categoryCounts: {
         ALL: Number(catSummary?.all_count || 0),
+        walk_in: Number(catSummary?.walk_in_count || 0),
         regular: Number(catSummary?.regular_count || 0),
         clinic_employee: Number(catSummary?.clinic_employee_count || 0),
         employee_family: Number(catSummary?.employee_family_count || 0),
@@ -172,6 +194,11 @@ export async function POST(request) {
     }
 
     const mrn = await generateMRN();
+    const isBenefitCategory = validated.patient_category === 'clinic_employee' || validated.patient_category === 'employee_family';
+    if (validated.patient_type === 'free' && !isBenefitCategory) {
+      return apiError('Free patient type requires selecting an authorized Employee (Free) or Employee Family Member (Free) category linked to an active employee.', 400);
+    }
+    const resolvedPatientType = isBenefitCategory && (validated.eligibility_status || 'active') === 'active' ? 'free' : 'paid';
 
     const { patientId, benefit } = await withTransaction(async (conn) => {
       const [result] = await conn.query(
@@ -179,14 +206,15 @@ export async function POST(request) {
           mrn, first_name, last_name, gender, dob, cnic, phone, email,
           address, city, blood_group, marital_status, guardian_name, guardian_phone,
           emergency_contact_name, emergency_contact_phone, referral_source,
+          patient_type, patient_category,
           allergies, chronic_conditions, notes, consent_agreed, is_active, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
         [
           mrn,
           validated.first_name,
           validated.last_name,
           validated.gender,
-          validated.dob,
+          validated.dob || null,
           validated.cnic || null,
           validated.phone,
           validated.email || null,
@@ -199,6 +227,8 @@ export async function POST(request) {
           validated.emergency_contact_name || null,
           validated.emergency_contact_phone || null,
           validated.referral_source || 'Walk-in',
+          resolvedPatientType,
+          validated.patient_category || 'regular',
           validated.allergies || null,
           validated.chronic_conditions || null,
           validated.notes || null,
@@ -208,7 +238,7 @@ export async function POST(request) {
       );
 
       let ben = null;
-      if (validated.patient_category && validated.patient_category !== 'regular') {
+      if (isBenefitCategory) {
         ben = await upsertPatientBenefit(conn, {
           patientId: result.insertId,
           categoryInput: {

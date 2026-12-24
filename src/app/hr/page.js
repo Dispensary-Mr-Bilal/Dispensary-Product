@@ -1,9 +1,9 @@
 'use client';
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   Briefcase, Plus, Users, Clock, DollarSign, CheckCircle2, 
-  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power, ShieldCheck, UserPlus
+  Calendar, FileText, Printer, AlertCircle, Fingerprint, Edit, Trash2, Search, Phone, Mail, Power, ShieldCheck, UserPlus, Tags, Heart
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, SearchInput, Pagination, usePagination, formatPKR, PrerequisiteAlert } from '@/components/ui/UiElements';
@@ -13,14 +13,40 @@ import { extractFriendlyError } from '@/lib/validation';
 const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30 focus:border-[#087F8C] transition-all shadow-sm';
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
-export default function HRPage() {
+function HRContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const ALLOWED_HR_TABS = ['employees', 'categories', 'family', 'attendance', 'leaves', 'payroll'];
+  const urlTab = ALLOWED_HR_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'employees';
+
   const [employees, setEmployees] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [payrolls, setPayrolls] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('employees');
+  const [activeTab, setActiveTab] = useState(urlTab);
+
+  // Employee Category (Department) state
+  const [deptSearch, setDeptSearch] = useState('');
+  const [isDeptModalOpen, setIsDeptModalOpen] = useState(false);
+  const [editingDept, setEditingDept] = useState(null);
+  const [deptForm, setDeptForm] = useState({ name: '', code: '', description: '', status: 'active' });
+  const [deptDeleteTarget, setDeptDeleteTarget] = useState(null);
+
+  // Employee Family directory state
+  const [familySearch, setFamilySearch] = useState('');
+  const [isAddFamilyModalOpen, setIsAddFamilyModalOpen] = useState(false);
+  const [addFamilyForm, setAddFamilyForm] = useState({ employee_id: '', patient_id: '', relationship: 'wife', notes: '' });
+
+  useEffect(() => {
+    setActiveTab(urlTab);
+  }, [urlTab]);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    router.replace(nextTab === 'employees' ? '/hr' : `/hr?tab=${nextTab}`, { scroll: false });
+  };
 
   // Filters
   const [empSearch, setEmpSearch] = useState('');
@@ -97,22 +123,25 @@ export default function HRPage() {
   const fetchHRData = useCallback(async () => {
     try {
       setLoading(true);
-      const [empRes, attRes, prRes, lvRes] = await Promise.all([
+      const [empRes, attRes, prRes, lvRes, deptRes] = await Promise.all([
         fetch('/api/hr/employees'),
         fetch('/api/hr/attendance'),
         fetch('/api/hr/payroll'),
         fetch('/api/hr/leaves'),
+        fetch('/api/administration/departments'),
       ]);
-      const [empJson, attJson, prJson, lvJson] = await Promise.all([
+      const [empJson, attJson, prJson, lvJson, deptJson] = await Promise.all([
         empRes.json(),
         attRes.json(),
         prRes.json(),
         lvRes.json(),
+        deptRes.json(),
       ]);
       if (empJson.success) setEmployees(empJson.data || []);
       if (attJson.success) setAttendance(attJson.data || []);
       if (prJson.success) setPayrolls(prJson.data || []);
       if (lvJson.success) setLeaves(lvJson.data || []);
+      if (deptJson.success) setDepartmentsList(deptJson.data || []);
     } catch (err) {
       console.error('Error fetching HR data:', err);
     } finally {
@@ -519,10 +548,180 @@ export default function HRPage() {
   const prPagination = usePagination(filteredPayroll, 25);
   const leavePagination = usePagination(filteredLeaves, 25);
 
+  const departmentOptions = useMemo(() => {
+    const names = new Set(['Factory', 'Clinic', 'Dispensary', 'Nursing', 'Pharmacy', 'Laboratory', 'Reception & Front Desk', 'Administration', 'Housekeeping & Facility']);
+    for (const d of departmentsList) {
+      if (d.status === 'active' && d.name) names.add(d.name);
+    }
+    return Array.from(names).sort();
+  }, [departmentsList]);
+
+  const filteredDepartments = useMemo(() => {
+    const q = deptSearch.trim().toLowerCase();
+    if (!q) return departmentsList;
+    return departmentsList.filter((d) =>
+      (d.name && d.name.toLowerCase().includes(q)) ||
+      (d.code && d.code.toLowerCase().includes(q)) ||
+      (d.description && d.description.toLowerCase().includes(q))
+    );
+  }, [departmentsList, deptSearch]);
+
+  const familyBeneficiaries = useMemo(() => {
+    const rows = [];
+    for (const emp of employees) {
+      for (const b of emp.beneficiaries || []) {
+        rows.push({
+          ...b,
+          employee_code: emp.employee_code,
+          employee_name: `${emp.first_name} ${emp.last_name}`.trim(),
+          employee_department: emp.department,
+          employee_status: emp.status,
+          is_effectively_eligible: emp.status === 'active' && b.eligibility_status === 'active',
+        });
+      }
+    }
+    const q = familySearch.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      (r.patient_name && r.patient_name.toLowerCase().includes(q)) ||
+      (r.mrn && r.mrn.toLowerCase().includes(q)) ||
+      (r.employee_name && r.employee_name.toLowerCase().includes(q)) ||
+      (r.employee_code && r.employee_code.toLowerCase().includes(q)) ||
+      (r.relationship_label && r.relationship_label.toLowerCase().includes(q))
+    );
+  }, [employees, familySearch]);
+
+  const handleSaveDepartment = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      const method = editingDept ? 'PATCH' : 'POST';
+      const payload = editingDept ? { id: editingDept.id, ...deptForm } : deptForm;
+      const res = await fetch('/api/administration/departments', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to save department');
+      } else {
+        setIsDeptModalOpen(false);
+        setEditingDept(null);
+        setDeptForm({ name: '', code: '', description: '', status: 'active' });
+        setSuccessMsg(editingDept ? 'Department updated successfully.' : 'Department created successfully.');
+        setTimeout(() => setSuccessMsg(''), 3500);
+        fetchHRData();
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleDepartmentStatus = async (dept) => {
+    const nextStatus = dept.status === 'active' ? 'inactive' : 'active';
+    try {
+      const res = await fetch('/api/administration/departments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: dept.id, status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to update department status');
+      } else {
+        setSuccessMsg(`Department "${dept.name}" marked ${nextStatus}.`);
+        setTimeout(() => setSuccessMsg(''), 3000);
+        fetchHRData();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteDepartment = async () => {
+    if (!deptDeleteTarget) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/administration/departments?id=${deptDeleteTarget.id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || 'Failed to delete department');
+      } else {
+        setSuccessMsg(`Department "${deptDeleteTarget.name}" permanently deleted.`);
+        setTimeout(() => setSuccessMsg(''), 3500);
+        fetchHRData();
+      }
+      setDeptDeleteTarget(null);
+    } catch (err) {
+      setError(err.message);
+      setDeptDeleteTarget(null);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenAddFamilyModal = async () => {
+    setBenefitError('');
+    setAddFamilyForm({ employee_id: employees.find((e) => e.status === 'active')?.id ? String(employees.find((e) => e.status === 'active').id) : '', patient_id: '', relationship: 'wife', notes: '' });
+    setIsAddFamilyModalOpen(true);
+    try {
+      const res = await fetch('/api/hr/employees?benefitPatients=1');
+      const json = await res.json();
+      if (json.success) setBenefitPatientsList(json.data?.patients || []);
+    } catch {
+      // ignore optional prefetch error
+    }
+  };
+
+  const handleCreateFamilyLink = async (e) => {
+    e.preventDefault();
+    setBenefitError('');
+    if (!addFamilyForm.employee_id || !addFamilyForm.patient_id) {
+      setBenefitError('Please select both an Active Employee and a Registered Patient.');
+      return;
+    }
+    setBenefitSubmitting(true);
+    try {
+      const res = await fetch('/api/hr/employees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'link_benefit',
+          employee_id: parseInt(addFamilyForm.employee_id, 10),
+          patient_id: parseInt(addFamilyForm.patient_id, 10),
+          beneficiary_type: 'employee_family',
+          relationship: addFamilyForm.relationship,
+          eligibility_status: 'active',
+          notes: addFamilyForm.notes || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setBenefitError(json.message || 'Failed to link employee family member');
+      } else {
+        setIsAddFamilyModalOpen(false);
+        setSuccessMsg('Employee family member linked for free treatment.');
+        setTimeout(() => setSuccessMsg(''), 4000);
+        fetchHRData();
+      }
+    } catch (err) {
+      setBenefitError(err.message);
+    } finally {
+      setBenefitSubmitting(false);
+    }
+  };
+
   const tabs = [
-    { id: 'employees', label: 'Staff Directory', badge: employees.length || undefined },
-    { id: 'attendance', label: "Today's Attendance Logs", badge: attendance.length || undefined },
-    { id: 'leaves', label: 'Leave Requests & Approvals', badge: leaves.filter((l) => l.status === 'pending').length || undefined },
+    { id: 'employees', label: 'Employees', badge: employees.length || undefined },
+    { id: 'categories', label: 'Employee Category', badge: departmentsList.length || undefined },
+    { id: 'family', label: 'Employee Family', badge: familyBeneficiaries.length || undefined },
+    { id: 'attendance', label: "Attendance Logs", badge: attendance.length || undefined },
+    { id: 'leaves', label: 'Leave Requests', badge: leaves.filter((l) => l.status === 'pending').length || undefined },
     { id: 'payroll', label: 'Payroll & Payslips', badge: payrolls.length || undefined },
   ];
 
@@ -530,24 +729,35 @@ export default function HRPage() {
     <AppLayout>
       <div className="space-y-6">
         <PageHeader
-          stacked
           title="Human Resources, Attendance & Payroll"
-          subtitle="Workflow F: Staff directory, biometric verification, overtime rules and automated payroll disbursements"
-          breadcrumb={['Operations', 'HR & Payroll']}
+          subtitle="Employee directory, departments, family benefits, biometric attendance, and payroll"
+          breadcrumb={['People', activeTab === 'categories' ? 'Employee Category' : activeTab === 'family' ? 'Employee Family' : 'Employees & HR']}
           actions={
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
-                <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C]" /> Log Attendance
-              </Button>
-              <Button variant="outline" size="md" onClick={() => { setError(''); setIsLeaveModalOpen(true); }}>
-                <Calendar className="w-4 h-4 mr-1 text-[#087F8C]" /> Request Leave
-              </Button>
-              <Button variant="secondary" size="md" onClick={handleGeneratePayroll}>
-                <DollarSign className="w-4 h-4 mr-1" /> Calculate Monthly Payroll
-              </Button>
-              <Button variant="primary" size="md" onClick={() => setIsAddEmpModalOpen(true)}>
-                <Plus className="w-4 h-4 mr-1" /> Onboard Employee
-              </Button>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              {activeTab === 'categories' ? (
+                <Button variant="primary" size="md" onClick={() => { setEditingDept(null); setDeptForm({ name: '', code: '', description: '', status: 'active' }); setError(''); setIsDeptModalOpen(true); }}>
+                  <Plus className="w-4 h-4 mr-1" /> Add Department
+                </Button>
+              ) : activeTab === 'family' ? (
+                <Button variant="primary" size="md" onClick={handleOpenAddFamilyModal}>
+                  <Plus className="w-4 h-4 mr-1" /> Add Employee Family
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" size="md" onClick={() => setIsAttendanceModalOpen(true)}>
+                    <Fingerprint className="w-4 h-4 mr-1 text-[#087F8C]" /> Log Attendance
+                  </Button>
+                  <Button variant="outline" size="md" onClick={() => { setError(''); setIsLeaveModalOpen(true); }}>
+                    <Calendar className="w-4 h-4 mr-1 text-[#087F8C]" /> Request Leave
+                  </Button>
+                  <Button variant="secondary" size="md" onClick={handleGeneratePayroll}>
+                    <DollarSign className="w-4 h-4 mr-1" /> Calculate Monthly Payroll
+                  </Button>
+                  <Button variant="primary" size="md" onClick={() => setIsAddEmpModalOpen(true)}>
+                    <Plus className="w-4 h-4 mr-1" /> Add Employee
+                  </Button>
+                </>
+              )}
             </div>
           }
         />
@@ -569,7 +779,177 @@ export default function HRPage() {
           </div>
         )}
 
-        <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
+        <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
+
+        {/* Tab: Employee Category (Departments) */}
+        {activeTab === 'categories' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={deptSearch}
+                onChange={(e) => setDeptSearch(e.target.value)}
+                placeholder="Search employee categories / departments (Factory, Clinic, Dispensary)..."
+                className="flex-1 w-full"
+              />
+              <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+                {filteredDepartments.length} department{filteredDepartments.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[720px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Code</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Department / Category</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Description</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-center">Employees</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-center">Status</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredDepartments.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-12">
+                          <EmptyState icon={Tags} title="No employee departments found" description="Click Add Department to create Factory, Clinic, or custom departments." />
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredDepartments.map((d) => (
+                        <tr key={d.id} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors">
+                          <td className="px-4 py-3 font-mono font-bold text-[#087F8C]">{d.code}</td>
+                          <td className="px-4 py-3 font-semibold text-[#102746] dark:text-slate-100">{d.name}</td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{d.description || '—'}</td>
+                          <td className="px-4 py-3 text-center font-semibold">{d.employee_count ?? d.staff_count ?? 0}</td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant={d.status === 'active' ? 'success' : 'danger'}>{d.status || 'active'}</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setEditingDept(d);
+                                  setDeptForm({ name: d.name || '', code: d.code || '', description: d.description || '', status: d.status || 'active' });
+                                  setError('');
+                                  setIsDeptModalOpen(true);
+                                }}
+                              >
+                                <Edit className="w-3 h-3 mr-1" /> Edit
+                              </Button>
+                              <Button variant="outline" size="xs" onClick={() => handleToggleDepartmentStatus(d)}>
+                                <Power className="w-3 h-3 mr-1" /> {d.status === 'active' ? 'Deactivate' : 'Activate'}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                onClick={() => setDeptDeleteTarget(d)}
+                                className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                title="Delete department"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* Tab: Employee Family Directory */}
+        {activeTab === 'family' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row items-center gap-3 bg-white dark:bg-[#102746] p-3 rounded-xl border border-slate-200 dark:border-navy-800 shadow-card">
+              <SearchInput
+                value={familySearch}
+                onChange={(e) => setFamilySearch(e.target.value)}
+                placeholder="Search by employee name/code, family member name, MRN, or relationship..."
+                className="flex-1 w-full"
+              />
+              <span className="text-xs text-slate-400 dark:text-slate-500 shrink-0">
+                {familyBeneficiaries.length} beneficiar{familyBeneficiaries.length === 1 ? 'y' : 'ies'}
+              </span>
+            </div>
+
+            <Card noPadding>
+              <div className="overflow-x-auto rounded-[14px]">
+                <table className="w-full text-left text-xs min-w-[820px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Family / Patient</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">MRN</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Linked Employee</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Department</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider">Relationship</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-center">Free-Treatment Eligibility</th>
+                      <th className="px-4 py-3.5 uppercase tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {familyBeneficiaries.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-12">
+                          <EmptyState icon={Heart} title="No employee family beneficiaries found" description="Click Add Employee Family to link an employee family member for free treatment." />
+                        </td>
+                      </tr>
+                    ) : (
+                      familyBeneficiaries.map((b) => (
+                        <tr key={b.id} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors">
+                          <td className="px-4 py-3 font-semibold text-[#102746] dark:text-slate-100">{b.patient_name}</td>
+                          <td className="px-4 py-3 font-mono font-bold text-[#087F8C]">{b.mrn}</td>
+                          <td className="px-4 py-3">
+                            <span className="font-semibold text-[#102746] dark:text-slate-100">{b.employee_name}</span>
+                            <span className="block text-[10.5px] font-mono text-slate-500">{b.employee_code}</span>
+                          </td>
+                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{b.employee_department || '—'}</td>
+                          <td className="px-4 py-3">
+                            <Badge variant="primary">{b.relationship_label}</Badge>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <Badge variant={b.is_effectively_eligible ? 'success' : 'warning'}>
+                              {b.is_effectively_eligible ? 'Eligible (Free)' : `${b.eligibility_status} / Emp ${b.employee_status}`}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {b.eligibility_status === 'active' ? (
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={benefitSubmitting}
+                                  onClick={() => handleToggleBeneficiaryStatus(b.patient_id, 'revoked')}
+                                >
+                                  Revoke
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="primary"
+                                  size="xs"
+                                  disabled={benefitSubmitting || b.employee_status !== 'active'}
+                                  onClick={() => handleToggleBeneficiaryStatus(b.patient_id, 'active')}
+                                >
+                                  Restore
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        )}
 
         {/* Tab 1: Staff Directory */}
         {activeTab === 'employees' && (
@@ -1109,12 +1489,9 @@ export default function HRPage() {
                   searchPlaceholder="Search departments..."
                   required
                 >
-                  <option value="Nursing">Nursing</option>
-                  <option value="Pharmacy">Pharmacy</option>
-                  <option value="Laboratory">Laboratory</option>
-                  <option value="Reception & Front Desk">Reception & Front Desk</option>
-                  <option value="Administration">Administration</option>
-                  <option value="Housekeeping & Facility">Housekeeping & Facility</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
+                  ))}
                 </SearchableSelect>
               </div>
             </div>
@@ -1557,7 +1934,7 @@ export default function HRPage() {
                           <span className="font-bold text-slate-900 dark:text-slate-100">{b.patient_name}</span>{' '}
                           <span className="font-mono text-[11px] text-teal-700 dark:text-[#087F8C]">({b.mrn})</span>
                           <span className="block text-[11px] text-slate-500 mt-0.5">
-                            Category: <strong>{b.beneficiary_type === 'clinic_employee' ? 'Clinic Employee (Self)' : 'Employee Family'}</strong> • Relationship: <strong>{b.relationship_label}</strong>
+                            Category: <strong>{b.beneficiary_type === 'clinic_employee' ? 'Employee (Self)' : 'Employee Family'}</strong> • Relationship: <strong>{b.relationship_label}</strong>
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1618,7 +1995,7 @@ export default function HRPage() {
                       onChange={(e) => setBenefitLinkForm((prev) => ({ ...prev, beneficiary_type: e.target.value }))}
                       className={inputCls}
                     >
-                      <option value="clinic_employee">Clinic Employee (Self)</option>
+                      <option value="clinic_employee">Employee (Self)</option>
                       <option value="employee_family">Immediate Family Member</option>
                     </select>
                   </div>
@@ -1632,6 +2009,7 @@ export default function HRPage() {
                       >
                         <option value="father">Father</option>
                         <option value="mother">Mother</option>
+                        <option value="husband">Husband</option>
                         <option value="wife">Wife</option>
                         <option value="son">Son</option>
                         <option value="daughter">Daughter</option>
@@ -1663,7 +2041,160 @@ export default function HRPage() {
             </div>
           )}
         </Modal>
+        {/* Add / Edit Employee Department Modal */}
+        <Modal
+          isOpen={isDeptModalOpen}
+          onClose={() => { setIsDeptModalOpen(false); setEditingDept(null); setError(''); }}
+          title={editingDept ? `Edit Department — ${editingDept.name}` : 'Add Employee Department'}
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setIsDeptModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" loading={submitting} onClick={handleSaveDepartment}>
+                {editingDept ? 'Update Department' : 'Save Department'}
+              </Button>
+            </>
+          }
+        >
+          <form onSubmit={handleSaveDepartment} className="space-y-4 text-xs">
+            {error && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span>
+              </div>
+            )}
+            <div>
+              <label className={labelCls}>Department Name <span className="text-rose-500">*</span></label>
+              <input type="text" required value={deptForm.name} onChange={(e) => setDeptForm((p) => ({ ...p, name: e.target.value }))} className={inputCls} placeholder="e.g. Factory, Clinic, Dispensary" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Code <span className="text-rose-500">*</span></label>
+                <input type="text" required value={deptForm.code} onChange={(e) => setDeptForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))} className={inputCls} placeholder="e.g. FAC" />
+              </div>
+              <div>
+                <label className={labelCls}>Status</label>
+                <select value={deptForm.status} onChange={(e) => setDeptForm((p) => ({ ...p, status: e.target.value }))} className={inputCls}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>Description</label>
+              <input type="text" value={deptForm.description} onChange={(e) => setDeptForm((p) => ({ ...p, description: e.target.value }))} className={inputCls} placeholder="Department description" />
+            </div>
+          </form>
+        </Modal>
+
+        {/* Delete Department Modal */}
+        <Modal
+          isOpen={!!deptDeleteTarget}
+          onClose={() => setDeptDeleteTarget(null)}
+          title="Delete Employee Department"
+          size="sm"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setDeptDeleteTarget(null)}>Cancel</Button>
+              <Button variant="danger" loading={submitting} onClick={handleDeleteDepartment}>Delete Department</Button>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Are you sure you want to permanently delete <strong>{deptDeleteTarget?.name}</strong>? Departments currently assigned to employees or users cannot be deleted.
+          </p>
+        </Modal>
+
+        {/* Add Employee Family Modal */}
+        <Modal
+          isOpen={isAddFamilyModalOpen}
+          onClose={() => { setIsAddFamilyModalOpen(false); setBenefitError(''); }}
+          title="Add Employee Family Member"
+          size="md"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setIsAddFamilyModalOpen(false)}>Cancel</Button>
+              <Button variant="primary" loading={benefitSubmitting} onClick={handleCreateFamilyLink}>Link Family Member</Button>
+            </>
+          }
+        >
+          <form onSubmit={handleCreateFamilyLink} className="space-y-4 text-xs">
+            {benefitError && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" /><span>{benefitError}</span>
+              </div>
+            )}
+            <div>
+              <label className={labelCls}>Active Employee <span className="text-rose-500">*</span></label>
+              <SearchableSelect
+                value={addFamilyForm.employee_id}
+                onChange={(e) => setAddFamilyForm((p) => ({ ...p, employee_id: e.target.value }))}
+                placeholder="-- Select Employee --"
+                searchPlaceholder="Search employee name or code"
+              >
+                <option value="">-- Select Employee --</option>
+                {employees.filter((e) => e.status === 'active').map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.first_name} {emp.last_name} ({emp.employee_code} • {emp.department})
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Registered Patient <span className="text-rose-500">*</span></label>
+              <SearchableSelect
+                value={addFamilyForm.patient_id}
+                onChange={(e) => setAddFamilyForm((p) => ({ ...p, patient_id: e.target.value }))}
+                placeholder="-- Select Patient --"
+                searchPlaceholder="Search patient name or MRN..."
+              >
+                <option value="">-- Select Patient --</option>
+                {benefitPatientsList.map((pt) => (
+                  <option key={pt.id} value={pt.id}>
+                    {pt.first_name} {pt.last_name} ({pt.mrn})
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+            <div>
+              <label className={labelCls}>Family Relationship <span className="text-rose-500">*</span></label>
+              <select
+                value={addFamilyForm.relationship}
+                onChange={(e) => setAddFamilyForm((p) => ({ ...p, relationship: e.target.value }))}
+                className={inputCls}
+              >
+                <option value="father">Father</option>
+                <option value="mother">Mother</option>
+                <option value="husband">Husband</option>
+                <option value="wife">Wife</option>
+                <option value="son">Son</option>
+                <option value="daughter">Daughter</option>
+              </select>
+            </div>
+            <div className="pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => {
+                  const empId = addFamilyForm.employee_id;
+                  setIsAddFamilyModalOpen(false);
+                  router.push(empId ? `/patients?registerBenefit=1&employeeId=${empId}` : '/patients?registerBenefit=1');
+                }}
+              >
+                <UserPlus className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Or Register New Family Member Patient
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppLayout>
+  );
+}
+
+export default function HRPage() {
+  return (
+    <Suspense fallback={<AppLayout><div className="py-16 flex justify-center"><LoadingSpinner size="lg" /></div></AppLayout>}>
+      <HRContent />
+    </Suspense>
   );
 }

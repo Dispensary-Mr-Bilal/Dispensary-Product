@@ -437,7 +437,7 @@ export default function LaboratoryPage() {
                             <span className="text-[10px] text-slate-400 font-mono block">{ord.mrn}</span>
                             {ord.benefit_eligible && (
                               <Badge variant="success" className="mt-1">
-                                {ord.patient_category === 'clinic_employee' ? 'Clinic Employee — Free Treatment' : `Employee Family (${ord.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
+                                {ord.patient_category === 'clinic_employee' ? 'Employee — Free Treatment' : `Employee Family (${ord.benefit_relationship_label || 'Dependent'}) — Free Treatment`}
                               </Badge>
                             )}
                           </td>

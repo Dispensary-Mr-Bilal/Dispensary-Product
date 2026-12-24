@@ -12,6 +12,7 @@ const PROTECTED_PREFIXES = [
   '/appointments',
   '/reception',
   '/doctors',
+  '/clinics',
   '/consultations',
   '/pharmacy',
   '/laboratory',

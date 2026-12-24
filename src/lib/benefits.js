@@ -1,23 +1,25 @@
 // Centralized Employee & Immediate Family Free-Treatment Benefit Helper
 // All eligibility verification and billing concessions are enforced server-side.
 
-export const PATIENT_CATEGORIES = ['regular', 'clinic_employee', 'employee_family'];
-export const FAMILY_RELATIONSHIPS = ['father', 'mother', 'wife', 'son', 'daughter'];
+export const PATIENT_CATEGORIES = ['walk_in', 'regular', 'clinic_employee', 'employee_family'];
+export const FAMILY_RELATIONSHIPS = ['father', 'mother', 'husband', 'wife', 'son', 'daughter'];
 export const ALL_BENEFIT_RELATIONSHIPS = ['self', ...FAMILY_RELATIONSHIPS];
 
 export const RELATIONSHIP_LABELS = {
-  self: 'Self (Clinic Employee)',
+  self: 'Self (Employee)',
   father: 'Father',
   mother: 'Mother',
+  husband: 'Husband',
   wife: 'Wife',
   son: 'Son',
   daughter: 'Daughter',
 };
 
 export const CATEGORY_LABELS = {
+  walk_in: 'Walk-in',
   regular: 'Regular Patient',
-  clinic_employee: 'Clinic Employee',
-  employee_family: 'Employee Family Member',
+  clinic_employee: 'Employee (Free)',
+  employee_family: 'Employee Family Member (Free)',
 };
 
 export function round2(val) {
@@ -93,7 +95,7 @@ function buildEligibilityFromRow(row) {
   if (isEligible) {
     badgeLabel =
       beneficiaryType === 'clinic_employee'
-        ? 'Clinic Employee — Free Treatment'
+        ? 'Employee — Free Treatment'
         : 'Employee Family — Free Treatment';
   } else if (needsVerification) {
     badgeLabel = 'Benefit Verification Required';
@@ -138,7 +140,7 @@ function buildEligibilityFromRow(row) {
 export function normalizeBenefitInput(input = {}) {
   const category = String(input.patient_category || 'regular').trim();
   if (!PATIENT_CATEGORIES.includes(category)) {
-    throw new Error(`Invalid patient category '${category}'. Must be regular, clinic_employee, or employee_family.`);
+    throw new Error(`Invalid patient category '${category}'. Must be walk_in, regular, clinic_employee, or employee_family.`);
   }
 
   const eligibilityStatus = String(input.eligibility_status || 'active').trim();
@@ -152,9 +154,9 @@ export function normalizeBenefitInput(input = {}) {
     throw new Error('Benefit effective_to date cannot be earlier than effective_from date.');
   }
 
-  if (category === 'regular') {
+  if (category === 'regular' || category === 'walk_in') {
     return {
-      patient_category: 'regular',
+      patient_category: category,
       employee_id: null,
       relationship: null,
       eligibility_status: 'inactive',
@@ -167,7 +169,7 @@ export function normalizeBenefitInput(input = {}) {
   const rawEmpId = input.benefit_employee_id ?? input.employee_id;
   const employeeId = rawEmpId !== null && rawEmpId !== undefined && rawEmpId !== '' ? parseInt(rawEmpId, 10) : NaN;
   if (!Number.isInteger(employeeId) || employeeId <= 0) {
-    throw new Error('An active clinic employee must be selected for employee or family free-treatment eligibility.');
+    throw new Error('An active employee must be selected for employee or family free-treatment eligibility.');
   }
 
   let relationship = input.benefit_relationship ?? input.relationship ?? null;
@@ -266,9 +268,13 @@ export async function attachBenefitsToRows(connOrQuery, rows = [], idField = 'pa
   );
   return rows.map((row) => {
     const ben = benefitMap.get(Number(row[idField])) || emptyEligibility();
+    const resolvedCategory = ben.isEligible
+      ? ben.beneficiary_type
+      : (ben.registered_category || (row.patient_category === 'walk_in' ? 'walk_in' : 'regular'));
     return {
       ...row,
-      patient_category: ben.isEligible ? ben.beneficiary_type : ben.registered_category || 'regular',
+      patient_type: ben.isEligible ? 'free' : 'paid',
+      patient_category: resolvedCategory,
       benefit_eligible: ben.isEligible,
       benefit_type: ben.isEligible ? 'employee_free_treatment' : null,
       benefit_relationship: ben.relationship,
@@ -293,7 +299,7 @@ export async function upsertPatientBenefit(connOrQuery, { patientId, categoryInp
 
   const normalized = normalizeBenefitInput(categoryInput);
 
-  if (normalized.patient_category === 'regular') {
+  if (normalized.patient_category === 'regular' || normalized.patient_category === 'walk_in') {
     const existing = await runQuery(
       connOrQuery,
       `SELECT id, eligibility_status FROM patient_employee_benefits WHERE patient_id = ? LIMIT 1`,
@@ -321,7 +327,7 @@ export async function upsertPatientBenefit(connOrQuery, { patientId, categoryInp
     [normalized.employee_id]
   );
   if (!empRows || empRows.length === 0) {
-    throw new Error('Selected clinic employee record was not found.');
+    throw new Error('Selected employee record was not found.');
   }
   const emp = empRows[0];
 
@@ -346,7 +352,7 @@ export async function upsertPatientBenefit(connOrQuery, { patientId, categoryInp
     );
     if (selfConflict.length > 0) {
       throw new Error(
-        `Employee ${emp.employee_code} is already linked as Clinic Employee (Self) to patient ${selfConflict[0].first_name} ${selfConflict[0].last_name} (${selfConflict[0].mrn}).`
+        `Employee ${emp.employee_code} is already linked as Employee (Self) to patient ${selfConflict[0].first_name} ${selfConflict[0].last_name} (${selfConflict[0].mrn}).`
       );
     }
   }

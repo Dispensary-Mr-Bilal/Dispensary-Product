@@ -112,6 +112,7 @@ export const SYSTEM_MODULES = [
  */
 export const ROUTE_PERMISSIONS = {
   administration: ['SuperAdmin', 'Admin', 'HRManager', 'Auditor'],
+  clinics: ['SuperAdmin', 'Admin', 'HRManager', 'Auditor'],
   appointments: ['SuperAdmin', 'Admin', 'Doctor', 'Receptionist', 'Nurse', 'MedicalDirector', 'Auditor'],
   assets: ['SuperAdmin', 'Admin', 'InventoryManager', 'Accountant', 'LabAdmin', 'Auditor'],
   billing: ['SuperAdmin', 'Admin', 'Accountant', 'Cashier', 'Pharmacist', 'Receptionist', 'Auditor'],

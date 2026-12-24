@@ -1026,7 +1026,7 @@ function PharmacyContent() {
                       <div className="p-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-900 dark:text-teal-200 flex items-center justify-between gap-2">
                         <div>
                           <span className="font-bold block">
-                            {selPat.patient_category === 'clinic_employee' ? 'Clinic Employee Free Treatment' : `Employee Family Free Treatment (${selPat.benefit_relationship_label || 'Dependent'})`}
+                            {selPat.patient_category === 'clinic_employee' ? 'Employee Free Treatment' : `Employee Family Free Treatment (${selPat.benefit_relationship_label || 'Dependent'})`}
                           </span>
                           <span className="text-[10px] text-teal-700 dark:text-teal-300">
                             {selPat.benefit_employee_name} ({selPat.benefit_employee_code})

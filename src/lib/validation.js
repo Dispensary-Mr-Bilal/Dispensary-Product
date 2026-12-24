@@ -1,11 +1,24 @@
 // Dispensary ERP Input Validation using Zod
 import { z } from 'zod';
 
+export function splitPatientFullName(fullName = '') {
+  const clean = String(fullName || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return { first_name: '', last_name: '' };
+  const idx = clean.indexOf(' ');
+  if (idx === -1) return { first_name: clean.slice(0, 60), last_name: '' };
+  return {
+    first_name: clean.slice(0, idx).slice(0, 60),
+    last_name: clean.slice(idx + 1).slice(0, 60),
+  };
+}
+
 export const PatientSchema = z.object({
-  first_name: z.string().min(2, 'First name must be at least 2 characters').max(60),
-  last_name: z.string().min(1, 'Last name is required').max(60),
+  patient_name: z.string().trim().min(2, 'Patient name must be at least 2 characters').max(120).optional(),
+  full_name: z.string().trim().min(2, 'Patient name must be at least 2 characters').max(120).optional(),
+  first_name: z.string().trim().min(1).max(60).optional(),
+  last_name: z.string().trim().max(60).optional().default(''),
   gender: z.enum(['Male', 'Female', 'Other']),
-  dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be YYYY-MM-DD'),
+  dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
   phone: z.string().min(7, 'Valid phone number is required').max(30),
   cnic: z.string().max(30).optional().nullable(),
   email: z.string().email('Invalid email address').optional().nullable().or(z.literal('')),
@@ -17,18 +30,47 @@ export const PatientSchema = z.object({
   guardian_phone: z.string().max(30).optional().nullable(),
   emergency_contact_name: z.string().max(120).optional().nullable(),
   emergency_contact_phone: z.string().max(30).optional().nullable(),
-  referral_source: z.string().max(100).default('Walk-in'),
+  referral_source: z.string().max(100).optional().default('Walk-in'),
   allergies: z.string().optional().nullable(),
   chronic_conditions: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   consent_agreed: z.boolean().default(true),
-  patient_category: z.enum(['regular', 'clinic_employee', 'employee_family']).optional().default('regular'),
+  patient_type: z.enum(['paid', 'free']).optional().default('paid'),
+  patient_category: z.enum(['walk_in', 'regular', 'clinic_employee', 'employee_family']).optional().default('regular'),
   benefit_employee_id: z.union([z.number().int().positive(), z.string(), z.null()]).optional().nullable(),
-  benefit_relationship: z.enum(['self', 'father', 'mother', 'wife', 'son', 'daughter']).optional().nullable(),
+  benefit_relationship: z.enum(['self', 'father', 'mother', 'husband', 'wife', 'son', 'daughter']).optional().nullable(),
   eligibility_status: z.enum(['active', 'inactive', 'revoked']).optional().default('active'),
   effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Effective from date must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
   effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Effective to date must be YYYY-MM-DD').optional().nullable().or(z.literal('')),
   benefit_notes: z.string().max(255).optional().nullable(),
+}).superRefine((data, ctx) => {
+  const combined = (data.patient_name || data.full_name || `${data.first_name || ''} ${data.last_name || ''}`).trim();
+  if (combined.length < 2) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['patient_name'],
+      message: 'Patient name must be at least 2 characters',
+    });
+  }
+}).transform((data) => {
+  const rawFull = (data.patient_name || data.full_name || '').trim();
+  if (rawFull) {
+    const split = splitPatientFullName(rawFull);
+    return {
+      ...data,
+      first_name: split.first_name,
+      last_name: split.last_name,
+      patient_name: rawFull,
+      dob: data.dob ? data.dob : null,
+    };
+  }
+  return {
+    ...data,
+    first_name: (data.first_name || '').trim(),
+    last_name: (data.last_name || '').trim(),
+    patient_name: `${data.first_name || ''} ${data.last_name || ''}`.trim(),
+    dob: data.dob ? data.dob : null,
+  };
 });
 
 export const DoctorSchema = z.object({
