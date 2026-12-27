@@ -19,7 +19,7 @@ export async function GET(request) {
     const suppliers = await query(`SELECT * FROM suppliers WHERE ${includeInactive ? '1=1' : 'is_active = 1'} ORDER BY supplier_name ASC`);
     return apiSuccess(suppliers);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -61,7 +61,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId, supplierCode }, 'Supplier registered successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -105,7 +105,7 @@ export async function PATCH(request) {
 
     return apiSuccess({ id }, 'Supplier updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -166,6 +166,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete supplier due to existing procurement or accounting references. Deactivate instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     const { searchParams } = new URL(request.url);
     const employeeId = searchParams.get('employee_id');
     const status = searchParams.get('status');
@@ -27,6 +29,11 @@ export async function GET(request) {
       WHERE 1=1
     `;
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      sql += ' AND COALESCE(l.branch_id, e.branch_id) = ?';
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (employeeId) {
       sql += ' AND l.employee_id = ?';
@@ -43,7 +50,7 @@ export async function GET(request) {
     return apiSuccess(leaves);
   } catch (err) {
     console.error('Fetch leaves error:', err);
-    return apiError('Failed to fetch leaves: ' + err.message, 500);
+    return apiError('Failed to fetch leaves: ' + err.message, err.status || 500);
   }
 }
 
@@ -53,20 +60,21 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { employee_id, leave_type, start_date, end_date, reason } = body;
+    const { employee_id, leave_type, start_date, end_date, reason, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!employee_id || !leave_type || !start_date || !end_date || !reason) {
       return apiError('employee_id, leave_type, start_date, end_date, and reason are required', 400);
     }
 
     // Validate employee exists
-    const [emp] = await query('SELECT id, first_name, last_name FROM employees WHERE id = ?', [employee_id]);
+    const [emp] = await query('SELECT id, first_name, last_name, branch_id FROM employees WHERE id = ?', [employee_id]);
     if (!emp) return apiError('Employee not found', 404);
 
     const result = await query(
-      `INSERT INTO leaves (employee_id, leave_type, start_date, end_date, reason, status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', NOW())`,
-      [employee_id, leave_type, start_date, end_date, reason]
+      `INSERT INTO leaves (employee_id, branch_id, leave_type, start_date, end_date, reason, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'pending', NOW())`,
+      [employee_id, emp.branch_id || targetBranchId, leave_type, start_date, end_date, reason]
     );
 
     await logAudit({
@@ -81,7 +89,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId }, 'Leave request created successfully', 201);
   } catch (err) {
     console.error('Create leave error:', err);
-    return apiError('Failed to create leave: ' + err.message, 500);
+    return apiError('Failed to create leave: ' + err.message, err.status || 500);
   }
 }
 
@@ -123,6 +131,6 @@ export async function PATCH(request) {
     return apiSuccess({ id: leave_id, status }, `Leave request ${status}`);
   } catch (err) {
     console.error('Update leave error:', err);
-    return apiError('Failed to update leave: ' + err.message, 500);
+    return apiError('Failed to update leave: ' + err.message, err.status || 500);
   }
 }

@@ -27,7 +27,7 @@ export async function GET(request) {
     return apiSuccess(merges);
   } catch (err) {
     console.error('Fetch patient merges error:', err);
-    return apiError('Failed to fetch patient merges: ' + err.message, 500);
+    return apiError('Failed to fetch patient merges: ' + err.message, err.status || 500);
   }
 }
 
@@ -127,6 +127,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Patient duplicate successfully merged into primary record', 201);
   } catch (err) {
     console.error('Patient merge error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

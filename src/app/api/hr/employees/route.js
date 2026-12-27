@@ -6,6 +6,7 @@ import { EmployeeSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { deactivateEmployeeBenefits, upsertPatientBenefit, RELATIONSHIP_LABELS } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +35,7 @@ export async function GET(request) {
       );
       return apiSuccess({ patients });
     } catch (err) {
-      return apiError('Failed to fetch patient directory for benefit linking: ' + err.message, 500);
+      return apiError('Failed to fetch patient directory for benefit linking: ' + err.message, err.status || 500);
     }
   }
 
@@ -44,9 +45,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
 
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
     if (department) {
       whereClause += ` AND department = ?`;
       params.push(department);
@@ -120,7 +126,7 @@ export async function GET(request) {
 
     return apiSuccess(enrichedEmployees, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -131,6 +137,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = EmployeeSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const [countRows] = await query(`SELECT COUNT(*) as count FROM employees`);
     const count = (countRows?.count || 0) + 1;
@@ -138,15 +145,16 @@ export async function POST(request) {
 
     const result = await query(
       `INSERT INTO employees (
-        employee_code, first_name, last_name, designation, department,
+        employee_code, first_name, last_name, designation, department, branch_id,
         hire_date, basic_salary, phone, email, cnic, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`,
       [
         employeeCode,
         validated.first_name,
         validated.last_name,
         validated.designation,
         validated.department,
+        branchId,
         validated.hire_date,
         validated.basic_salary,
         validated.phone,
@@ -166,7 +174,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId, employeeCode }, 'Employee onboarded successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -310,7 +318,7 @@ export async function PATCH(request) {
         : 'Employee record updated successfully'
     );
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -369,6 +377,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete employee because linked HR/payroll records exist. Update employment status instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

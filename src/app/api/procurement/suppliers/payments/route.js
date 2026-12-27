@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry, reverseJournalEntry, mapPaymentMethodToAssetAccount, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId, getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -14,12 +15,17 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden' : 'Unauthorized', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     const { searchParams } = new URL(request.url);
     const supplierId = searchParams.get('supplier_id');
     const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
     let whereClause = 'WHERE 1=1';
     const params = [];
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND sp.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
     if (supplierId) {
       whereClause += ` AND sp.supplier_id = ?`;
       params.push(supplierId);
@@ -53,7 +59,7 @@ export async function GET(request) {
     const rows = await query(sql, dataParams);
     return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError('Failed to fetch supplier payments: ' + err.message, 500);
+    return apiError('Failed to fetch supplier payments: ' + err.message, err.status || 500);
   }
 }
 
@@ -62,7 +68,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden' : 'Unauthorized', user ? 403 : 401);
 
   try {
-    const { supplier_id, amount, payment_method = 'bank_transfer', payment_date, reference_number, idempotency_key, grn_id, notes } = await request.json();
+    const body = await request.json();
+    const { supplier_id, amount, payment_method = 'bank_transfer', payment_date, reference_number, idempotency_key, grn_id, notes, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
     const payAmt = round2(amount);
     if (!supplier_id || payAmt <= 0) {
       return apiError('Valid supplier_id and positive amount are required', 400);
@@ -103,9 +111,9 @@ export async function POST(request) {
       });
 
       const [ins] = await conn.query(
-        `INSERT INTO supplier_payments (payment_number, supplier_id, payment_date, amount, payment_method, reference_number, idempotency_key, journal_entry_id, created_by, approved_by, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [paymentNumber, supplier_id, today, payAmt, payment_method, reference_number || null, idempotency_key || null, jRes.journalEntryId, user.id, user.id, notes || null]
+        `INSERT INTO supplier_payments (payment_number, supplier_id, branch_id, payment_date, amount, payment_method, reference_number, idempotency_key, journal_entry_id, created_by, approved_by, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [paymentNumber, supplier_id, targetBranchId, today, payAmt, payment_method, reference_number || null, idempotency_key || null, jRes.journalEntryId, user.id, user.id, notes || null]
       );
 
       if (grn_id) {
@@ -124,7 +132,7 @@ export async function POST(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'SUPPLIER_PAYMENT_POSTED', module: 'procurement', recordId: result.id, details: result });
     return apiSuccess(result, 'Supplier payment recorded and reconciled', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -140,6 +148,7 @@ export async function PATCH(request) {
       const [rows] = await conn.query(`SELECT * FROM supplier_payments WHERE id = ? FOR UPDATE`, [id]);
       if (!rows.length) throw new Error('Supplier payment not found');
       const sp = rows[0];
+      assertRecordBranchAccess(await getUserBranchScope(user), sp.branch_id);
       if (sp.status === 'reversed') throw new Error('Supplier payment is already reversed');
       if (sp.created_by && sp.created_by === user.id) {
         throw new Error('Separation of duties violation: creator cannot reverse their own supplier payment');
@@ -159,6 +168,6 @@ export async function PATCH(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'SUPPLIER_PAYMENT_REVERSED', module: 'procurement', recordId: id, details: res });
     return apiSuccess(res, 'Supplier payment reversed');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

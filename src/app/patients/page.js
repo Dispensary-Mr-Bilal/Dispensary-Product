@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Users, UserPlus, Phone, FileText, CreditCard, AlertCircle, Eye, Printer, ShieldAlert, GitMerge, Edit, Trash2, ShieldCheck, Ticket
 } from 'lucide-react';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { AppLayout, useBranchContext } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, Tabs, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintPatientSlip, PrintVisitReceipt } from '@/components/print/PrintTemplates';
@@ -24,6 +24,7 @@ const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300
 function PatientsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { branches, activeBranchId, isAllBranches, canViewAll } = useBranchContext();
   const urlSearch = searchParams.get('search') || '';
   const urlTab = searchParams.get('tab') === 'categories' ? 'categories' : 'directory';
   const urlCategory = searchParams.get('category') || 'ALL';
@@ -40,6 +41,9 @@ function PatientsContent() {
   const [search, setSearch] = useState(urlSearch);
   const [patientTypeFilter, setPatientTypeFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState(ALLOWED_CATEGORIES.includes(urlCategory) ? urlCategory : 'ALL');
+  const [branchFilter, setBranchFilter] = useState(
+    !isAllBranches && activeBranchId ? String(activeBranchId) : 'ALL'
+  );
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [categoryCounts, setCategoryCounts] = useState({ ALL: 0, walk_in: 0, regular: 0, clinic_employee: 0, employee_family: 0, free_treatment: 0, inactive_benefit: 0 });
@@ -166,9 +170,10 @@ function PatientsContent() {
       setLoading(true);
       const catParam = categoryFilter && categoryFilter !== 'ALL' ? `&category=${encodeURIComponent(categoryFilter)}` : '';
       const typeParam = patientTypeFilter && patientTypeFilter !== 'ALL' ? `&patientType=${encodeURIComponent(patientTypeFilter)}` : '';
+      const brParam = branchFilter && branchFilter !== 'ALL' ? `&branchId=${encodeURIComponent(branchFilter)}` : '';
       const fromParam = dateFrom ? `&dateFrom=${encodeURIComponent(dateFrom)}` : '';
       const toParam = dateTo ? `&dateTo=${encodeURIComponent(dateTo)}` : '';
-      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${catParam}${typeParam}${fromParam}${toParam}`);
+      const res = await fetch(`/api/patients?search=${encodeURIComponent(search)}&page=${page}&limit=${limit}${catParam}${typeParam}${brParam}${fromParam}${toParam}`);
       const json = await res.json();
       if (json.success) {
         setPatients(json.data.patients || []);
@@ -181,7 +186,7 @@ function PatientsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, categoryFilter, patientTypeFilter, dateFrom, dateTo, page, limit]);
+  }, [search, categoryFilter, patientTypeFilter, branchFilter, dateFrom, dateTo, page, limit]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
   useEffect(() => { fetchEligibleEmployees(); }, [fetchEligibleEmployees]);
@@ -567,6 +572,19 @@ function PatientsContent() {
             className="flex-1 w-full"
           />
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            {canViewAll && branches.length > 1 && (
+              <select
+                value={branchFilter}
+                onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
+                className="h-10 px-3 text-xs bg-slate-50 dark:bg-[#071629] border border-slate-200 dark:border-navy-700 rounded-xl text-[#102746] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#087F8C]"
+                aria-label="Filter by registration branch"
+              >
+                <option value="ALL">All Branches</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            )}
             <select
               value={patientTypeFilter}
               onChange={(e) => { setPatientTypeFilter(e.target.value); setPage(1); }}
@@ -616,17 +634,17 @@ function PatientsContent() {
         {/* Table */}
         <Card noPadding>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-[#0E1B33]/60">
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MRN</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Full Name</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider min-w-[230px]">Category / Benefit</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Gender / DOB</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Contact</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Blood Group</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Allergies</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[132px]">MRN</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[170px]">Patient Name</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[215px]">Category / Benefit</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[100px]">Gender / DOB</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[125px]">Contact</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[90px]">Blood</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap min-w-[110px]">Allergies</th>
+                  <th className="px-3.5 py-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -634,16 +652,23 @@ function PatientsContent() {
                   <tr><td colSpan="8" className="py-16 text-center"><LoadingSpinner size="lg" className="mx-auto" /></td></tr>
                 ) : patients.length === 0 ? (
                   <tr><td colSpan="8">
-                    <EmptyState icon={Users} title="No patients registered" description='Click "Register New Patient" to add your first patient.' />
+                    <EmptyState icon={Users} title="No patients registered" description='Click "Add Patient" to register your first patient.' />
                   </td></tr>
                 ) : patients.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] text-xs">{p.mrn}</td>
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100 block">{p.first_name} {p.last_name}</span>
-                      {p.cnic && <span className="text-[10px] text-slate-400 dark:text-slate-500">CNIC: {p.cnic}</span>}
+                    <td className="px-3.5 py-3 font-mono font-bold text-teal-700 dark:text-[#087F8C] text-xs whitespace-nowrap">{p.mrn}</td>
+                    <td className="px-3.5 py-3">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 block whitespace-nowrap">{p.first_name} {p.last_name}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                        {p.registration_branch_name && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {p.registration_branch_name}
+                          </span>
+                        )}
+                        {p.cnic && <span className="text-[10px] text-slate-400 dark:text-slate-500 whitespace-nowrap">CNIC: {p.cnic}</span>}
+                      </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       {p.benefit?.hasBenefitRecord ? (
                         <div className="space-y-1">
                           <Badge
@@ -674,54 +699,54 @@ function PatientsContent() {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-400">
-                      <span>{p.gender}</span>
-                      <span className="text-slate-400 dark:text-slate-500 block text-xs">{p.dob || '—'}</span>
+                    <td className="px-3.5 py-3 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                      <span className="font-medium">{p.gender}</span>
+                      <span className="text-slate-400 dark:text-slate-500 block text-[11px]">{p.dob || '—'}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1 text-sm text-slate-700 dark:text-slate-300">
-                        <Phone className="w-3 h-3 text-slate-400" /><span>{p.phone}</span>
+                    <td className="px-3.5 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-1 text-xs text-slate-700 dark:text-slate-300">
+                        <Phone className="w-3 h-3 text-slate-400 shrink-0" /><span>{p.phone}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3"><Badge variant="primary">{p.blood_group || 'Unspecified'}</Badge></td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3 whitespace-nowrap"><Badge variant="primary">{p.blood_group || 'N/A'}</Badge></td>
+                    <td className="px-3.5 py-3">
                       {p.allergies ? (
                         <span className="text-rose-600 dark:text-rose-400 font-medium text-xs flex items-center gap-1">
-                          <ShieldAlert className="w-3 h-3" />{p.allergies}
+                          <ShieldAlert className="w-3 h-3 shrink-0" />{p.allergies}
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-xs">None recorded</span>
+                        <span className="text-slate-400 text-xs whitespace-nowrap">None</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
                         <Button
                           variant="primary"
-                          size="sm"
+                          size="xs"
                           onClick={() => handleOpenTokenModal(p)}
                           title="Generate Queue Token (independent from clinical slip)"
                         >
-                          <Ticket className="w-3.5 h-3.5 mr-1" /> Generate Token
+                          <Ticket className="w-3 h-3 mr-0.5" /> Token
                         </Button>
                         <Button
                           variant="outline"
-                          size="sm"
+                          size="xs"
                           loading={slipLoadingPatientId === p.id}
                           onClick={() => handleGeneratePatientSlip(p, 'generate')}
                           title="Generate Clinical Patient Slip (no queue token created)"
                         >
-                          <FileText className="w-3.5 h-3.5 mr-1 text-[#1E2460] dark:text-[#087F8C]" /> Generate Patient Slip
+                          <FileText className="w-3 h-3 mr-0.5 text-[#1E2460] dark:text-[#087F8C]" /> Slip
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => handleOpenDetails(p)} title="View clinical chart">
+                        <Button variant="outline" size="xs" onClick={() => handleOpenDetails(p)} title="View clinical chart">
                           <Eye className="w-3 h-3 mr-0.5" /> View
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => handleOpenEdit(p)} title="Edit patient profile">
+                        <Button variant="outline" size="xs" onClick={() => handleOpenEdit(p)} title="Edit patient profile">
                           <Edit className="w-3 h-3 mr-0.5" /> Edit
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setPrintCardPatient(p)} title="Print Patient Card">
+                        <Button variant="ghost" size="xs" onClick={() => setPrintCardPatient(p)} title="Print Patient Card" className="px-1.5">
                           <Printer className="w-3.5 h-3.5" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleOpenDelete(p)} title="Delete Patient Record" className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 p-1">
+                        <Button variant="ghost" size="xs" onClick={() => handleOpenDelete(p)} title="Delete Patient Record" className="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-1.5">
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
                       </div>

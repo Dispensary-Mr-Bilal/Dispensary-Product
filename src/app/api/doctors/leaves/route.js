@@ -35,7 +35,7 @@ export async function GET(request) {
     return apiSuccess(rosters);
   } catch (err) {
     console.error('Fetch doctor schedules error:', err);
-    return apiError('Failed to fetch doctor schedules: ' + err.message, 500);
+    return apiError('Failed to fetch doctor schedules: ' + err.message, err.status || 500);
   }
 }
 
@@ -71,6 +71,6 @@ export async function POST(request) {
     return apiSuccess({ doctor_id, day_of_week, status }, `Doctor roster status updated to ${status}`);
   } catch (err) {
     console.error('Update doctor roster error:', err);
-    return apiError('Failed to update doctor roster: ' + err.message, 500);
+    return apiError('Failed to update doctor roster: ' + err.message, err.status || 500);
   }
 }

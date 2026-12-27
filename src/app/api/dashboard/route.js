@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { apiSuccess, apiError } from '@/lib/security';
 import { getSessionUser } from '@/lib/auth';
 import { normalizeRole } from '@/lib/permissions-config';
+import { resolveReadBranchContext } from '@/lib/branch';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -22,14 +23,19 @@ export async function GET(request) {
     }
 
     const today = new Date().toISOString().split('T')[0];
+    const branchCtx = await resolveReadBranchContext(request, user);
+    const hasBranchFilter = !branchCtx.isAllBranches && Boolean(branchCtx.activeBranchId);
+    const branchId = branchCtx.activeBranchId;
 
-    // 1. Core KPIs
+    // 1. Core KPIs (unique global patients; branch-scoped appointments/queues/invoices/expenses when a branch is active)
     const [patientStats] = await query(`
       SELECT 
-        COUNT(*) as total_patients,
+        COUNT(DISTINCT id) as total_patients,
         SUM(CASE WHEN DATE(created_at) = ? THEN 1 ELSE 0 END) as today_patients
       FROM patients
-    `, [today]);
+      WHERE is_active = 1
+      ${hasBranchFilter ? 'AND registration_branch_id = ?' : ''}
+    `, hasBranchFilter ? [today, branchId] : [today]);
 
     const [appointmentStats] = await query(`
       SELECT 
@@ -37,7 +43,9 @@ export async function GET(request) {
         SUM(CASE WHEN appointment_date = ? THEN 1 ELSE 0 END) as today_appointments,
         SUM(CASE WHEN appointment_date = ? AND status = 'completed' THEN 1 ELSE 0 END) as completed_appointments
       FROM appointments
-    `, [today, today]);
+      WHERE 1=1
+      ${hasBranchFilter ? 'AND branch_id = ?' : ''}
+    `, hasBranchFilter ? [today, today, branchId] : [today, today]);
 
     const [queueStats] = await query(`
       SELECT 
@@ -47,7 +55,8 @@ export async function GET(request) {
         AVG(CASE WHEN status = 'completed' AND wait_time_minutes > 0 THEN wait_time_minutes ELSE NULL END) as avg_wait_time
       FROM queues 
       WHERE queue_date = ?
-    `, [today]);
+      ${hasBranchFilter ? 'AND branch_id = ?' : ''}
+    `, hasBranchFilter ? [today, branchId] : [today]);
 
     const [financialStats] = await query(`
       SELECT 
@@ -59,7 +68,9 @@ export async function GET(request) {
         COALESCE(SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) THEN paid_amount ELSE 0 END), 0) as monthly_collected,
         COALESCE(SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 1 YEAR) THEN paid_amount ELSE 0 END), 0) as yearly_collected
       FROM invoices
-    `, [today]);
+      WHERE 1=1
+      ${hasBranchFilter ? 'AND branch_id = ?' : ''}
+    `, hasBranchFilter ? [today, branchId] : [today]);
 
     const [expenseStats] = await query(`
       SELECT 
@@ -70,26 +81,29 @@ export async function GET(request) {
         COALESCE(SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL 1 YEAR) THEN amount ELSE 0 END), 0) as yearly_expenses
       FROM expenses
       WHERE status = 'approved'
-    `, [today]);
+      ${hasBranchFilter ? 'AND branch_id = ?' : ''}
+    `, hasBranchFilter ? [today, branchId] : [today]);
 
     // 2. Pharmacy Low Stock & Expiry Alerts
     const lowStockAlerts = await query(`
       SELECT m.id, m.brand_name, m.generic_name, m.min_reorder_level, COALESCE(SUM(b.current_qty), 0) as total_stock
       FROM medicines m
       LEFT JOIN medicine_batches b ON m.id = b.medicine_id AND b.status = 'available'
+      ${hasBranchFilter ? 'AND b.branch_id = ?' : ''}
       GROUP BY m.id, m.brand_name, m.generic_name, m.min_reorder_level
       HAVING total_stock <= m.min_reorder_level
       LIMIT 10
-    `);
+    `, hasBranchFilter ? [branchId] : []);
 
     const expiryAlerts = await query(`
       SELECT b.id, m.brand_name, b.batch_number, b.expiry_date, b.current_qty
       FROM medicine_batches b
       JOIN medicines m ON b.medicine_id = m.id
       WHERE b.current_qty > 0 AND b.expiry_date <= DATE_ADD(CURDATE(), INTERVAL 90 DAY)
+      ${hasBranchFilter ? 'AND b.branch_id = ?' : ''}
       ORDER BY b.expiry_date ASC
       LIMIT 10
-    `);
+    `, hasBranchFilter ? [branchId] : []);
 
     // 3. 12-Month Sales & Purchases Trend
     const salesPurchasesTrend = await query(`
@@ -252,7 +266,21 @@ export async function GET(request) {
 
     const filteredActivity = canViewFinance ? recentActivity : recentActivity.filter(a => a.type !== 'sale');
 
+    const branchComparison = branchCtx.canViewAll ? await query(`
+      SELECT b.id, b.name, b.code, b.status,
+             COUNT(DISTINCT q.id) AS today_visits,
+             COUNT(DISTINCT i.id) AS invoice_count,
+             COALESCE(SUM(i.paid_amount), 0) AS total_collected
+      FROM branches b
+      LEFT JOIN queues q ON q.branch_id = b.id AND q.queue_date = ?
+      LEFT JOIN invoices i ON i.branch_id = b.id
+      GROUP BY b.id
+      ORDER BY b.id ASC
+    `, [today]) : [];
+
     return apiSuccess({
+      branchScope: hasBranchFilter ? branchId : 'ALL',
+      branchComparison: canViewFinance ? branchComparison : [],
       kpis: {
         totalPatients: parseInt(patientStats?.total_patients || 0, 10),
         todayPatients: parseInt(patientStats?.today_patients || 0, 10),
@@ -275,6 +303,6 @@ export async function GET(request) {
     });
   } catch (err) {
     console.error('Dashboard analytics error:', err);
-    return apiError('Failed to load dashboard analytics: ' + err.message, 500);
+    return apiError('Failed to load dashboard analytics: ' + err.message, err.status || 500);
   }
 }

@@ -35,7 +35,7 @@ export async function GET(request) {
     const catalog = await query(sql, params);
     return apiSuccess(catalog);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -68,7 +68,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId }, 'Lab test added to catalog', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -113,7 +113,7 @@ export async function PATCH(request) {
 
     return apiSuccess({ id }, 'Lab test updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -161,6 +161,6 @@ export async function DELETE(request) {
 
     return apiSuccess({ id, test_code: existing.test_code }, `Diagnostic test "${existing.test_name}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

@@ -6,6 +6,7 @@ import { generateInvoiceNumber } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,8 +22,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND sr.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (status) {
       whereClause += ` AND sr.status = ?`;
@@ -64,7 +71,7 @@ export async function GET(request) {
     const requests = await query(sql, dataParams);
     return apiSuccess(requests, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -73,7 +80,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { patient_id, service_id, doctor_id, department, notes } = await request.json();
+    const body = await request.json();
+    const { patient_id, service_id, doctor_id, department, notes, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!patient_id || !service_id) {
       return apiError('Patient and service are required', 400);
@@ -94,9 +103,9 @@ export async function POST(request) {
       const requestNumber = `REQ-${ym}-${String(count).padStart(4, '0')}`;
 
       const [reqRes] = await conn.query(
-        `INSERT INTO service_requests (request_number, patient_id, service_id, doctor_id, department, status, notes)
-         VALUES (?, ?, ?, ?, ?, 'requested', ?)`,
-        [requestNumber, patient_id, service_id, doctor_id || null, department || srv.department, notes || null]
+        `INSERT INTO service_requests (request_number, patient_id, service_id, doctor_id, branch_id, department, status, notes)
+         VALUES (?, ?, ?, ?, ?, ?, 'requested', ?)`,
+        [requestNumber, patient_id, service_id, doctor_id || null, targetBranchId, department || srv.department, notes || null]
       );
       const requestId = reqRes.insertId;
 
@@ -111,13 +120,14 @@ export async function POST(request) {
 
       const [invRes] = await conn.query(
         `INSERT INTO invoices (
-          invoice_number, patient_id, invoice_type, reference_id,
+          invoice_number, patient_id, branch_id, invoice_type, reference_id,
           subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
           tax_amount, grand_total, paid_amount, balance_amount, payment_status, notes
-        ) VALUES (?, ?, 'procedure', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, 'procedure', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           patient_id,
+          targetBranchId,
           requestNumber,
           benefitPlan.subtotal,
           benefitPlan.discountAmount,
@@ -153,7 +163,7 @@ export async function POST(request) {
 
     return apiSuccess(result, 'Procedure requested and invoiced successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -166,6 +176,6 @@ export async function PATCH(request) {
     await query(`UPDATE service_requests SET status = ? WHERE id = ?`, [status, id]);
     return apiSuccess(null, `Procedure marked as ${status}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

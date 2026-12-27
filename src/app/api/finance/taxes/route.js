@@ -13,7 +13,7 @@ export async function GET() {
   try {
     return apiSuccess(await query(`SELECT * FROM tax_codes ORDER BY id DESC`));
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -33,7 +33,7 @@ export async function POST(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'TAX_CODE_CREATED', module: 'finance', recordId: ins.insertId, details: { tax_code, rate_percent } });
     return apiSuccess({ id: ins.insertId, is_active: 0 }, 'Tax code created (inactive until approved)', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -47,6 +47,6 @@ export async function PATCH(request) {
     await logAudit({ userId: user.id, userName: user.username, action: is_active ? 'TAX_CODE_ACTIVATED' : 'TAX_CODE_DEACTIVATED', module: 'finance', recordId: id });
     return apiSuccess({ id, is_active: is_active ? 1 : 0 }, 'Tax code status updated');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -40,7 +40,7 @@ export async function GET(request) {
     return apiSuccess(rows);
   } catch (err) {
     console.error('Departments GET error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -74,7 +74,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId }, 'Department created successfully', 201);
   } catch (err) {
     console.error('Department create error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -105,7 +105,7 @@ export async function PATCH(request) {
     return apiSuccess(null, 'Department updated successfully');
   } catch (err) {
     console.error('Department update error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -145,6 +145,6 @@ export async function DELETE(request) {
     return apiSuccess(null, 'Department permanently deleted');
   } catch (err) {
     console.error('Department delete error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

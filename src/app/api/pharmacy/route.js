@@ -74,7 +74,7 @@ export async function GET(request) {
     return apiSuccess(medicines, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch medicines error:', err);
-    return apiError('Failed to fetch medicines: ' + err.message, 500);
+    return apiError('Failed to fetch medicines: ' + err.message, err.status || 500);
   }
 }
 
@@ -118,7 +118,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId, itemCode }, 'Medicine added successfully', 201);
   } catch (err) {
     console.error('Create medicine error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -163,7 +163,7 @@ export async function PATCH(request) {
 
     return apiSuccess({ id }, 'Medicine updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -225,6 +225,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete medicine due to linked stock or prescription records. Deactivate it instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

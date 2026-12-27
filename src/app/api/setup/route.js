@@ -213,7 +213,7 @@ export async function POST(request) {
       try { await connection.rollback(); } catch {}
     }
     console.error('SuperAdmin setup error:', err);
-    return apiError('Initial setup failed: ' + err.message, 500);
+    return apiError('Initial setup failed: ' + err.message, err.status || 500);
   } finally {
     if (connection) {
       if (lockAcquired) {

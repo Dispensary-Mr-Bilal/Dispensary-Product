@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,9 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
+    const hasBranch = !branchCtx.isAllBranches && Boolean(branchCtx.activeBranchId);
+    const bid = branchCtx.activeBranchId;
     const result = {};
 
     if (type === 'feedbacks' || type === 'all') {
@@ -25,8 +29,9 @@ export async function GET(request) {
         `SELECT f.*, p.mrn, p.phone as patient_phone
          FROM crm_feedbacks f
          JOIN patients p ON f.patient_id = p.id
+         ${hasBranch ? 'WHERE f.branch_id = ?' : ''}
          ORDER BY f.id DESC LIMIT ? OFFSET ?`,
-        [isPaginated ? limit : 50, isPaginated ? offset : 0]
+        hasBranch ? [bid, isPaginated ? limit : 50, isPaginated ? offset : 0] : [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
@@ -36,8 +41,9 @@ export async function GET(request) {
          FROM crm_complaints c
          JOIN patients p ON c.patient_id = p.id
          LEFT JOIN users u ON c.assigned_to = u.id
+         ${hasBranch ? 'WHERE c.branch_id = ?' : ''}
          ORDER BY c.id DESC LIMIT ? OFFSET ?`,
-        [isPaginated ? limit : 50, isPaginated ? offset : 0]
+        hasBranch ? [bid, isPaginated ? limit : 50, isPaginated ? offset : 0] : [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
@@ -50,8 +56,9 @@ export async function GET(request) {
          JOIN patients p ON c.patient_id = p.id
          JOIN doctors d ON c.doctor_id = d.id
          WHERE c.follow_up_date IS NOT NULL
+         ${hasBranch ? 'AND c.branch_id = ?' : ''}
          ORDER BY c.follow_up_date ASC LIMIT ? OFFSET ?`,
-        [isPaginated ? limit : 50, isPaginated ? offset : 0]
+        hasBranch ? [bid, isPaginated ? limit : 50, isPaginated ? offset : 0] : [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
@@ -60,14 +67,15 @@ export async function GET(request) {
         `SELECT cm.*, CONCAT(p.first_name, ' ', p.last_name) as patient_name, p.mrn
          FROM crm_communications cm
          JOIN patients p ON cm.patient_id = p.id
+         ${hasBranch ? 'WHERE cm.branch_id = ?' : ''}
          ORDER BY cm.id DESC LIMIT ? OFFSET ?`,
-        [isPaginated ? limit : 50, isPaginated ? offset : 0]
+        hasBranch ? [bid, isPaginated ? limit : 50, isPaginated ? offset : 0] : [isPaginated ? limit : 50, isPaginated ? offset : 0]
       );
     }
 
     return apiSuccess(result, 'Success', 200, isPaginated ? buildMeta(100) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -78,6 +86,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const { action } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     if (action === 'feedback') {
       const { patient_id, rating, category, comments } = body;
@@ -85,9 +94,9 @@ export async function POST(request) {
       const patName = patRows && patRows.length > 0 ? `${patRows[0].first_name} ${patRows[0].last_name}` : 'Patient';
 
       const res = await query(
-        `INSERT INTO crm_feedbacks (patient_id, patient_name, rating, category, comments, feedback_date)
-         VALUES (?, ?, ?, ?, ?, CURDATE())`,
-        [patient_id, patName, rating, category || 'general', comments || null]
+        `INSERT INTO crm_feedbacks (patient_id, branch_id, patient_name, rating, category, comments, feedback_date)
+         VALUES (?, ?, ?, ?, ?, ?, CURDATE())`,
+        [patient_id, targetBranchId, patName, rating, category || 'general', comments || null]
       );
       return apiSuccess({ id: res.insertId }, 'Feedback recorded successfully', 201);
     }
@@ -101,9 +110,9 @@ export async function POST(request) {
       const ticketNumber = `TKT-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       const res = await query(
-        `INSERT INTO crm_complaints (ticket_number, patient_id, patient_name, subject, description, priority, status)
-         VALUES (?, ?, ?, ?, ?, ?, 'open')`,
-        [ticketNumber, patient_id, patName, subject, description, priority || 'medium']
+        `INSERT INTO crm_complaints (ticket_number, patient_id, branch_id, patient_name, subject, description, priority, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'open')`,
+        [ticketNumber, patient_id, targetBranchId, patName, subject, description, priority || 'medium']
       );
 
       await logAudit({
@@ -121,16 +130,16 @@ export async function POST(request) {
     if (action === 'send_communication') {
       const { patient_id, communication_type, message_template, recipient } = body;
       const res = await query(
-        `INSERT INTO crm_communications (patient_id, communication_type, message_template, recipient, status)
-         VALUES (?, ?, ?, ?, 'sent')`,
-        [patient_id, communication_type, message_template, recipient]
+        `INSERT INTO crm_communications (patient_id, branch_id, communication_type, message_template, recipient, status)
+         VALUES (?, ?, ?, ?, ?, 'sent')`,
+        [patient_id, targetBranchId, communication_type, message_template, recipient]
       );
       return apiSuccess({ id: res.insertId }, 'Communication notification queued and logged', 201);
     }
 
     return apiError('Invalid CRM action', 400);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -150,6 +159,6 @@ export async function PATCH(request) {
 
     return apiSuccess(null, 'Complaint ticket updated');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

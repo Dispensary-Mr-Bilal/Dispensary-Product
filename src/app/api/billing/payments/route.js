@@ -6,6 +6,7 @@ import { InvoicePaymentSchema } from '@/lib/validation';
 import { generatePaymentNumber, postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, assertRecordBranchAccess, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -16,12 +17,17 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     const { searchParams } = new URL(request.url);
     const invoiceId = searchParams.get('invoice_id');
     const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
     let whereClause = 'WHERE 1=1';
     const params = [];
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ' AND (COALESCE(p.branch_id, i.branch_id) = ? OR COALESCE(p.branch_id, i.branch_id) IS NULL)';
+      params.push(branchCtx.activeBranchId);
+    }
     if (invoiceId) {
       whereClause += ' AND p.invoice_id = ?';
       params.push(invoiceId);
@@ -56,7 +62,7 @@ export async function GET(request) {
     const rows = await query(sql, dataParams);
     return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError('Failed to fetch payments: ' + err.message, 500);
+    return apiError('Failed to fetch payments: ' + err.message, err.status || 500);
   }
 }
 
@@ -67,6 +73,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = InvoicePaymentSchema.parse(body);
+    const branchCtx = await resolveReadBranchContext(request, user);
 
     const today = new Date().toISOString().split('T')[0];
 
@@ -82,6 +89,8 @@ export async function POST(request) {
       }
 
       const invoice = invRows[0];
+      assertRecordBranchAccess(branchCtx, invoice.branch_id);
+      const paymentBranchId = invoice.branch_id || await resolveWriteBranchId(request, user, body.branch_id);
 
       if (invoice.benefit_type === 'employee_free_treatment') {
         throw new Error('Employee/Family free-treatment benefit invoices have Rs. 0.00 patient payable and require no cash payment.');
@@ -110,12 +119,13 @@ export async function POST(request) {
       const paymentNumber = await generatePaymentNumber();
       const [payRes] = await conn.query(
         `INSERT INTO payments (
-          payment_number, invoice_id, patient_id, amount, payment_method,
+          payment_number, invoice_id, branch_id, patient_id, amount, payment_method,
           reference_number, cashier_id, notes, payment_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           paymentNumber,
           validated.invoice_id,
+          paymentBranchId,
           invoice.patient_id,
           payAmount,
           validated.payment_method,
@@ -205,6 +215,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Payment recorded and ledger posted successfully', 201);
   } catch (err) {
     console.error('Payment processing error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

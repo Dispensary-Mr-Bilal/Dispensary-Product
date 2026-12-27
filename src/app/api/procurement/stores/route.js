@@ -87,7 +87,7 @@ export async function GET(request) {
     const items = await query(sql, dataParams);
     return apiSuccess(items, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -168,6 +168,6 @@ export async function POST(request) {
       return apiSuccess({ id: res.insertId, itemCode }, 'Store item created', 201);
     }
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { getPatientBenefitEligibility, RELATIONSHIP_LABELS } from '@/lib/benefits';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export async function GET(request, { params }) {
     if (rows.length === 0) return apiError('Invoice not found', 404);
 
     const invoice = rows[0];
+    assertRecordBranchAccess(await getUserBranchScope(user), invoice.branch_id);
     invoice.benefit_relationship_label = invoice.benefit_relationship
       ? (RELATIONSHIP_LABELS[invoice.benefit_relationship] || invoice.benefit_relationship)
       : null;
@@ -55,6 +57,6 @@ export async function GET(request, { params }) {
 
     return apiSuccess(invoice);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

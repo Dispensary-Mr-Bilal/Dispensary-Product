@@ -6,6 +6,7 @@ import { AssetSchema } from '@/lib/validation';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -22,8 +23,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (category) {
       whereClause += ` AND category = ?`;
@@ -64,7 +71,7 @@ export async function GET(request) {
     }
     return apiSuccess(assets, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -88,6 +95,7 @@ export async function POST(request) {
     }
 
     const validated = AssetSchema.parse(body);
+    const targetBranchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const [countRows] = await query(`SELECT COUNT(*) as count FROM assets`);
     const count = (countRows?.count || 0) + 1;
@@ -98,11 +106,12 @@ export async function POST(request) {
       try {
         [res] = await conn.query(
           `INSERT INTO assets (
-            asset_code, asset_name, category, location, custodian, serial_number,
+            asset_code, branch_id, asset_name, category, location, custodian, serial_number,
             purchase_date, in_service_date, purchase_cost, useful_life_years, useful_life_months, salvage_value, current_book_value, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_use')`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_use')`,
           [
             assetCode,
+            targetBranchId,
             validated.asset_name,
             validated.category,
             validated.location,
@@ -171,7 +180,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId, assetCode }, 'Fixed asset registered successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -266,7 +275,7 @@ export async function PATCH(request) {
 
     return apiError('Invalid asset action', 400);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -326,6 +335,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete asset due to existing relational database references. Dispose or deactivate it instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

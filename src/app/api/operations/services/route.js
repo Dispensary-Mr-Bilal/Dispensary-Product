@@ -18,7 +18,7 @@ export async function GET(request) {
     const services = await query(`SELECT * FROM services WHERE ${includeInactive ? '1=1' : 'is_active = 1'} ORDER BY department ASC, service_name ASC`);
     return apiSuccess(services);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -46,7 +46,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: res.insertId }, 'Service added to catalogue', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -88,7 +88,7 @@ export async function PATCH(request) {
 
     return apiSuccess({ id }, 'Service updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -144,6 +144,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete service due to linked billing or clinical records. Deactivate it instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

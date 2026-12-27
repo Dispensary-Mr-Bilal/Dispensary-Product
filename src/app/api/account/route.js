@@ -54,7 +54,7 @@ export async function GET(request) {
     });
   } catch (err) {
     console.error('Account GET error:', err);
-    return apiError('Failed to fetch account information: ' + err.message, 500);
+    return apiError('Failed to fetch account information: ' + err.message, err.status || 500);
   }
 }
 
@@ -223,6 +223,6 @@ export async function PATCH(request) {
     return apiError('Invalid action specified', 400);
   } catch (err) {
     console.error('Account PATCH error:', err);
-    return apiError('Failed to update account: ' + err.message, 500);
+    return apiError('Failed to update account: ' + err.message, err.status || 500);
   }
 }

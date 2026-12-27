@@ -6,6 +6,7 @@ import { AppointmentSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { attachBenefitsToRows } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -23,8 +24,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND a.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (date) {
       whereClause += ` AND a.appointment_date = ?`;
@@ -79,7 +86,7 @@ export async function GET(request) {
     return apiSuccess(enrichedAppointments, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch appointments error:', err);
-    return apiError('Failed to fetch appointments: ' + err.message, 500);
+    return apiError('Failed to fetch appointments: ' + err.message, err.status || 500);
   }
 }
 
@@ -90,6 +97,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = AppointmentSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     // Conflict prevention check: Check if doctor already has an active appointment at this date & slot
     const conflictCheck = await query(
@@ -116,13 +124,14 @@ export async function POST(request) {
 
     const result = await query(
       `INSERT INTO appointments (
-        appointment_number, patient_id, doctor_id, appointment_date, slot_time,
+        appointment_number, patient_id, doctor_id, branch_id, appointment_date, slot_time,
         booking_type, status, reason, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
       [
         appointmentNumber,
         validated.patient_id,
         validated.doctor_id,
+        branchId,
         validated.appointment_date,
         validated.slot_time,
         validated.booking_type,
@@ -147,6 +156,6 @@ export async function POST(request) {
     );
   } catch (err) {
     console.error('Book appointment error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -39,9 +39,14 @@ export async function GET(request) {
     }
 
     let sql = `
-      SELECT b.*, COUNT(u.id) AS staff_count
+      SELECT b.*,
+             COUNT(DISTINCT u.id) AS staff_count,
+             COUNT(DISTINCT e.id) AS employee_count,
+             COUNT(DISTINCT d.id) AS doctor_count
       FROM branches b
       LEFT JOIN users u ON u.branch_id = b.id
+      LEFT JOIN employees e ON e.branch_id = b.id
+      LEFT JOIN doctors d ON d.branch_id = b.id
       ${where}
       GROUP BY b.id
       ORDER BY b.id ASC
@@ -56,7 +61,7 @@ export async function GET(request) {
     return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Clinics GET error:', err);
-    return apiError('Failed to fetch clinics: ' + err.message, 500);
+    return apiError('Failed to fetch clinics: ' + err.message, err.status || 500);
   }
 }
 
@@ -72,6 +77,11 @@ export async function POST(request) {
     const code = String(body.code || '').trim().toUpperCase();
     const address = body.address ? String(body.address).trim().slice(0, 255) : null;
     const phone = body.phone ? String(body.phone).trim().slice(0, 50) : null;
+    const managerUserId = body.manager_user_id ? parseInt(body.manager_user_id, 10) : null;
+    const managerName = body.manager_name ? String(body.manager_name).trim().slice(0, 120) : null;
+    const configJson = body.config_json
+      ? (typeof body.config_json === 'string' ? body.config_json : JSON.stringify(body.config_json))
+      : null;
     const status = body.status === 'inactive' ? 'inactive' : 'active';
 
     if (name.length < 2 || code.length < 2) {
@@ -84,8 +94,8 @@ export async function POST(request) {
     }
 
     const result = await query(
-      `INSERT INTO branches (name, code, address, phone, status) VALUES (?, ?, ?, ?, ?)`,
-      [name.slice(0, 100), code.slice(0, 20), address, phone, status]
+      `INSERT INTO branches (name, code, address, phone, manager_user_id, manager_name, status, config_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [name.slice(0, 100), code.slice(0, 20), address, phone, managerUserId, managerName, status, configJson]
     );
 
     await logAudit({
@@ -100,7 +110,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId, name, code, address, phone, status }, 'Clinic created successfully', 201);
   } catch (err) {
     console.error('Clinic POST error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -140,6 +150,18 @@ export async function PATCH(request) {
       updates.push('phone = ?');
       params.push(body.phone ? String(body.phone).trim().slice(0, 50) : null);
     }
+    if (body.manager_user_id !== undefined) {
+      updates.push('manager_user_id = ?');
+      params.push(body.manager_user_id ? parseInt(body.manager_user_id, 10) : null);
+    }
+    if (body.manager_name !== undefined) {
+      updates.push('manager_name = ?');
+      params.push(body.manager_name ? String(body.manager_name).trim().slice(0, 120) : null);
+    }
+    if (body.config_json !== undefined) {
+      updates.push('config_json = ?');
+      params.push(body.config_json ? (typeof body.config_json === 'string' ? body.config_json : JSON.stringify(body.config_json)) : null);
+    }
     if (body.status === 'active' || body.status === 'inactive') {
       updates.push('status = ?');
       params.push(body.status);
@@ -162,7 +184,7 @@ export async function PATCH(request) {
     return apiSuccess(null, 'Clinic updated successfully');
   } catch (err) {
     console.error('Clinic PATCH error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -176,14 +198,19 @@ export async function DELETE(request) {
     const { searchParams } = new URL(request.url);
     const id = parseInt(searchParams.get('id'), 10);
     if (!id) return apiError('Clinic ID is required', 400);
-    if (id === 1) return apiError('Primary default clinic branch cannot be permanently deleted.', 409);
 
     const existing = await query(`SELECT * FROM branches WHERE id = ? LIMIT 1`, [id]);
     if (existing.length === 0) return apiError('Clinic not found', 404);
+    if (String(existing[0].code || '').toUpperCase() === 'MAIN') {
+      return apiError('Primary default clinic branch cannot be permanently deleted.', 409);
+    }
 
     const [usage] = await query(`SELECT COUNT(*) AS cnt FROM users WHERE branch_id = ?`, [id]);
-    if ((usage?.cnt || 0) > 0) {
-      return apiError(`Cannot delete clinic '${existing[0].name}' because ${usage.cnt} user account(s) are assigned to it. Deactivate it instead.`, 409);
+    const [empUsage] = await query(`SELECT COUNT(*) AS cnt FROM employees WHERE branch_id = ?`, [id]);
+    const [docUsage] = await query(`SELECT COUNT(*) AS cnt FROM doctors WHERE branch_id = ?`, [id]);
+    const [invUsage] = await query(`SELECT COUNT(*) AS cnt FROM invoices WHERE branch_id = ?`, [id]);
+    if ((usage?.cnt || 0) > 0 || (empUsage?.cnt || 0) > 0 || (docUsage?.cnt || 0) > 0 || (invUsage?.cnt || 0) > 0) {
+      return apiError(`Cannot delete clinic '${existing[0].name}' because it has linked staff or operational records. Deactivate it instead.`, 409);
     }
 
     await query(`DELETE FROM branches WHERE id = ?`, [id]);
@@ -200,6 +227,6 @@ export async function DELETE(request) {
     return apiSuccess(null, 'Clinic permanently deleted');
   } catch (err) {
     console.error('Clinic DELETE error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

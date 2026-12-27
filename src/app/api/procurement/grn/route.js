@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generateGRNNumber, postJournalEntry, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +21,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND grn.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (supplierId) {
       whereClause += ` AND grn.supplier_id = ?`;
@@ -67,7 +74,7 @@ export async function GET(request) {
 
     return apiSuccess(grns, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -76,7 +83,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { purchase_order_id, supplier_id, invoice_ref, items } = await request.json();
+    const body = await request.json();
+    const { purchase_order_id, supplier_id, invoice_ref, items, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!supplier_id || !items || !Array.isArray(items) || items.length === 0) {
       return apiError('Supplier ID and received items are required', 400);
@@ -94,9 +103,9 @@ export async function POST(request) {
 
       const [grnRes] = await conn.query(
         `INSERT INTO goods_receipt_notes (
-          grn_number, purchase_order_id, supplier_id, received_date, invoice_ref, grand_total, status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, 'verified', ?)`,
-        [grnNumber, purchase_order_id || null, supplier_id, today, invoice_ref || null, grandTotal, user.id]
+          grn_number, purchase_order_id, supplier_id, branch_id, received_date, invoice_ref, grand_total, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'verified', ?)`,
+        [grnNumber, purchase_order_id || null, supplier_id, targetBranchId, today, invoice_ref || null, grandTotal, user.id]
       );
       const grnId = grnRes.insertId;
 
@@ -121,10 +130,10 @@ export async function POST(request) {
         );
 
         if (item.item_type === 'medicine' || !item.item_type) {
-          // Check/create batch in pharmacy
+          // Check/create batch in pharmacy for this branch
           const [batchRows] = await conn.query(
-            `SELECT id, current_qty FROM medicine_batches WHERE medicine_id = ? AND batch_number = ?`,
-            [item.item_id, item.batch_number || 'DEFAULT-BATCH']
+            `SELECT id, current_qty FROM medicine_batches WHERE medicine_id = ? AND batch_number = ? AND branch_id = ?`,
+            [item.item_id, item.batch_number || 'DEFAULT-BATCH', targetBranchId]
           );
 
           let batchId;
@@ -143,10 +152,11 @@ export async function POST(request) {
           } else {
             const sellingPrice = parseFloat(item.unit_cost) * 1.35; // Standard 35% markup default
             const [bRes] = await conn.query(
-              `INSERT INTO medicine_batches (medicine_id, batch_number, expiry_date, purchase_rate, selling_price, initial_qty, current_qty, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'available')`,
+              `INSERT INTO medicine_batches (medicine_id, branch_id, batch_number, expiry_date, purchase_rate, selling_price, initial_qty, current_qty, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'available')`,
               [
                 item.item_id,
+                targetBranchId,
                 item.batch_number || 'DEFAULT-BATCH',
                 item.expiry_date || '2028-12-31',
                 item.unit_cost,
@@ -161,12 +171,13 @@ export async function POST(request) {
           // Stock ledger entry
           await conn.query(
             `INSERT INTO stock_ledger (
-              medicine_id, batch_id, transaction_type, reference_type, reference_id,
+              medicine_id, batch_id, branch_id, transaction_type, reference_type, reference_id,
               quantity_change, previous_balance, new_balance, unit_rate, total_amount, remarks, created_by
-            ) VALUES (?, ?, 'purchase_receipt', 'grn', ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, 'purchase_receipt', 'grn', ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               item.item_id,
               batchId,
+              targetBranchId,
               grnNumber,
               item.quantity_received,
               prevQty,
@@ -235,6 +246,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Goods receipt recorded, inventory stocked, and AP posted', 201);
   } catch (err) {
     console.error('GRN processing error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

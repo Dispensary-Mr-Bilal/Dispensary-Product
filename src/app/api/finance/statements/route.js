@@ -157,6 +157,6 @@ export async function GET(request) {
       apSuppliers,
     });
   } catch (err) {
-    return apiError('Failed to generate financial statements: ' + err.message, 500);
+    return apiError('Failed to generate financial statements: ' + err.message, err.status || 500);
   }
 }

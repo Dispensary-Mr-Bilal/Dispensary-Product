@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
+import { resolveReadBranchContext, getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,13 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
+    const params = [];
+    let branchFilter = '';
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      branchFilter = ' AND COALESCE(p.branch_id, i.branch_id) = ?';
+      params.push(branchCtx.activeBranchId);
+    }
     const refunds = await query(`
       SELECT p.*, i.invoice_number, CONCAT(pt.first_name, ' ', pt.last_name) as patient_name, pt.mrn as patient_mrn,
              u.username as cashier_name
@@ -21,13 +29,13 @@ export async function GET(request) {
       JOIN invoices i ON p.invoice_id = i.id
       JOIN patients pt ON p.patient_id = pt.id
       LEFT JOIN users u ON p.cashier_id = u.id
-      WHERE p.amount < 0 OR p.payment_number LIKE 'REF-%'
+      WHERE (p.amount < 0 OR p.payment_number LIKE 'REF-%') ${branchFilter}
       ORDER BY p.id DESC
-    `);
+    `, params);
     return apiSuccess(refunds);
   } catch (err) {
     console.error('Fetch refunds error:', err);
-    return apiError('Failed to fetch refunds: ' + err.message, 500);
+    return apiError('Failed to fetch refunds: ' + err.message, err.status || 500);
   }
 }
 
@@ -53,6 +61,7 @@ export async function POST(request) {
       if (!invRows || invRows.length === 0) return apiError('Invoice not found', 404);
 
       const inv = invRows[0];
+      assertRecordBranchAccess(await getUserBranchScope(user), inv.branch_id);
       const currentPaid = parseFloat(inv.paid_amount);
       if (amount > currentPaid) {
         return apiError(`Requested refund amount (${amount}) exceeds total paid amount (${currentPaid})`, 400);
@@ -91,6 +100,7 @@ export async function POST(request) {
       if (invRows.length === 0) throw new Error('Invoice not found');
 
       const inv = invRows[0];
+      assertRecordBranchAccess(await getUserBranchScope(user), inv.branch_id);
 
       // Enforce Separation of Duties: user cannot approve their own refund if they collected or requested it (applies to ALL roles including SuperAdmin)
       if (inv.cashier_id && inv.cashier_id === user.id) {
@@ -125,13 +135,14 @@ export async function POST(request) {
       // Insert negative payment entry
       const [payResult] = await conn.query(
         `INSERT INTO payments (
-          payment_number, invoice_id, patient_id, amount, payment_method,
+          payment_number, invoice_id, patient_id, branch_id, amount, payment_method,
           reference_number, cashier_id, notes, payment_date
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           paymentNumber,
           invoice_id,
           inv.patient_id,
+          inv.branch_id || null,
           -amount,
           payment_method,
           `REFUND-${inv.invoice_number}`,
@@ -204,6 +215,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Refund approved and processed successfully; financial reversal journal posted', 201);
   } catch (err) {
     console.error('Refund processing error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

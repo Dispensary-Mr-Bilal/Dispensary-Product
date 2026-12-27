@@ -16,7 +16,7 @@ export async function GET() {
     const reconciliations = await query(`SELECT * FROM bank_reconciliations ORDER BY id DESC LIMIT 50`);
     return apiSuccess({ transfers, reconciliations });
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -117,6 +117,6 @@ export async function POST(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'FUND_TRANSFER', module: 'finance', recordId: res.id, details: res });
     return apiSuccess(res, 'Internal fund transfer posted', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

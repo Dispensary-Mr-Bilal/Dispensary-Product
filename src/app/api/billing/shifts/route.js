@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -16,11 +17,17 @@ export async function GET(request) {
   const activeOnly = searchParams.get('active');
 
   try {
-    let sql = `SELECT * FROM cash_shifts`;
+    const branchCtx = await resolveReadBranchContext(request, user);
+    let sql = `SELECT * FROM cash_shifts WHERE 1=1`;
     const params = [];
 
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      sql += ` AND branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
+
     if (activeOnly) {
-      sql += ` WHERE cashier_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1`;
+      sql += ` AND cashier_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1`;
       params.push(user.id);
     } else {
       sql += ` ORDER BY id DESC LIMIT 30`;
@@ -29,7 +36,7 @@ export async function GET(request) {
     const shifts = await query(sql, params);
     return apiSuccess(activeOnly ? (shifts[0] || null) : shifts);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -38,7 +45,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { opening_amount, notes } = await request.json();
+    const body = await request.json();
+    const { opening_amount, notes, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     const existingOpen = await query(
       `SELECT id FROM cash_shifts WHERE cashier_id = ? AND status = 'open' LIMIT 1`,
@@ -52,9 +61,9 @@ export async function POST(request) {
     const today = new Date().toISOString().split('T')[0];
 
     const result = await query(
-      `INSERT INTO cash_shifts (cashier_id, cashier_name, shift_date, opening_amount, status, notes)
-       VALUES (?, ?, ?, ?, 'open', ?)`,
-      [user.id, user.fullName || user.username, today, parseFloat(opening_amount || 0), notes || null]
+      `INSERT INTO cash_shifts (cashier_id, branch_id, cashier_name, shift_date, opening_amount, status, notes)
+       VALUES (?, ?, ?, ?, ?, 'open', ?)`,
+      [user.id, targetBranchId, user.fullName || user.username, today, parseFloat(opening_amount || 0), notes || null]
     );
 
     await logAudit({
@@ -68,7 +77,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId }, 'Cash shift opened successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -134,6 +143,6 @@ export async function PATCH(request) {
       discrepancy,
     }, 'Cash shift closed successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

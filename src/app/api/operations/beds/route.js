@@ -44,7 +44,7 @@ export async function GET(request) {
       return apiSuccess([]);
     }
     console.error('Fetch beds error:', err);
-    return apiError('Failed to fetch beds: ' + err.message, 500);
+    return apiError('Failed to fetch beds: ' + err.message, err.status || 500);
   }
 }
 
@@ -166,7 +166,7 @@ export async function PATCH(request) {
     return apiSuccess({ id }, 'Bed updated successfully');
   } catch (err) {
     console.error('Update bed error:', err);
-    return apiError('Failed to update bed: ' + err.message, 400);
+    return apiError('Failed to update bed: ' + err.message, err.status || 400);
   }
 }
 
@@ -210,6 +210,6 @@ export async function DELETE(request) {
     return apiSuccess({ id, bed_number: bed.bed_number }, `Hospital bed "${bed.bed_number}" permanently deleted successfully.`);
   } catch (err) {
     console.error('Delete bed error:', err);
-    return apiError('Failed to delete bed: ' + err.message, 500);
+    return apiError('Failed to delete bed: ' + err.message, err.status || 500);
   }
 }

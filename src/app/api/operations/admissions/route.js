@@ -7,6 +7,7 @@ import { postInvoiceAccrualJournal } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,6 +17,7 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const patientId = searchParams.get('patientId');
@@ -24,6 +26,11 @@ export async function GET(request) {
 
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ' AND pa.branch_id = ?';
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (status) {
       whereClause += ' AND pa.status = ?';
@@ -100,7 +107,7 @@ export async function GET(request) {
       return apiSuccess([]);
     }
     console.error('Fetch admissions error:', err);
-    return apiError('Failed to fetch admissions: ' + err.message, 500);
+    return apiError('Failed to fetch admissions: ' + err.message, err.status || 500);
   }
 }
 
@@ -110,7 +117,8 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { patient_id, doctor_id, department, room_id, bed_id, reason, diagnosis } = body;
+    const { patient_id, doctor_id, department, room_id, bed_id, reason, diagnosis, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!patient_id || !room_id || !bed_id || !reason) {
       return apiError('Patient, Room, Bed and Admission Reason are required', 400);
@@ -152,12 +160,13 @@ export async function POST(request) {
       // 4. Create patient admission
       const [admRes] = await conn.query(
         `INSERT INTO patient_admissions (
-          admission_number, patient_id, doctor_id, department, room_id, bed_id,
+          admission_number, patient_id, branch_id, doctor_id, department, room_id, bed_id,
           admission_date, reason, diagnosis, status
-        ) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?, 'admitted')`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, 'admitted')`,
         [
           admissionNumber,
           patient_id,
+          targetBranchId,
           doctor_id || null,
           department || 'Inpatient',
           room_id,
@@ -199,7 +208,7 @@ export async function POST(request) {
     return apiSuccess(result, 'Patient successfully admitted to inpatient care', 201);
   } catch (err) {
     console.error('Admission creation error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -466,6 +475,6 @@ export async function PATCH(request) {
     return apiSuccess({ id }, 'Admission record updated successfully');
   } catch (err) {
     console.error('Admission update error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

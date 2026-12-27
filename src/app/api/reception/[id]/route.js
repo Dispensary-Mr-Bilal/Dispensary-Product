@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,7 @@ export async function PATCH(request, { params }) {
 
     const [queue] = await query(`SELECT * FROM queues WHERE id = ? LIMIT 1`, [queueId]);
     if (!queue) return apiError('Queue token not found', 404);
+    assertRecordBranchAccess(await getUserBranchScope(user), queue.branch_id);
 
     const now = new Date();
 
@@ -74,6 +76,6 @@ export async function PATCH(request, { params }) {
 
     return apiSuccess(null, `Queue token marked as ${action}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

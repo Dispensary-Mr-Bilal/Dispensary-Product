@@ -2,6 +2,7 @@
 import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export async function GET(request, { params }) {
     if (rows.length === 0) return apiError('Consultation not found', 404);
 
     const consultation = rows[0];
+    assertRecordBranchAccess(await getUserBranchScope(user), consultation.branch_id);
 
     // Prescriptions & items
     consultation.prescriptions = await query(
@@ -60,6 +62,6 @@ export async function GET(request, { params }) {
 
     return apiSuccess(consultation);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

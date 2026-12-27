@@ -31,7 +31,7 @@ export async function GET(request) {
     const glParams = [effAsOf];
     let branchJoinClause = '';
     if (branchId) {
-      branchJoinClause = ' AND (je.branch_id = ? OR je.branch_id IS NULL)';
+      branchJoinClause = ' AND je.branch_id = ?';
       glParams.push(branchId);
     }
     const coaRows = await query(
@@ -221,7 +221,7 @@ export async function GET(request) {
       allReconciled: areas.length > 0 && areas.every((a) => a.status === 'RECONCILED' || a.status === 'APPROVED_NOT_APPLICABLE'),
     });
   } catch (err) {
-    return apiError('Failed to run 11-area reconciliation: ' + err.message, 500);
+    return apiError('Failed to run 11-area reconciliation: ' + err.message, err.status || 500);
   }
 }
 
@@ -267,7 +267,7 @@ export async function POST(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'BANK_RECONCILIATION_CREATED', module: 'finance', recordId: res.id, details: res });
     return apiSuccess(res, 'Bank reconciliation draft saved', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -287,7 +287,7 @@ export async function PATCH(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'BANK_RECONCILIATION_APPROVED', module: 'finance', recordId: id });
     return apiSuccess({ id, status: 'reconciled' }, 'Bank reconciliation finalized');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -328,6 +328,6 @@ export async function PUT(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'RECONCILIATION_NA_APPROVED', module: 'finance', details: { account_code, reason } });
     return apiSuccess({ account_code, status: 'APPROVED_NOT_APPLICABLE' }, 'Reconciliation area approved as not applicable');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

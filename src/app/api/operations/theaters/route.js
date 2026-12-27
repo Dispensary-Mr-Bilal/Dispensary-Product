@@ -31,7 +31,7 @@ export async function GET(request) {
       return apiSuccess([]);
     }
     console.error('Fetch operation theaters error:', err);
-    return apiError('Failed to fetch operation theaters: ' + err.message, 500);
+    return apiError('Failed to fetch operation theaters: ' + err.message, err.status || 500);
   }
 }
 
@@ -76,7 +76,7 @@ export async function POST(request) {
     return apiSuccess({ id: res.insertId, theater_code }, 'Operation Theater created successfully', 201);
   } catch (err) {
     console.error('Create theater error:', err);
-    return apiError('Failed to create operation theater: ' + err.message, 400);
+    return apiError('Failed to create operation theater: ' + err.message, err.status || 400);
   }
 }
 
@@ -119,7 +119,7 @@ export async function PATCH(request) {
     return apiSuccess({ id }, 'Operation Theater updated successfully');
   } catch (err) {
     console.error('Update theater error:', err);
-    return apiError('Failed to update operation theater: ' + err.message, 400);
+    return apiError('Failed to update operation theater: ' + err.message, err.status || 400);
   }
 }
 
@@ -162,6 +162,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete operation theater due to existing booking references. Deactivate it instead.', 409);
     }
-    return apiError('Failed to delete operation theater: ' + err.message, 500);
+    return apiError('Failed to delete operation theater: ' + err.message, err.status || 500);
   }
 }

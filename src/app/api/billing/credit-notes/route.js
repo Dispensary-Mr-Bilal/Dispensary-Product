@@ -43,7 +43,7 @@ export async function GET(request) {
     const rows = await query(sql, params);
     return apiSuccess(rows, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError('Failed to fetch credit notes: ' + err.message, 500);
+    return apiError('Failed to fetch credit notes: ' + err.message, err.status || 500);
   }
 }
 
@@ -161,6 +161,6 @@ export async function POST(request) {
     await logAudit({ userId: user.id, userName: user.username, action: 'CREDIT_NOTE_POSTED', module: 'billing', recordId: invoice_id, details: res });
     return apiSuccess(res, 'Credit note / write-off processed', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,7 @@ export async function PATCH(request, { params }) {
 
     const [existing] = await query(`SELECT * FROM appointments WHERE id = ? LIMIT 1`, [appointmentId]);
     if (!existing) return apiError('Appointment not found', 404);
+    assertRecordBranchAccess(await getUserBranchScope(user), existing.branch_id);
 
     // Rescheduling check
     if (appointment_date && slot_time) {
@@ -56,7 +58,7 @@ export async function PATCH(request, { params }) {
 
     return apiSuccess(null, 'Appointment updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -71,6 +73,7 @@ export async function DELETE(request, { params }) {
   try {
     const [existing] = await query(`SELECT * FROM appointments WHERE id = ? LIMIT 1`, [appointmentId]);
     if (!existing) return apiError('Appointment not found', 404);
+    assertRecordBranchAccess(await getUserBranchScope(user), existing.branch_id);
 
     // Check if consultation exists
     try {
@@ -96,6 +99,6 @@ export async function DELETE(request, { params }) {
 
     return apiSuccess({ id: appointmentId }, `Appointment "${existing.appointment_number}" permanently deleted successfully.`);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

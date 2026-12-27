@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Building2, Plus, Edit, Trash2, Power, Phone, MapPin, Users, CheckCircle2, AlertCircle
 } from 'lucide-react';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { AppLayout, useBranchContext } from '@/components/layout/AppLayout';
 import {
   Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, Pagination
 } from '@/components/ui/UiElements';
@@ -13,6 +13,7 @@ const inputCls = 'w-full px-3.5 h-10 text-xs bg-white dark:bg-[#071629] border b
 const labelCls = 'block text-xs font-semibold text-[#102746] dark:text-slate-300 mb-1.5';
 
 export default function ClinicsDirectoryPage() {
+  const { refreshBranches } = useBranchContext();
   const [clinics, setClinics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -24,7 +25,7 @@ export default function ClinicsDirectoryPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClinic, setEditingClinic] = useState(null);
-  const [formData, setFormData] = useState({ name: '', code: '', address: '', phone: '', status: 'active' });
+  const [formData, setFormData] = useState({ name: '', code: '', address: '', phone: '', manager_name: '', status: 'active', queue_prefix: '', operating_hours: '09:00 - 17:00' });
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -68,19 +69,26 @@ export default function ClinicsDirectoryPage() {
 
   const handleOpenAdd = () => {
     setEditingClinic(null);
-    setFormData({ name: '', code: '', address: '', phone: '', status: 'active' });
+    setFormData({ name: '', code: '', address: '', phone: '', manager_name: '', status: 'active', queue_prefix: '', operating_hours: '09:00 - 17:00' });
     setError('');
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (clinic) => {
+    let cfg = {};
+    try {
+      cfg = clinic.config_json ? (typeof clinic.config_json === 'string' ? JSON.parse(clinic.config_json) : clinic.config_json) : {};
+    } catch {}
     setEditingClinic(clinic);
     setFormData({
       name: clinic.name || '',
       code: clinic.code || '',
       address: clinic.address || '',
       phone: clinic.phone || '',
+      manager_name: clinic.manager_name || '',
       status: clinic.status === 'inactive' ? 'inactive' : 'active',
+      queue_prefix: cfg.queue_prefix || '',
+      operating_hours: cfg.operating_hours || '09:00 - 17:00',
     });
     setError('');
     setIsModalOpen(true);
@@ -92,7 +100,19 @@ export default function ClinicsDirectoryPage() {
     setSubmitting(true);
     try {
       const method = editingClinic ? 'PATCH' : 'POST';
-      const payload = editingClinic ? { id: editingClinic.id, ...formData } : formData;
+      const bodyPayload = {
+        name: formData.name,
+        code: formData.code,
+        address: formData.address,
+        phone: formData.phone,
+        manager_name: formData.manager_name,
+        status: formData.status,
+        config_json: {
+          queue_prefix: formData.queue_prefix || formData.code,
+          operating_hours: formData.operating_hours || '09:00 - 17:00',
+        },
+      };
+      const payload = editingClinic ? { id: editingClinic.id, ...bodyPayload } : bodyPayload;
       const res = await fetch('/api/clinics', {
         method,
         headers: { 'Content-Type': 'application/json' },
@@ -106,6 +126,7 @@ export default function ClinicsDirectoryPage() {
         setSuccessMsg(editingClinic ? 'Clinic updated successfully.' : 'Clinic added successfully.');
         setTimeout(() => setSuccessMsg(''), 4000);
         fetchClinics();
+        refreshBranches();
       }
     } catch (err) {
       setError(err.message);
@@ -220,9 +241,10 @@ export default function ClinicsDirectoryPage() {
                 <tr className="border-b border-slate-200 dark:border-navy-700 bg-[#F8FAFC] dark:bg-[#0E1B33]/80 text-slate-600 dark:text-slate-300 font-semibold text-[12px]">
                   <th className="px-4 py-3.5 uppercase tracking-wider">Code</th>
                   <th className="px-4 py-3.5 uppercase tracking-wider">Clinic Name</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider">Manager</th>
                   <th className="px-4 py-3.5 uppercase tracking-wider">Address</th>
                   <th className="px-4 py-3.5 uppercase tracking-wider">Phone</th>
-                  <th className="px-4 py-3.5 uppercase tracking-wider text-center">Staff</th>
+                  <th className="px-4 py-3.5 uppercase tracking-wider text-center">Staff / Docs</th>
                   <th className="px-4 py-3.5 uppercase tracking-wider text-center">Status</th>
                   <th className="px-4 py-3.5 uppercase tracking-wider text-right">Actions</th>
                 </tr>
@@ -230,14 +252,14 @@ export default function ClinicsDirectoryPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loading ? (
                   <tr>
-                    <td colSpan="7" className="py-14 text-center">
+                    <td colSpan="8" className="py-14 text-center">
                       <LoadingSpinner size="lg" className="mx-auto" />
                       <p className="text-xs text-slate-400 mt-2">Loading clinics directory...</p>
                     </td>
                   </tr>
                 ) : clinics.length === 0 ? (
                   <tr>
-                    <td colSpan="7" className="py-12">
+                    <td colSpan="8" className="py-12">
                       <EmptyState
                         icon={Building2}
                         title="No clinics found"
@@ -248,17 +270,18 @@ export default function ClinicsDirectoryPage() {
                 ) : (
                   clinics.map((c) => (
                     <tr key={c.id} className="hover:bg-[#F3F7FF] dark:hover:bg-navy-800/40 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-[#087F8C]">{c.code}</td>
-                      <td className="px-4 py-3 font-semibold text-[#102746] dark:text-slate-100">{c.name}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-[#087F8C] whitespace-nowrap">{c.code}</td>
+                      <td className="px-4 py-3 font-semibold text-[#102746] dark:text-slate-100 whitespace-nowrap">{c.name}</td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">{c.manager_name || '—'}</td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                         {c.address ? <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />{c.address}</span> : '—'}
                       </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {c.phone ? <span className="inline-flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />{c.phone}</span> : '—'}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
-                          <Users className="w-3.5 h-3.5 text-[#087F8C]" /> {c.staff_count || 0}
+                          <Users className="w-3.5 h-3.5 text-[#087F8C]" /> {c.staff_count || 0}u / {c.employee_count || 0}e / {c.doctor_count || 0}d
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -277,7 +300,7 @@ export default function ClinicsDirectoryPage() {
                           >
                             <Power className="w-3 h-3 mr-1" /> {c.status === 'active' ? 'Deactivate' : 'Activate'}
                           </Button>
-                          {c.id !== 1 && (
+                          {String(c.code || '').toUpperCase() !== 'MAIN' && (
                             <Button
                               variant="ghost"
                               size="xs"
@@ -385,6 +408,38 @@ export default function ClinicsDirectoryPage() {
                 className={inputCls}
                 placeholder="Clinic street address"
               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className={labelCls}>Responsible Manager</label>
+                <input
+                  type="text"
+                  value={formData.manager_name}
+                  onChange={(e) => setFormData((p) => ({ ...p, manager_name: e.target.value }))}
+                  className={inputCls}
+                  placeholder="Manager full name"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Queue Prefix</label>
+                <input
+                  type="text"
+                  value={formData.queue_prefix}
+                  onChange={(e) => setFormData((p) => ({ ...p, queue_prefix: e.target.value.toUpperCase() }))}
+                  className={inputCls}
+                  placeholder="e.g. BR1"
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Operating Hours</label>
+                <input
+                  type="text"
+                  value={formData.operating_hours}
+                  onChange={(e) => setFormData((p) => ({ ...p, operating_hours: e.target.value }))}
+                  className={inputCls}
+                  placeholder="09:00 - 17:00"
+                />
+              </div>
             </div>
           </form>
         </Modal>

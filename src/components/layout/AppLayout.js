@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, createContext, useContext } from 'react';
+import { useState, useEffect, createContext, useContext, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
@@ -9,12 +9,97 @@ export function useCurrentUser() {
   return useContext(AuthUserContext);
 }
 
+export const BranchContext = createContext({
+  branches: [],
+  activeBranchId: null,
+  isAllBranches: false,
+  canViewAll: false,
+  isCentral: false,
+  activeBranch: null,
+  branchVersion: 0,
+  switchBranch: async () => {},
+  refreshBranches: async () => {},
+});
+export function useBranchContext() {
+  return useContext(BranchContext);
+}
+
 export function AppLayout({ children }) {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [branchState, setBranchState] = useState({
+    branches: [],
+    activeBranchId: null,
+    isAllBranches: false,
+    canViewAll: false,
+    isCentral: false,
+  });
+  const [branchVersion, setBranchVersion] = useState(0);
+
+  const refreshBranches = useCallback(async () => {
+    try {
+      const res = await fetch('/api/branches/context', { cache: 'no-store', credentials: 'include' });
+      const json = await res.json();
+      if (res.ok && json.success && json.data) {
+        setBranchState({
+          branches: json.data.branches || [],
+          activeBranchId: json.data.activeBranchId ?? null,
+          isAllBranches: Boolean(json.data.isAllBranches),
+          canViewAll: Boolean(json.data.canViewAll),
+          isCentral: Boolean(json.data.isCentral),
+        });
+      }
+    } catch {
+      // Ignore background branch metadata errors
+    }
+  }, []);
+
+  const switchBranch = useCallback(async (nextBranchId) => {
+    const res = await fetch('/api/branches/context', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ branchId: nextBranchId }),
+    });
+    const json = await res.json();
+    if (res.ok && json.success && json.data) {
+      setBranchState((prev) => ({
+        ...prev,
+        branches: json.data.branches || prev.branches,
+        activeBranchId: json.data.activeBranchId,
+        isAllBranches: Boolean(json.data.isAllBranches),
+        canViewAll: Boolean(json.data.canViewAll),
+        isCentral: Boolean(json.data.isCentral),
+      }));
+      setBranchVersion((v) => v + 1);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('dms_branch_sync', JSON.stringify({ branchId: json.data.activeBranchId, ts: Date.now() }));
+        } catch {
+          // Ignore storage quota errors
+        }
+        window.dispatchEvent(new CustomEvent('dms:branch-changed', { detail: { branchId: json.data.activeBranchId } }));
+      }
+      router.refresh();
+    }
+  }, [router]);
+
+  // Cross-tab branch synchronization listener (prevents stale tab context)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onStorage = (e) => {
+      if (e.key === 'dms_branch_sync') {
+        refreshBranches();
+        setBranchVersion((v) => v + 1);
+        router.refresh();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [refreshBranches, router]);
 
   // Load saved sidebar state
   useEffect(() => {
@@ -61,6 +146,7 @@ export function AppLayout({ children }) {
         if (data.success && data.data?.user) {
           if (isMounted) {
             setUser(data.data.user);
+            refreshBranches();
             setLoading(false);
           }
         } else {
@@ -91,8 +177,20 @@ export function AppLayout({ children }) {
     );
   }
 
+  const activeBranch =
+    branchState.branches.find((b) => Number(b.id) === Number(branchState.activeBranchId)) || null;
+
   return (
     <AuthUserContext.Provider value={user}>
+      <BranchContext.Provider
+        value={{
+          ...branchState,
+          activeBranch,
+          branchVersion,
+          switchBranch,
+          refreshBranches,
+        }}
+      >
       <div className="h-screen w-screen overflow-hidden bg-[#F3F8FA] dark:bg-[#0A192F] text-[#102746] dark:text-white relative selection:bg-[#087F8C] selection:text-white">
       {/* 1. FIXED SIDEBAR: Exact 256px (expanded) / 72px (collapsed) */}
       <Sidebar
@@ -116,11 +214,12 @@ export function AppLayout({ children }) {
           collapsed ? 'lg:ml-[72px]' : 'lg:ml-[256px]'
         }`}
       >
-        <div className="px-6 py-6 w-full max-w-[1750px] mx-auto min-h-[calc(100vh-66px)]">
+        <div key={`branch-${String(branchState.activeBranchId)}-${branchVersion}`} className="px-6 py-6 w-full max-w-[1750px] mx-auto min-h-[calc(100vh-66px)]">
           {children}
         </div>
       </main>
     </div>
+      </BranchContext.Provider>
     </AuthUserContext.Provider>
   );
 }

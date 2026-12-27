@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -18,11 +19,19 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
+    let whereClause = 'WHERE a.attendance_date = ?';
+    const params = [date];
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ' AND COALESCE(a.branch_id, e.branch_id) = ?';
+      params.push(branchCtx.activeBranchId);
+    }
+
     let total = null;
     if (isPaginated) {
       const [countRows] = await query(
-        `SELECT COUNT(*) as total FROM attendance WHERE attendance_date = ?`,
-        [date]
+        `SELECT COUNT(*) as total FROM attendance a JOIN employees e ON a.employee_id = e.id ${whereClause}`,
+        params
       );
       total = countRows?.total || 0;
     }
@@ -31,11 +40,11 @@ export async function GET(request) {
       SELECT a.*, e.employee_code, e.first_name, e.last_name, e.designation, e.department
       FROM attendance a
       JOIN employees e ON a.employee_id = e.id
-      WHERE a.attendance_date = ?
+      ${whereClause}
       ORDER BY a.clock_in ASC
     `;
 
-    const dataParams = [date];
+    const dataParams = [...params];
     if (isPaginated) {
       sql += ` LIMIT ? OFFSET ?`;
       dataParams.push(limit, offset);
@@ -44,7 +53,7 @@ export async function GET(request) {
     const attendance = await query(sql, dataParams);
     return apiSuccess(attendance, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -53,7 +62,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { employee_id, attendance_date, clock_in, clock_out, status, verification_method, notes } = await request.json();
+    const body = await request.json();
+    const { employee_id, attendance_date, clock_in, clock_out, status, verification_method, notes, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!employee_id || !attendance_date) {
       return apiError('Employee ID and date are required', 400);
@@ -68,13 +79,14 @@ export async function POST(request) {
 
     await query(
       `INSERT INTO attendance (
-        employee_id, attendance_date, clock_in, clock_out, total_hours, status, verification_method, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        employee_id, branch_id, attendance_date, clock_in, clock_out, total_hours, status, verification_method, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE 
-        clock_in = VALUES(clock_in), clock_out = VALUES(clock_out), total_hours = VALUES(total_hours),
+        branch_id = VALUES(branch_id), clock_in = VALUES(clock_in), clock_out = VALUES(clock_out), total_hours = VALUES(total_hours),
         status = VALUES(status), verification_method = VALUES(verification_method), notes = VALUES(notes)`,
       [
         employee_id,
+        targetBranchId,
         attendance_date,
         clock_in || null,
         clock_out || null,
@@ -87,6 +99,6 @@ export async function POST(request) {
 
     return apiSuccess(null, 'Attendance logged successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

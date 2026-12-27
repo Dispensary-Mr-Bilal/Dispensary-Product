@@ -72,7 +72,7 @@ export async function GET(request) {
     return apiSuccess(users, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Users GET error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -167,7 +167,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId }, 'User account created successfully', 201);
   } catch (err) {
     console.error('User create error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 

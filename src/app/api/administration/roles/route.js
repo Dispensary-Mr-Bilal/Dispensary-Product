@@ -32,7 +32,7 @@ export async function GET(request) {
     });
   } catch (err) {
     console.error('Role permissions GET error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -90,6 +90,6 @@ export async function PATCH(request) {
     return apiSuccess(null, 'Permissions updated successfully');
   } catch (err) {
     console.error('Role permissions PATCH error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

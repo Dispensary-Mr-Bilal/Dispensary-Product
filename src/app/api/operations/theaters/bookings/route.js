@@ -71,7 +71,7 @@ export async function GET(request) {
       return apiSuccess([]);
     }
     console.error('Fetch theater bookings error:', err);
-    return apiError('Failed to fetch theater bookings: ' + err.message, 500);
+    return apiError('Failed to fetch theater bookings: ' + err.message, err.status || 500);
   }
 }
 
@@ -161,7 +161,7 @@ export async function POST(request) {
     return apiSuccess({ id: res.insertId, bookingNumber }, 'Theater booking scheduled successfully', 201);
   } catch (err) {
     console.error('Create theater booking error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -217,6 +217,6 @@ export async function PATCH(request) {
     return apiSuccess({ id, status }, 'Booking status updated successfully');
   } catch (err) {
     console.error('Update theater booking error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

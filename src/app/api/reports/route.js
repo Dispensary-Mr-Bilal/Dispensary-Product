@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
+import { resolveReadBranchContext } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -33,11 +34,22 @@ export async function GET(request) {
   }
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
+    const branchFilterActive = !branchCtx.isAllBranches && Boolean(branchCtx.activeBranchId);
+    const branchId = branchCtx.activeBranchId;
+
     if (type === 'financial') {
       let invWhere = 'WHERE 1=1';
       let expWhere = 'WHERE status = "approved"';
       const invParams = [];
       const expParams = [];
+
+      if (branchFilterActive) {
+        invWhere += ' AND branch_id = ?';
+        expWhere += ' AND branch_id = ?';
+        invParams.push(branchId);
+        expParams.push(branchId);
+      }
 
       if (fromDate) {
         invWhere += ' AND DATE(created_at) >= ?';
@@ -87,7 +99,23 @@ export async function GET(request) {
         GROUP BY expense_category
       `, expParams);
 
+      const branchComparison = await query(`
+        SELECT b.id, b.name, b.code, b.status,
+               COUNT(DISTINCT i.id) AS invoice_count,
+               COUNT(DISTINCT i.patient_id) AS unique_patients,
+               COALESCE(SUM(i.grand_total), 0) AS total_billed,
+               COALESCE(SUM(i.paid_amount), 0) AS total_collected,
+               COALESCE(SUM(CASE WHEN i.benefit_type = 'employee_free_treatment' THEN i.benefit_amount ELSE 0 END), 0) AS free_benefit_waived
+        FROM branches b
+        LEFT JOIN invoices i ON i.branch_id = b.id
+          ${fromDate ? 'AND DATE(i.created_at) >= ?' : ''}
+          ${toDate ? 'AND DATE(i.created_at) <= ?' : ''}
+        GROUP BY b.id
+        ORDER BY b.id ASC
+      `, [fromDate, toDate].filter(Boolean));
+
       return apiSuccess({
+        branchScope: branchFilterActive ? branchId : 'ALL',
         totals: {
           totalBilled: parseFloat(invTotals?.total_billed || 0),
           totalCollected: parseFloat(invTotals?.total_collected || 0),
@@ -101,6 +129,7 @@ export async function GET(request) {
         collectionsByMethod,
         revenueByType,
         expensesByCategory,
+        branchComparison,
       });
     }
 
@@ -108,19 +137,21 @@ export async function GET(request) {
       const visitsByDoctor = await query(`
         SELECT d.full_name as doctor_name, d.specialty, COUNT(c.id) as visit_count
         FROM doctors d
-        LEFT JOIN consultations c ON d.id = c.doctor_id
+        LEFT JOIN consultations c ON d.id = c.doctor_id ${branchFilterActive ? 'AND c.branch_id = ?' : ''}
+        ${branchFilterActive ? 'WHERE d.branch_id = ?' : ''}
         GROUP BY d.id
         ORDER BY visit_count DESC
-      `);
+      `, branchFilterActive ? [branchId, branchId] : []);
 
       const topDiagnoses = await query(`
         SELECT diagnosis, COUNT(*) as frequency
         FROM consultations
         WHERE diagnosis IS NOT NULL AND diagnosis != ''
+        ${branchFilterActive ? 'AND branch_id = ?' : ''}
         GROUP BY diagnosis
         ORDER BY frequency DESC
         LIMIT 10
-      `);
+      `, branchFilterActive ? [branchId] : []);
 
       const queueWaitStats = await query(`
         SELECT 
@@ -130,10 +161,11 @@ export async function GET(request) {
           MAX(wait_time_minutes) as max_wait_time
         FROM queues
         WHERE status = 'completed'
+        ${branchFilterActive ? 'AND branch_id = ?' : ''}
         GROUP BY queue_date
         ORDER BY queue_date DESC
         LIMIT 14
-      `);
+      `, branchFilterActive ? [branchId] : []);
 
       return apiSuccess({ visitsByDoctor, topDiagnoses, queueWaitStats });
     }
@@ -147,10 +179,10 @@ export async function GET(request) {
           COALESCE(SUM(b.current_qty * b.selling_price), 0) as retail_value,
           COALESCE(SUM(b.current_qty * b.purchase_rate), 0) as cost_value
         FROM medicines m
-        LEFT JOIN medicine_batches b ON m.id = b.medicine_id AND b.status = 'available'
+        LEFT JOIN medicine_batches b ON m.id = b.medicine_id AND b.status = 'available' ${branchFilterActive ? 'AND b.branch_id = ?' : ''}
         GROUP BY m.id
         ORDER BY current_stock ASC
-      `);
+      `, branchFilterActive ? [branchId] : []);
 
       const recentMovements = await query(`
         SELECT sl.*, m.brand_name, b.batch_number, u.full_name as created_by_name
@@ -158,9 +190,10 @@ export async function GET(request) {
         JOIN medicines m ON sl.medicine_id = m.id
         JOIN medicine_batches b ON sl.batch_id = b.id
         LEFT JOIN users u ON sl.created_by = u.id
+        ${branchFilterActive ? 'WHERE sl.branch_id = ?' : ''}
         ORDER BY sl.id DESC
         LIMIT 30
-      `);
+      `, branchFilterActive ? [branchId] : []);
 
       return apiSuccess({ stockValuation, recentMovements });
     }
@@ -172,9 +205,11 @@ export async function GET(request) {
                SUM(CASE WHEN loi.flag = 'critical' THEN 1 ELSE 0 END) as critical_count
         FROM lab_test_catalog t
         LEFT JOIN lab_order_items loi ON t.id = loi.test_id
+        LEFT JOIN lab_orders lo ON loi.lab_order_id = lo.id
+        ${branchFilterActive ? 'WHERE lo.branch_id = ?' : ''}
         GROUP BY t.id
         ORDER BY total_tests_ordered DESC
-      `);
+      `, branchFilterActive ? [branchId] : []);
 
       return apiSuccess({ testVolumes });
     }
@@ -182,6 +217,6 @@ export async function GET(request) {
     return apiError('Invalid report type', 400);
   } catch (err) {
     console.error('Report error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

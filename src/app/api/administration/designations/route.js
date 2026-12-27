@@ -24,7 +24,7 @@ export async function GET() {
     return apiSuccess(rows);
   } catch (err) {
     console.error('Designations GET error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -53,7 +53,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId }, 'Designation created successfully', 201);
   } catch (err) {
     console.error('Designation create error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -80,6 +80,6 @@ export async function PATCH(request) {
     return apiSuccess(null, 'Designation updated successfully');
   } catch (err) {
     console.error('Designation update error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

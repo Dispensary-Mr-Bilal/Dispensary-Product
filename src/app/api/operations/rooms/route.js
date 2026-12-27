@@ -46,7 +46,7 @@ export async function GET(request) {
       return apiSuccess([]);
     }
     console.error('Fetch rooms error:', err);
-    return apiError('Failed to fetch rooms: ' + err.message, 500);
+    return apiError('Failed to fetch rooms: ' + err.message, err.status || 500);
   }
 }
 
@@ -93,7 +93,7 @@ export async function POST(request) {
     return apiSuccess({ id: res.insertId, room_number }, 'Room created successfully', 201);
   } catch (err) {
     console.error('Create room error:', err);
-    return apiError('Failed to create room: ' + err.message, 400);
+    return apiError('Failed to create room: ' + err.message, err.status || 400);
   }
 }
 
@@ -138,7 +138,7 @@ export async function PATCH(request) {
     return apiSuccess({ id }, 'Room updated successfully');
   } catch (err) {
     console.error('Update room error:', err);
-    return apiError('Failed to update room: ' + err.message, 400);
+    return apiError('Failed to update room: ' + err.message, err.status || 400);
   }
 }
 
@@ -185,6 +185,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete room due to existing clinical or bed references. Deactivate it instead.', 409);
     }
-    return apiError('Failed to delete room: ' + err.message, 500);
+    return apiError('Failed to delete room: ' + err.message, err.status || 500);
   }
 }

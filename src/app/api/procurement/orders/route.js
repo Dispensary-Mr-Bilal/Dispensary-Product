@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { generatePONumber, attachChildrenBatch } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId, getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,8 +22,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND po.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (status) {
       whereClause += ` AND po.status = ?`;
@@ -72,7 +79,7 @@ export async function GET(request) {
 
     return apiSuccess(orders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -81,7 +88,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { supplier_id, order_date, expected_date, items, tax_amount } = await request.json();
+    const body = await request.json();
+    const { supplier_id, order_date, expected_date, items, tax_amount, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!supplier_id || !items || !Array.isArray(items) || items.length === 0) {
       return apiError('Supplier ID and items are required', 400);
@@ -99,9 +108,9 @@ export async function POST(request) {
 
       const [poRes] = await conn.query(
         `INSERT INTO purchase_orders (
-          po_number, supplier_id, order_date, expected_date, subtotal, tax_amount, grand_total, status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
-        [poNumber, supplier_id, order_date || new Date().toISOString().split('T')[0], expected_date || null, subtotal, tax, grandTotal, user.id]
+          po_number, supplier_id, branch_id, order_date, expected_date, subtotal, tax_amount, grand_total, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
+        [poNumber, supplier_id, targetBranchId, order_date || new Date().toISOString().split('T')[0], expected_date || null, subtotal, tax, grandTotal, user.id]
       );
       const poId = poRes.insertId;
 
@@ -128,7 +137,7 @@ export async function POST(request) {
 
     return apiSuccess(result, 'Purchase order generated successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -139,10 +148,11 @@ export async function PATCH(request) {
   try {
     const { id, status } = await request.json();
 
-    const existing = await query(`SELECT id, created_by FROM purchase_orders WHERE id = ?`, [id]);
+    const existing = await query(`SELECT id, created_by, branch_id FROM purchase_orders WHERE id = ?`, [id]);
     if (!existing || existing.length === 0) {
       return apiError('Purchase order not found', 404);
     }
+    assertRecordBranchAccess(await getUserBranchScope(user), existing[0].branch_id);
 
     // Separation of duties: Creator cannot approve their own purchase order (applies to ALL roles including SuperAdmin)
     if (existing[0].created_by === user.id) {
@@ -156,6 +166,6 @@ export async function PATCH(request) {
 
     return apiSuccess(null, `Purchase order status updated to ${status}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

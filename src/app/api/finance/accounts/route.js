@@ -20,7 +20,7 @@ export async function GET(request) {
     );
     return apiSuccess(accounts);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -52,7 +52,7 @@ export async function POST(request) {
 
     return apiSuccess({ id: result.insertId }, 'Account created successfully', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -101,7 +101,7 @@ export async function PATCH(request) {
 
     return apiSuccess({ id, account_name: account_name ?? account.account_name }, 'Account updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -183,6 +183,6 @@ export async function DELETE(request) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete ledger account due to linked accounting records. Deactivate the account instead.', 409);
     }
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

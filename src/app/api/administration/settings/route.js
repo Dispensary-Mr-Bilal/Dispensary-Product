@@ -37,7 +37,7 @@ export async function GET(request) {
       if (!settingsMap.base_currency) settingsMap.base_currency = 'PKR';
       return apiSuccess({ settings: settingsMap });
     } catch (err) {
-      return apiError(err.message, 500);
+      return apiError(err.message, err.status || 500);
     }
   }
 
@@ -54,7 +54,7 @@ export async function GET(request) {
     if (!settingsMap.base_currency) settingsMap.base_currency = 'PKR';
     return apiSuccess({ settings: settingsMap, raw: settings });
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -88,6 +88,6 @@ export async function POST(request) {
 
     return apiSuccess(null, 'System settings updated successfully');
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -85,7 +85,7 @@ export async function POST(request) {
       try { await connection.rollback(); } catch {}
     }
     console.error('Reset password error:', err);
-    return apiError('Password reset failed: ' + err.message, 500);
+    return apiError('Password reset failed: ' + err.message, err.status || 500);
   } finally {
     if (connection) connection.release();
   }

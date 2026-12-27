@@ -8,6 +8,7 @@ import { generatePrescriptionNumber, generateLabOrderNumber, generateInvoiceNumb
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { attachBenefitsToRows, calculateBenefitInvoiceTotals } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND c.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (patientId) {
       whereClause += ` AND c.patient_id = ?`;
@@ -77,7 +84,7 @@ export async function GET(request) {
     return apiSuccess(enrichedConsultations, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch consultations error:', err);
-    return apiError('Failed to fetch consultations: ' + err.message, 500);
+    return apiError('Failed to fetch consultations: ' + err.message, err.status || 500);
   }
 }
 
@@ -94,6 +101,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = ConsultationSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const today = new Date().toISOString().split('T')[0];
 
@@ -110,17 +118,18 @@ export async function POST(request) {
       // 2. Insert Consultation Record
       const [cnsResult] = await conn.query(
         `INSERT INTO consultations (
-          consultation_number, patient_id, doctor_id, appointment_id, queue_id,
+          consultation_number, patient_id, doctor_id, appointment_id, queue_id, branch_id,
           visit_date, chief_complaint, clinical_notes, diagnosis,
           bp, pulse, temperature, weight, height, spo2,
           follow_up_date, follow_up_instructions, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')`,
         [
           consultationNumber,
           validated.patient_id,
           validated.doctor_id,
           validated.appointment_id || null,
           validated.queue_id || null,
+          branchId,
           today,
           validated.chief_complaint,
           validated.clinical_notes || null,
@@ -144,9 +153,9 @@ export async function POST(request) {
         prescriptionNumber = await generatePrescriptionNumber();
         const [rxResult] = await conn.query(
           `INSERT INTO prescriptions (
-            prescription_number, consultation_id, patient_id, doctor_id, instructions, status
-          ) VALUES (?, ?, ?, ?, ?, 'pending')`,
-          [prescriptionNumber, consultationId, validated.patient_id, validated.doctor_id, validated.follow_up_instructions || null]
+            prescription_number, consultation_id, patient_id, doctor_id, branch_id, instructions, status
+          ) VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+          [prescriptionNumber, consultationId, validated.patient_id, validated.doctor_id, branchId, validated.follow_up_instructions || null]
         );
         prescriptionId = rxResult.insertId;
 
@@ -184,9 +193,9 @@ export async function POST(request) {
 
         const [labResult] = await conn.query(
           `INSERT INTO lab_orders (
-            order_number, patient_id, doctor_id, consultation_id, order_date, priority, status, total_amount, paid_amount
-          ) VALUES (?, ?, ?, ?, ?, 'routine', 'requested', ?, 0.00)`,
-          [labOrderNumber, validated.patient_id, validated.doctor_id, consultationId, today, totalLabAmount]
+            order_number, patient_id, doctor_id, consultation_id, branch_id, order_date, priority, status, total_amount, paid_amount
+          ) VALUES (?, ?, ?, ?, ?, ?, 'routine', 'requested', ?, 0.00)`,
+          [labOrderNumber, validated.patient_id, validated.doctor_id, consultationId, branchId, today, totalLabAmount]
         );
         labOrderId = labResult.insertId;
 
@@ -212,14 +221,15 @@ export async function POST(request) {
 
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
-          invoice_number, patient_id, invoice_type, reference_id,
+          invoice_number, patient_id, branch_id, invoice_type, reference_id,
           subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
           tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'consultation', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, 'consultation', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           validated.patient_id,
+          branchId,
           consultationNumber,
           benefitPlan.subtotal,
           benefitPlan.discountAmount,
@@ -284,6 +294,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Consultation recorded, prescription & invoice generated successfully', 201);
   } catch (err) {
     console.error('Consultation creation error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

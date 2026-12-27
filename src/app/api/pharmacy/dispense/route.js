@@ -7,6 +7,7 @@ import { generateInvoiceNumber } from '@/lib/utilities';
 import { postJournalEntry, postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { calculateBenefitInvoiceTotals } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -17,27 +18,36 @@ export async function GET(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get('limit') || '50', 10);
 
+    let where = "WHERE sl.transaction_type = 'sale_dispense'";
+    const params = [];
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      where += ' AND sl.branch_id = ?';
+      params.push(branchCtx.activeBranchId);
+    }
+
     const dispenses = await query(
-      `SELECT sl.id, sl.created_at, sl.medicine_id, m.brand_name, m.generic_name,
-              b.batch_number, sl.quantity_change, sl.unit_rate, sl.total_amount, sl.remarks,
+      `SELECT sl.id, sl.created_at, sl.medicine_id, sl.branch_id, br.name AS branch_name,
+              m.brand_name, m.generic_name, b.batch_number, sl.quantity_change, sl.unit_rate, sl.total_amount, sl.remarks,
               u.username as dispensed_by
        FROM stock_ledger sl
        JOIN medicines m ON sl.medicine_id = m.id
        LEFT JOIN medicine_batches b ON sl.batch_id = b.id
+       LEFT JOIN branches br ON sl.branch_id = br.id
        LEFT JOIN users u ON sl.created_by = u.id
-       WHERE sl.transaction_type = 'sale_dispense'
+       ${where}
        ORDER BY sl.id DESC
        LIMIT ?`,
-      [limit]
+      [...params, limit]
     );
 
     return apiSuccess(dispenses);
   } catch (err) {
     console.error('Fetch dispense history error:', err);
-    return apiError('Failed to fetch dispense history: ' + err.message, 500);
+    return apiError('Failed to fetch dispense history: ' + err.message, err.status || 500);
   }
 }
 
@@ -48,6 +58,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = DispenseSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const today = new Date().toISOString().split('T')[0];
 
@@ -71,6 +82,13 @@ export async function POST(request) {
         }
 
         const batch = batchRows[0];
+
+        // Prevent dispensing stock belonging to another branch without an authorized transfer
+        if (batch.branch_id && Number(batch.branch_id) !== Number(branchId)) {
+          throw new Error(
+            `Cross-branch dispensing blocked: ${batch.brand_name} (Batch ${batch.batch_number}) belongs to Branch #${batch.branch_id}, not active Branch #${branchId}. Transfer stock first.`
+          );
+        }
 
         // Check if expired
         if (new Date(batch.expiry_date) < new Date(today)) {
@@ -102,12 +120,13 @@ export async function POST(request) {
 
         await conn.query(
           `INSERT INTO stock_ledger (
-            medicine_id, batch_id, transaction_type, reference_type, reference_id,
+            medicine_id, batch_id, branch_id, transaction_type, reference_type, reference_id,
             quantity_change, previous_balance, new_balance, unit_rate, total_amount, remarks, created_by
-          ) VALUES (?, ?, 'sale_dispense', 'pharmacy_dispense', ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, 'sale_dispense', 'pharmacy_dispense', ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             item.medicine_id,
             item.batch_id,
+            branchId,
             validated.prescription_id ? `RX-${validated.prescription_id}` : 'Counter Sale',
             -item.quantity,
             prevBalance,
@@ -148,14 +167,15 @@ export async function POST(request) {
 
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
-          invoice_number, patient_id, invoice_type, reference_id,
+          invoice_number, patient_id, branch_id, invoice_type, reference_id,
           subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
           tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'pharmacy', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, 'pharmacy', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           validated.patient_id,
+          branchId,
           validated.prescription_id ? `RX-${validated.prescription_id}` : 'Counter Sale',
           benefitPlan.subtotal,
           benefitPlan.discountAmount,
@@ -245,6 +265,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Medicines dispensed and invoice generated successfully', 201);
   } catch (err) {
     console.error('Dispensing error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

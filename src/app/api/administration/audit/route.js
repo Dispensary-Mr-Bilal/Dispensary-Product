@@ -51,6 +51,6 @@ export async function GET(request) {
     const logs = await query(sql, dataParams);
     return apiSuccess(logs, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }

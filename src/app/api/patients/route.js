@@ -7,6 +7,7 @@ import { PatientSchema } from '@/lib/validation';
 import { generateMRN } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { attachBenefitsToRows, upsertPatientBenefit } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export async function GET(request) {
       );
       return apiSuccess({ employees });
     } catch (err) {
-      return apiError('Failed to fetch eligible employees: ' + err.message, 500);
+      return apiError('Failed to fetch eligible employees: ' + err.message, err.status || 500);
     }
   }
 
@@ -47,13 +48,26 @@ export async function GET(request) {
   const patientTypeFilter = (searchParams.get('patientType') || '').trim().toLowerCase();
   const dateFrom = (searchParams.get('dateFrom') || '').trim();
   const dateTo = (searchParams.get('dateTo') || '').trim();
+  const branchParam = (searchParams.get('branchId') || '').trim();
   const page = parseInt(searchParams.get('page') || '1', 10);
   const limit = parseInt(searchParams.get('limit') || '20', 10);
   const offset = (page - 1) * limit;
 
   try {
+    // Global Patient Registry: all authorized users can search across branches to avoid duplicate MRNs,
+    // while central users can filter by a specific registration branch if requested.
+    let branchCtx = null;
+    if (branchParam && branchParam.toUpperCase() !== 'ALL') {
+      branchCtx = await resolveReadBranchContext(request, user);
+    }
+
     let whereClause = 'WHERE p.is_active = 1';
     const params = [];
+
+    if (branchCtx && !branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND p.registration_branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (search) {
       whereClause += ` AND (p.mrn LIKE ? OR p.first_name LIKE ? OR p.last_name LIKE ? OR CONCAT(p.first_name, ' ', p.last_name) LIKE ? OR p.phone LIKE ? OR p.cnic LIKE ?)`;
@@ -78,7 +92,7 @@ export async function GET(request) {
       AND (peb.effective_to IS NULL OR peb.effective_to >= CURDATE())
     )`;
 
-    const baseJoin = `LEFT JOIN patient_employee_benefits peb ON peb.patient_id = p.id LEFT JOIN employees e ON peb.employee_id = e.id`;
+    const baseJoin = `LEFT JOIN patient_employee_benefits peb ON peb.patient_id = p.id LEFT JOIN employees e ON peb.employee_id = e.id LEFT JOIN branches rb ON p.registration_branch_id = rb.id`;
 
     if (patientTypeFilter === 'free') {
       whereClause += ` AND ${activeBenefitCond}`;
@@ -129,7 +143,7 @@ export async function GET(request) {
     );
 
     const patients = await query(
-      `SELECT p.id, p.mrn, p.first_name, p.last_name, p.gender, p.dob, p.phone, p.cnic, p.email, p.blood_group, p.city, p.allergies, p.patient_type, p.patient_category, p.created_at
+      `SELECT p.id, p.mrn, p.first_name, p.last_name, p.gender, p.dob, p.phone, p.cnic, p.email, p.blood_group, p.city, p.allergies, p.patient_type, p.patient_category, p.registration_branch_id, rb.name AS registration_branch_name, rb.code AS registration_branch_code, p.created_at
        FROM patients p ${baseJoin} ${whereClause}
        ORDER BY p.id DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
@@ -167,7 +181,7 @@ export async function GET(request) {
     });
   } catch (err) {
     console.error('Fetch patients error:', err);
-    return apiError('Failed to fetch patients: ' + err.message, 500);
+    return apiError('Failed to fetch patients: ' + err.message, err.status || 500);
   }
 }
 
@@ -194,6 +208,7 @@ export async function POST(request) {
     }
 
     const mrn = await generateMRN();
+    const registrationBranchId = await resolveWriteBranchId(request, user, body.branch_id || body.registration_branch_id);
     const isBenefitCategory = validated.patient_category === 'clinic_employee' || validated.patient_category === 'employee_family';
     if (validated.patient_type === 'free' && !isBenefitCategory) {
       return apiError('Free patient type requires selecting an authorized Employee (Free) or Employee Family Member (Free) category linked to an active employee.', 400);
@@ -207,8 +222,8 @@ export async function POST(request) {
           address, city, blood_group, marital_status, guardian_name, guardian_phone,
           emergency_contact_name, emergency_contact_phone, referral_source,
           patient_type, patient_category,
-          allergies, chronic_conditions, notes, consent_agreed, is_active, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+          allergies, chronic_conditions, notes, consent_agreed, is_active, created_by, registration_branch_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         [
           mrn,
           validated.first_name,
@@ -234,6 +249,7 @@ export async function POST(request) {
           validated.notes || null,
           validated.consent_agreed ? 1 : 0,
           user.id,
+          registrationBranchId,
         ]
       );
 

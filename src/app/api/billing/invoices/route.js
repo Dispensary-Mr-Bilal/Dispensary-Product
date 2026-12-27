@@ -7,6 +7,7 @@ import { postInvoiceAccrualJournal, round2 } from '@/lib/accounting';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { attachBenefitsToRows, calculateBenefitInvoiceTotals } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -24,9 +25,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
 
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND i.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
     if (status) {
       whereClause += ` AND i.payment_status = ?`;
       params.push(status);
@@ -73,7 +79,7 @@ export async function GET(request) {
     return apiSuccess(enrichedInvoices, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch invoices error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -82,7 +88,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { patient_id, invoice_type, items, discount_amount, tax_amount, tax_code_id, due_date, is_finalized = true, notes } = await request.json();
+    const body = await request.json();
+    const { patient_id, invoice_type, items, discount_amount, tax_amount, tax_code_id, due_date, is_finalized = true, notes } = body;
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     if (!patient_id || !items || !Array.isArray(items) || items.length === 0) {
       return apiError('Patient ID and at least one billable item are required', 400);
@@ -146,14 +154,15 @@ export async function POST(request) {
           try {
             const [invRes] = await conn.query(
               `INSERT INTO invoices (
-                invoice_number, patient_id, invoice_type, reference_id,
+                invoice_number, patient_id, branch_id, invoice_type, reference_id,
                 subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
                 tax_amount, tax_code_id, grand_total, paid_amount, balance_amount,
                 payment_status, due_date, is_finalized, cashier_id, notes
-              ) VALUES (?, ?, ?, 'Direct POS', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, ?)`,
+              ) VALUES (?, ?, ?, ?, 'Direct POS', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.00, ?, ?, ?, ?, ?, ?)`,
               [
                 invoiceNumber,
                 patient_id,
+                branchId,
                 invoice_type || 'procedure',
                 subtotal,
                 finalDiscount,
@@ -200,6 +209,7 @@ export async function POST(request) {
             accrualJournal = await postInvoiceAccrualJournal(conn, {
               invoiceId,
               invoiceNumber,
+              branchId,
               invoiceType: invoice_type || 'procedure',
               items,
               discountAmount: finalDiscount,
@@ -243,6 +253,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Invoice created successfully', 201);
   } catch (err) {
     console.error('Create invoice error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

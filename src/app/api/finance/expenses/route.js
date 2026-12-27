@@ -6,6 +6,7 @@ import { ExpenseSchema } from '@/lib/validation';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +22,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
 
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND e.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
     if (category) {
       whereClause += ` AND e.expense_category = ?`;
       params.push(category);
@@ -60,7 +66,7 @@ export async function GET(request) {
     const expenses = await query(sql, dataParams);
     return apiSuccess(expenses, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -71,6 +77,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = ExpenseSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const today = new Date().toISOString().split('T')[0];
 
@@ -86,8 +93,8 @@ export async function POST(request) {
 
       const [expRes] = await conn.query(
         `INSERT INTO expenses (
-          expense_number, expense_category, payee, amount, payment_method, account_id, description, status, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
+          expense_number, expense_category, payee, amount, payment_method, account_id, branch_id, description, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?)`,
         [
           expenseNumber,
           validated.expense_category,
@@ -95,6 +102,7 @@ export async function POST(request) {
           validated.amount,
           validated.payment_method,
           validated.account_id,
+          branchId,
           validated.description || null,
           user.id,
         ]
@@ -111,6 +119,7 @@ export async function POST(request) {
         entryDate: today,
         referenceType: 'expense',
         referenceId: expenseNumber,
+        branchId,
         narration: `Expense payout to ${validated.payee} for ${validated.expense_category}`,
         createdBy: user.id,
         lines: [
@@ -144,6 +153,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Expense recorded and journal posted successfully', 201);
   } catch (err) {
     console.error('Create expense error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

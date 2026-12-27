@@ -70,7 +70,7 @@ export async function GET(request) {
     const result = advances.map((a) => ({ ...a, refunds: refundsByAdv.get(a.id) || [] }));
     return apiSuccess(result, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError('Failed to fetch patient advances: ' + err.message, 500);
+    return apiError('Failed to fetch patient advances: ' + err.message, err.status || 500);
   }
 }
 
@@ -268,6 +268,6 @@ export async function POST(request) {
 
     return apiError('Invalid action', 400);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

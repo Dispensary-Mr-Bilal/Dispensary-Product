@@ -5,6 +5,7 @@ import { normalizeRole } from '@/lib/permissions-config';
 import { apiSuccess, apiError } from '@/lib/security';
 import { DoctorSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -22,6 +23,7 @@ export async function GET(request, { params }) {
     if (rows.length === 0) return apiError('Doctor not found', 404);
 
     const doctor = rows[0];
+    assertRecordBranchAccess(await getUserBranchScope(user), doctor.branch_id);
     doctor.rosters = await query(
       `SELECT * FROM doctor_rosters WHERE doctor_id = ? ORDER BY FIELD(day_of_week, 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')`,
       [doctorId]
@@ -29,7 +31,7 @@ export async function GET(request, { params }) {
 
     return apiSuccess(doctor);
   } catch (err) {
-    return apiError('Failed to fetch doctor: ' + err.message, 500);
+    return apiError('Failed to fetch doctor: ' + err.message, err.status || 500);
   }
 }
 
@@ -42,8 +44,9 @@ export async function PUT(request, { params }) {
   if (!doctorId) return apiError('Invalid doctor ID', 400);
 
   try {
-    const targetDoc = await query(`SELECT id, user_id, full_name, is_active FROM doctors WHERE id = ? LIMIT 1`, [doctorId]);
+    const targetDoc = await query(`SELECT id, user_id, branch_id, full_name, is_active FROM doctors WHERE id = ? LIMIT 1`, [doctorId]);
     if (!targetDoc || targetDoc.length === 0) return apiError('Doctor not found', 404);
+    assertRecordBranchAccess(await getUserBranchScope(user), targetDoc[0].branch_id);
 
     const normRole = normalizeRole(user.role);
     // Physician self-profile check
@@ -111,7 +114,7 @@ export async function PUT(request, { params }) {
       : 'Doctor profile updated successfully'
     );
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -131,9 +134,10 @@ export async function DELETE(request, { params }) {
   let connection = null;
   try {
     // 1. Fetch target doctor
-    const docRows = await query(`SELECT id, full_name, doctor_code FROM doctors WHERE id = ? LIMIT 1`, [doctorId]);
+    const docRows = await query(`SELECT id, branch_id, full_name, doctor_code FROM doctors WHERE id = ? LIMIT 1`, [doctorId]);
     if (!docRows || docRows.length === 0) return apiError('Doctor not found', 404);
     const doctor = docRows[0];
+    assertRecordBranchAccess(await getUserBranchScope(user), doctor.branch_id);
 
     // 2. Comprehensive relational dependency checks
     const dependencyChecks = [
@@ -210,7 +214,7 @@ export async function DELETE(request, { params }) {
       try { await connection.rollback(); } catch {}
     }
     console.error('Doctor permanent delete error:', err);
-    return apiError('Failed to delete doctor: ' + err.message, 500);
+    return apiError('Failed to delete doctor: ' + err.message, err.status || 500);
   } finally {
     if (connection) connection.release();
   }

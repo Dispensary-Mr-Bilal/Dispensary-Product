@@ -16,7 +16,7 @@ export async function GET() {
     const openings = await query(`SELECT * FROM opening_balances ORDER BY id DESC LIMIT 100`);
     return apiSuccess({ periods, openings });
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -74,7 +74,7 @@ export async function POST(request) {
     );
     return apiSuccess({ id: ins.insertId, period_name, status: 'open' }, 'Financial period created', 201);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -95,6 +95,6 @@ export async function PATCH(request) {
     await logAudit({ userId: user.id, userName: user.username, action: `PERIOD_${action.toUpperCase()}`, module: 'finance', recordId: id });
     return apiSuccess({ id, status: newStatus }, `Financial period ${newStatus}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

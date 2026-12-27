@@ -3,6 +3,7 @@ import { query } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
+import { getUserBranchScope, assertRecordBranchAccess } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,7 @@ export async function GET(request, { params }) {
     if (rows.length === 0) return apiError('Lab order not found', 404);
 
     const order = rows[0];
+    assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
     order.items = await query(
       `SELECT loi.*, t.test_name, t.test_code, t.category, t.sample_type
        FROM lab_order_items loi
@@ -41,7 +43,7 @@ export async function GET(request, { params }) {
 
     return apiSuccess(order);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -60,6 +62,7 @@ export async function PATCH(request, { params }) {
     if (action === 'collect_sample') {
       const { authorized, user } = await authorize('laboratory', 'edit');
       if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+      assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
 
       const d = new Date();
       const sampleId = `SMP-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-${String(orderId).padStart(4, '0')}`;
@@ -88,6 +91,7 @@ export async function PATCH(request, { params }) {
     if (action === 'enter_results') {
       const { authorized, user } = await authorize('laboratory', 'edit');
       if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+      assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
 
       // Section 8 & 10: Verified or released results are immutable and cannot be overwritten
       if (order.status === 'verified' || order.status === 'released') {
@@ -124,6 +128,7 @@ export async function PATCH(request, { params }) {
     if (action === 'verify') {
       const { authorized, user } = await authorize('laboratory', 'verify');
       if (!authorized) return apiError('Verification authority required: Only an authorized LabVerifier/Pathologist can verify lab results', 403);
+      assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
 
       await query(
         `UPDATE lab_order_items SET verified_by = ?, verified_at = NOW() WHERE lab_order_id = ?`,
@@ -145,6 +150,7 @@ export async function PATCH(request, { params }) {
     if (action === 'release') {
       const { authorized, user } = await authorize('laboratory', 'release');
       if (!authorized) return apiError('Release authority required: Only an authorized LabVerifier/Pathologist can release diagnostic reports', 403);
+      assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
 
       await query(
         `UPDATE lab_order_items SET released_by = ?, released_at = NOW() WHERE lab_order_id = ?`,
@@ -166,6 +172,7 @@ export async function PATCH(request, { params }) {
     if (action === 'reject') {
       const { authorized, user } = await authorize('laboratory', 'edit');
       if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+      assertRecordBranchAccess(await getUserBranchScope(user), order.branch_id);
 
       const { rejection_reason } = body;
       await query(
@@ -188,6 +195,6 @@ export async function PATCH(request, { params }) {
     return apiError('Invalid lab action', 400);
   } catch (err) {
     console.error('Lab order action error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

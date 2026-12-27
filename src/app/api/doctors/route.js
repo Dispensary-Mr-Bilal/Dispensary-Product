@@ -4,6 +4,7 @@ import { authorize } from '@/lib/authorization';
 import { apiSuccess, apiError } from '@/lib/security';
 import { DoctorSchema } from '@/lib/validation';
 import { logAudit } from '@/lib/audit';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,16 +22,23 @@ export async function GET(request) {
   const search = searchParams.get('search') || '';
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let sql = `
-      SELECT d.*, 
+      SELECT d.*, b.name AS branch_name, b.code AS branch_code,
              COUNT(DISTINCT c.id) as total_consultations,
              COUNT(DISTINCT a.id) as total_appointments
       FROM doctors d
+      LEFT JOIN branches b ON d.branch_id = b.id
       LEFT JOIN consultations c ON d.id = c.doctor_id
       LEFT JOIN appointments a ON d.id = a.doctor_id
       WHERE 1=1
     `;
     const params = [];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      sql += ` AND d.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (department) {
       sql += ` AND d.department = ?`;
@@ -69,7 +77,7 @@ export async function GET(request) {
     return apiSuccess(doctors);
   } catch (err) {
     console.error('Fetch doctors error:', err);
-    return apiError('Failed to fetch doctors: ' + err.message, 500);
+    return apiError('Failed to fetch doctors: ' + err.message, err.status || 500);
   }
 }
 
@@ -80,6 +88,7 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const validated = DoctorSchema.parse(body);
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     const [countRows] = await query(`SELECT COUNT(*) as count FROM doctors`);
     const count = (countRows?.count || 0) + 1;
@@ -87,11 +96,12 @@ export async function POST(request) {
 
     const result = await query(
       `INSERT INTO doctors (
-        doctor_code, full_name, qualification, department, specialty,
+        doctor_code, branch_id, full_name, qualification, department, specialty,
         consultation_fee, room_number, phone, email, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         doctorCode,
+        branchId,
         validated.full_name,
         validated.qualification,
         validated.department,
@@ -138,6 +148,6 @@ export async function POST(request) {
     return apiSuccess({ id: doctorId, doctorCode }, 'Doctor created successfully', 201);
   } catch (err) {
     console.error('Create doctor error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

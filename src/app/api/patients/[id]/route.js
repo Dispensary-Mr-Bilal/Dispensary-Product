@@ -144,7 +144,7 @@ export async function GET(request, { params }) {
     });
   } catch (err) {
     console.error('Fetch patient details error:', err);
-    return apiError('Failed to fetch patient record: ' + err.message, 500);
+    return apiError('Failed to fetch patient record: ' + err.message, err.status || 500);
   }
 }
 
@@ -317,7 +317,7 @@ export async function PUT(request, { params }) {
     return apiSuccess({ benefit: updatedBenefit }, 'Patient record updated successfully');
   } catch (err) {
     console.error('Update patient error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -395,6 +395,6 @@ export async function DELETE(request, { params }) {
     if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
       return apiError('Cannot permanently delete patient because linked clinical or financial records exist. Deactivate the patient record instead.', 409);
     }
-    return apiError('Failed to delete patient: ' + err.message, 500);
+    return apiError('Failed to delete patient: ' + err.message, err.status || 500);
   }
 }

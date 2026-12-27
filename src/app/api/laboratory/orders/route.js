@@ -6,6 +6,7 @@ import { generateLabOrderNumber, generateInvoiceNumber, attachChildrenBatch } fr
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
 import { calculateBenefitInvoiceTotals, attachBenefitsToRows } from '@/lib/benefits';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -23,9 +24,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE 1=1';
     const params = [];
 
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND lo.branch_id = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
     if (status) {
       whereClause += ` AND lo.status = ?`;
       params.push(status);
@@ -86,7 +92,7 @@ export async function GET(request) {
     return apiSuccess(enrichedOrders, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Fetch lab orders error:', err);
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -95,7 +101,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { patient_id, doctor_id, test_ids, priority } = await request.json();
+    const body = await request.json();
+    const { patient_id, doctor_id, test_ids, priority } = body;
+    const branchId = await resolveWriteBranchId(request, user, body.branch_id);
 
     if (!patient_id || !test_ids || !Array.isArray(test_ids) || test_ids.length === 0) {
       return apiError('Patient ID and at least one lab test are required', 400);
@@ -114,9 +122,9 @@ export async function POST(request) {
 
       const [orderRes] = await conn.query(
         `INSERT INTO lab_orders (
-          order_number, patient_id, doctor_id, order_date, priority, status, total_amount, paid_amount, created_by
-        ) VALUES (?, ?, ?, ?, ?, 'requested', ?, 0.00, ?)`,
-        [orderNumber, patient_id, doctor_id || null, today, priority || 'routine', totalAmount, user.id]
+          order_number, patient_id, doctor_id, branch_id, order_date, priority, status, total_amount, paid_amount, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, 'requested', ?, 0.00, ?)`,
+        [orderNumber, patient_id, doctor_id || null, branchId, today, priority || 'routine', totalAmount, user.id]
       );
       const orderId = orderRes.insertId;
 
@@ -138,14 +146,15 @@ export async function POST(request) {
 
       const [invResult] = await conn.query(
         `INSERT INTO invoices (
-          invoice_number, patient_id, invoice_type, reference_id,
+          invoice_number, patient_id, branch_id, invoice_type, reference_id,
           subtotal, discount_amount, benefit_type, benefit_employee_id, benefit_relationship, benefit_amount,
           tax_amount, grand_total, paid_amount, balance_amount,
           payment_status, notes
-        ) VALUES (?, ?, 'laboratory', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, 'laboratory', ?, ?, ?, ?, ?, ?, ?, 0.00, ?, 0.00, ?, ?, ?)`,
         [
           invoiceNumber,
           patient_id,
+          branchId,
           orderNumber,
           benefitPlan.subtotal,
           benefitPlan.discountAmount,
@@ -193,6 +202,6 @@ export async function POST(request) {
     return apiSuccess(result, 'Laboratory order created and invoiced successfully', 201);
   } catch (err) {
     console.error('Create lab order error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/security';
 import { postJournalEntry } from '@/lib/utilities';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { resolveReadBranchContext, resolveWriteBranchId } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +21,14 @@ export async function GET(request) {
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const branchCtx = await resolveReadBranchContext(request, user);
     let whereClause = 'WHERE p.year = ?';
     const params = [year];
+
+    if (!branchCtx.isAllBranches && branchCtx.activeBranchId) {
+      whereClause += ` AND COALESCE(p.branch_id, e.branch_id) = ?`;
+      params.push(branchCtx.activeBranchId);
+    }
 
     if (month) {
       whereClause += ` AND p.month = ?`;
@@ -56,7 +63,7 @@ export async function GET(request) {
     const records = await query(sql, dataParams);
     return apiSuccess(records, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
-    return apiError(err.message, 500);
+    return apiError(err.message, err.status || 500);
   }
 }
 
@@ -65,7 +72,9 @@ export async function POST(request) {
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
 
   try {
-    const { month, year, records } = await request.json();
+    const body = await request.json();
+    const { month, year, records, branch_id } = body;
+    const targetBranchId = await resolveWriteBranchId(request, user, branch_id);
 
     if (!month || !year) {
       return apiError('Month and year are required', 400);
@@ -93,12 +102,12 @@ export async function POST(request) {
 
       await query(
         `INSERT INTO payrolls (
-          payroll_number, employee_id, month, year, basic_salary, allowances, deductions, net_salary, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+          payroll_number, employee_id, branch_id, month, year, basic_salary, allowances, deductions, net_salary, status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         ON DUPLICATE KEY UPDATE 
-          basic_salary = VALUES(basic_salary), allowances = VALUES(allowances), deductions = VALUES(deductions),
+          branch_id = VALUES(branch_id), basic_salary = VALUES(basic_salary), allowances = VALUES(allowances), deductions = VALUES(deductions),
           net_salary = VALUES(net_salary)`,
-        [payrollNumber, rec.employee_id, month, year, basic, allow, deduct, net]
+        [payrollNumber, rec.employee_id, targetBranchId, month, year, basic, allow, deduct, net]
       );
     }
 
@@ -112,7 +121,7 @@ export async function POST(request) {
 
     return apiSuccess(null, `Payroll generated for period ${month}/${year}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -225,6 +234,6 @@ export async function PATCH(request) {
 
     return apiSuccess(result, `Payroll successfully ${action === 'pay' ? 'paid and posted to accounting' : 'approved'}`);
   } catch (err) {
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

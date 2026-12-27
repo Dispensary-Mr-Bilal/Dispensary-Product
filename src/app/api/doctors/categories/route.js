@@ -43,7 +43,7 @@ export async function GET(request) {
     return apiSuccess(rows);
   } catch (err) {
     console.error('Doctor categories GET error:', err);
-    return apiError('Failed to fetch doctor categories: ' + err.message, 500);
+    return apiError('Failed to fetch doctor categories: ' + err.message, err.status || 500);
   }
 }
 
@@ -86,7 +86,7 @@ export async function POST(request) {
     return apiSuccess({ id: result.insertId, name, code, description, status }, 'Doctor category created successfully', 201);
   } catch (err) {
     console.error('Doctor category POST error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -142,7 +142,7 @@ export async function PATCH(request) {
     return apiSuccess(null, 'Doctor category updated successfully');
   } catch (err) {
     console.error('Doctor category PATCH error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }
 
@@ -182,6 +182,6 @@ export async function DELETE(request) {
     return apiSuccess(null, 'Doctor category permanently deleted');
   } catch (err) {
     console.error('Doctor category DELETE error:', err);
-    return apiError(err.message, 400);
+    return apiError(err.message, err.status || 400);
   }
 }

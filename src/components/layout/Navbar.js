@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { useBranchContext } from '@/components/layout/AppLayout';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   Menu, Search, Moon, Sun, Bell, ChevronDown, Calendar as CalendarIcon,
@@ -10,6 +11,7 @@ import {
 export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { branches, activeBranchId, isAllBranches, canViewAll, activeBranch, switchBranch } = useBranchContext();
   const [mounted, setMounted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -17,7 +19,6 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
   const [branchOpen, setBranchOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [selectedBranch, setSelectedBranch] = useState('Main Branch');
   const [selectedLang, setSelectedLang] = useState('EN');
   const [alerts, setAlerts] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -150,7 +151,7 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
     if (user) {
       fetchAlerts();
     }
-  }, [fetchAlerts, user]);
+  }, [fetchAlerts, user, activeBranchId]);
 
   const formattedDate = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -318,33 +319,56 @@ export function Navbar({ user, onToggleSidebar, isSidebarCollapsed }) {
           )}
         </div>
 
-        {/* Branch Selector Pill — Exactly 148px */}
+        {/* Branch Selector Pill — Database-Backed Multi-Branch Context */}
         <div className="relative hidden md:block" ref={branchRef}>
           <button
             type="button"
             onClick={() => setBranchOpen(!branchOpen)}
-            className="w-[148px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-xs shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
+            aria-label="Select active dispensary branch"
+            className="w-[164px] flex items-center justify-between h-9 px-3 rounded-xl bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700/80 text-xs shadow-none cursor-pointer outline-none focus:outline-none focus:ring-2 focus:ring-[#087F8C]/30"
           >
             <div className="text-left leading-tight truncate">
-              <span className="block text-[9px] text-[#657A9D] font-medium leading-none">Branch</span>
-              <span className="block text-[12px] font-semibold text-[#102746] dark:text-slate-200 truncate leading-tight mt-0.5">{selectedBranch}</span>
+              <span className="block text-[9px] text-[#657A9D] font-medium leading-none">
+                {isAllBranches ? 'Consolidated View' : 'Active Branch'}
+              </span>
+              <span className="block text-[12px] font-semibold text-[#102746] dark:text-slate-200 truncate leading-tight mt-0.5">
+                {isAllBranches ? 'All Branches' : (activeBranch?.name || user?.branchName || 'Main Branch')}
+              </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
           </button>
           {branchOpen && (
-            <div className="absolute right-0 mt-1.5 w-44 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 rounded-xl shadow-lg z-50 p-1 text-xs">
-              {['Main Branch', 'City Clinic Branch', 'West Wing Dispensary'].map((b) => (
+            <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-[#102746] border border-[#E2EDF8] dark:border-navy-700 rounded-xl shadow-lg z-50 p-1 text-xs max-h-72 overflow-y-auto">
+              {canViewAll && (
                 <button
-                  key={b}
+                  key="ALL"
                   type="button"
-                  onClick={() => { setSelectedBranch(b); setBranchOpen(false); }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors ${
-                    selectedBranch === b
+                  onClick={() => { switchBranch('ALL'); setBranchOpen(false); }}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors flex items-center justify-between ${
+                    isAllBranches
                       ? 'bg-[#087F8C]/15 text-[#087F8C] font-bold'
                       : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-navy-800'
                   }`}
                 >
-                  {b}
+                  <span>All Branches (Consolidated)</span>
+                  <span className="text-[10px] font-mono opacity-75">ALL</span>
+                </button>
+              )}
+              {branches.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => { switchBranch(b.id); setBranchOpen(false); }}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors flex items-center justify-between gap-2 ${
+                    !isAllBranches && Number(activeBranchId) === Number(b.id)
+                      ? 'bg-[#087F8C]/15 text-[#087F8C] font-bold'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-navy-800'
+                  }`}
+                >
+                  <span className="truncate">{b.name}</span>
+                  <span className={`text-[10px] font-mono shrink-0 ${b.status !== 'active' ? 'text-rose-500' : 'opacity-70'}`}>
+                    {b.status !== 'active' ? 'Inactive' : b.code}
+                  </span>
                 </button>
               ))}
             </div>
