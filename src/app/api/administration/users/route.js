@@ -2,10 +2,11 @@
 import { query, withTransaction } from '@/lib/db';
 import { authorize } from '@/lib/authorization';
 import { normalizeRole, ROLE_ALIASES } from '@/lib/permissions-config';
-import { hashPassword } from '@/lib/auth';
+import { hashPassword, generateSecureToken, hashToken } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
 import { parsePaginationParams } from '@/lib/pagination';
+import { getUserBranchScope } from '@/lib/branch';
 
 
 export const dynamic = 'force-dynamic';
@@ -19,11 +20,27 @@ export async function GET(request) {
   const search = (searchParams.get('search') || '').trim();
   const role = searchParams.get('role');
   const status = searchParams.get('status');
+  const branchIdParam = searchParams.get('branchId');
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
+    const scope = await getUserBranchScope(user);
     let whereClause = 'WHERE 1=1';
     const params = [];
+
+    if (!scope.isCentral && scope.allowedBranchIds.length > 0) {
+      whereClause += ` AND (u.branch_id IN (${scope.allowedBranchIds.map(() => '?').join(',')}) OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = u.id AND uba.branch_id IN (${scope.allowedBranchIds.map(() => '?').join(',')})))`;
+      params.push(...scope.allowedBranchIds, ...scope.allowedBranchIds);
+    }
+
+    if (branchIdParam && branchIdParam !== 'ALL' && /^\d+$/.test(branchIdParam)) {
+      const bid = Number(branchIdParam);
+      if (!scope.isCentral && !scope.allowedBranchIds.includes(bid)) {
+        return apiError('Access forbidden: you are not authorized to filter users for this branch.', 403);
+      }
+      whereClause += ` AND (u.branch_id = ? OR EXISTS (SELECT 1 FROM user_branch_access uba WHERE uba.user_id = u.id AND uba.branch_id = ?))`;
+      params.push(bid, bid);
+    }
 
     if (role) {
       whereClause += ` AND u.role = ?`;
@@ -53,7 +70,8 @@ export async function GET(request) {
              u.last_login, u.created_at, u.failed_logins, u.locked_until,
              d.name as designation_name,
              dept.name as department_name,
-             b.name as branch_name
+             b.name as branch_name,
+             (SELECT COUNT(*) FROM user_sessions us WHERE us.user_id = u.id AND us.expires_at > NOW()) AS active_sessions
       FROM users u
       LEFT JOIN designations d ON u.designation_id = d.id
       LEFT JOIN departments dept ON u.department_id = dept.id
@@ -69,6 +87,28 @@ export async function GET(request) {
     }
 
     const users = await query(sql, dataParams);
+    if (users.length > 0) {
+      try {
+        const uIds = users.map((u) => u.id);
+        const accessRows = await query(
+          `SELECT uba.user_id, uba.branch_id, uba.is_default, br.name AS branch_name, br.code AS branch_code
+           FROM user_branch_access uba
+           JOIN branches br ON uba.branch_id = br.id
+           WHERE uba.user_id IN (${uIds.map(() => '?').join(',')})`,
+          uIds
+        );
+        const byUser = new Map();
+        for (const r of accessRows) {
+          if (!byUser.has(r.user_id)) byUser.set(r.user_id, []);
+          byUser.get(r.user_id).push(r);
+        }
+        for (const u of users) {
+          u.branch_access = byUser.get(u.id) || [];
+        }
+      } catch {
+        for (const u of users) u.branch_access = [];
+      }
+    }
     return apiSuccess(users, 'Success', 200, isPaginated ? buildMeta(total) : null);
   } catch (err) {
     console.error('Users GET error:', err);
@@ -84,7 +124,7 @@ export async function POST(request) {
     const body = await request.json();
     const {
       username, email, password, full_name, role, phone,
-      employee_id, designation_id, department_id, branch_id, status
+      employee_id, designation_id, department_id, branch_id, branch_ids, status
     } = body;
 
     const cleanUsername = (username || '').trim();
@@ -104,14 +144,31 @@ export async function POST(request) {
       return apiError('Password must be at least 8 characters long', 400);
     }
 
-    // Role protection rule: Only SuperAdmin can assign the SuperAdmin role
-    if (normalizeRole(role) === 'SuperAdmin' && normalizeRole(user.role) !== 'SuperAdmin') {
-      return apiError('Only an authorized SuperAdmin can create another SuperAdmin account', 403);
+    const actorRole = normalizeRole(user.role);
+    const targetRoleNorm = normalizeRole(role);
+
+    // Role protection rule: Only SuperAdmin can create SuperAdmin or Admin accounts
+    if (['SuperAdmin', 'Admin'].includes(targetRoleNorm) && actorRole !== 'SuperAdmin') {
+      return apiError(`Access forbidden: Only an authorized SuperAdmin can create '${targetRoleNorm}' accounts.`, 403);
     }
 
-    // Section 14: HR Manager cannot assign privileged roles (Admin or SuperAdmin)
-    if (normalizeRole(user.role) === 'HRManager' && ['SuperAdmin', 'Admin'].includes(normalizeRole(role))) {
-      return apiError('Access forbidden: HR Managers cannot assign privileged Admin or SuperAdmin roles', 403);
+    // Delegated branch scope enforcement for non-central Admins
+    const scope = await getUserBranchScope(user);
+    const primaryBranchId = branch_id ? parseInt(branch_id, 10) : null;
+    const requestedBranchIds = Array.isArray(branch_ids)
+      ? branch_ids.map((x) => parseInt(x, 10)).filter((x) => Number.isInteger(x) && x > 0)
+      : (primaryBranchId ? [primaryBranchId] : []);
+
+    if (!scope.isCentral) {
+      const effectiveTargetBranches = requestedBranchIds.length > 0 ? requestedBranchIds : (primaryBranchId ? [primaryBranchId] : []);
+      if (effectiveTargetBranches.length === 0) {
+        return apiError('Branch assignment is required when creating a user under delegated administration.', 400);
+      }
+      for (const bid of effectiveTargetBranches) {
+        if (!scope.allowedBranchIds.includes(bid)) {
+          return apiError('Access forbidden: you cannot create or assign users to an unauthorized dispensary branch.', 403);
+        }
+      }
     }
 
     // Check unique username and email
@@ -135,36 +192,46 @@ export async function POST(request) {
 
     const passwordHash = await hashPassword(password);
 
-    const result = await query(
-      `INSERT INTO users (
-        username, email, password_hash, full_name, role, phone,
-        employee_id, designation_id, department_id, branch_id, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
-      [
-        cleanUsername,
-        cleanEmail,
-        passwordHash,
-        cleanFullName,
-        role,
-        phone ? phone.trim() : null,
-        employee_id ? employee_id.trim() : null,
-        designation_id ? parseInt(designation_id, 10) : null,
-        department_id ? parseInt(department_id, 10) : null,
-        branch_id ? parseInt(branch_id, 10) : null,
-        status || 'active',
-      ]
-    );
+    const newUserId = await withTransaction(async (conn) => {
+      const [ins] = await conn.query(
+        `INSERT INTO users (
+          username, email, password_hash, full_name, role, phone,
+          employee_id, designation_id, department_id, branch_id, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())`,
+        [
+          cleanUsername,
+          cleanEmail,
+          passwordHash,
+          cleanFullName,
+          role,
+          phone ? phone.trim() : null,
+          employee_id ? employee_id.trim() : null,
+          designation_id ? parseInt(designation_id, 10) : null,
+          department_id ? parseInt(department_id, 10) : null,
+          primaryBranchId,
+          status || 'active',
+        ]
+      );
+      const uid = ins.insertId;
+      for (const bid of requestedBranchIds) {
+        await conn.query(
+          `INSERT IGNORE INTO user_branch_access (user_id, branch_id, is_default) VALUES (?, ?, ?)`,
+          [uid, bid, primaryBranchId === bid ? 1 : 0]
+        );
+      }
+      return uid;
+    });
 
     await logAudit({
       userId: user.id,
       userName: user.username,
       action: 'USER_CREATED',
       module: 'administration',
-      recordId: result.insertId,
-      details: { username: cleanUsername, role, full_name: cleanFullName },
+      recordId: newUserId,
+      details: { actorRole, username: cleanUsername, role: targetRoleNorm, primaryBranchId, branchIds: requestedBranchIds, full_name: cleanFullName },
     });
 
-    return apiSuccess({ id: result.insertId }, 'User account created successfully', 201);
+    return apiSuccess({ id: newUserId }, 'User account created successfully', 201);
   } catch (err) {
     console.error('User create error:', err);
     return apiError(err.message, err.status || 400);
@@ -178,17 +245,67 @@ export async function PATCH(request) {
   try {
     const body = await request.json();
     const {
-      id, full_name, email, role, status, phone, password,
-      employee_id, designation_id, department_id, branch_id
+      action, id, full_name, email, role, status, phone, password,
+      employee_id, designation_id, department_id, branch_id, branch_ids
     } = body;
 
     if (!id) {
       return apiError('User ID is required', 400);
     }
 
-    const targetUser = await query(`SELECT id, username, role, status FROM users WHERE id = ?`, [id]);
+    const targetUser = await query(`SELECT id, username, email, role, status, branch_id FROM users WHERE id = ?`, [id]);
     if (!targetUser || targetUser.length === 0) {
       return apiError('User not found', 404);
+    }
+
+    const actorRole = normalizeRole(user.role);
+    const currentTargetRole = normalizeRole(targetUser[0].role);
+    const scope = await getUserBranchScope(user);
+
+    // Hierarchy & branch protection on existing user
+    if (['SuperAdmin', 'Admin'].includes(currentTargetRole) && actorRole !== 'SuperAdmin' && Number(id) !== Number(user.id)) {
+      return apiError(`Access forbidden: Only an authorized SuperAdmin can modify '${currentTargetRole}' accounts.`, 403);
+    }
+    if (!scope.isCentral && targetUser[0].branch_id && !scope.allowedBranchIds.includes(Number(targetUser[0].branch_id))) {
+      return apiError('Access forbidden: you cannot manage users belonging to another dispensary branch.', 403);
+    }
+
+    if (action === 'revoke_sessions') {
+      const delRes = await query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
+      await logAudit({
+        userId: user.id,
+        userName: user.username,
+        action: 'USER_SESSIONS_REVOKED',
+        module: 'administration',
+        recordId: id,
+        details: { actorRole, targetUsername: targetUser[0].username, revokedCount: delRes.affectedRows || 0 },
+      });
+      return apiSuccess({ revokedCount: delRes.affectedRows || 0 }, `Revoked all active sessions for ${targetUser[0].username}`);
+    }
+
+    if (action === 'initiate_password_reset') {
+      const rawToken = generateSecureToken(32);
+      const tokenHash = hashToken(rawToken);
+      await withTransaction(async (conn) => {
+        await conn.query(`DELETE FROM password_reset_tokens WHERE user_id = ?`, [id]);
+        await conn.query(
+          `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 24 HOUR))`,
+          [id, tokenHash]
+        );
+        await conn.query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
+      });
+      await logAudit({
+        userId: user.id,
+        userName: user.username,
+        action: 'PASSWORD_RESET_INITIATED',
+        module: 'administration',
+        recordId: id,
+        details: { actorRole, targetUsername: targetUser[0].username, expiresInHours: 24 },
+      });
+      return apiSuccess(
+        { userId: Number(id), resetPath: `/reset-password?token=${rawToken}` },
+        `Secure password reset link generated for ${targetUser[0].username} (expires in 24 hours; existing sessions revoked).`
+      );
     }
 
     // Role validation if changing role
@@ -197,16 +314,23 @@ export async function PATCH(request) {
       if (!isValidRole) {
         return apiError(`Invalid role "${role}". Cannot assign an unknown role.`, 400);
       }
+      const nextRoleNorm = normalizeRole(role);
+      if (['SuperAdmin', 'Admin'].includes(nextRoleNorm) && actorRole !== 'SuperAdmin') {
+        return apiError(`Access forbidden: Only an authorized SuperAdmin can assign '${nextRoleNorm}' role.`, 403);
+      }
     }
 
-    // Role protection rule: Only SuperAdmin can modify SuperAdmin or promote to SuperAdmin
-    if ((normalizeRole(role) === 'SuperAdmin' || normalizeRole(targetUser[0].role) === 'SuperAdmin') && normalizeRole(user.role) !== 'SuperAdmin') {
-      return apiError('Only an authorized SuperAdmin can modify SuperAdmin roles or accounts', 403);
-    }
-
-    // Section 14: HR Manager cannot modify privileged administrative accounts or promote users to Admin
-    if (normalizeRole(user.role) === 'HRManager' && (['SuperAdmin', 'Admin'].includes(normalizeRole(role)) || ['SuperAdmin', 'Admin'].includes(normalizeRole(targetUser[0].role)))) {
-      return apiError('Access forbidden: HR Managers cannot modify or promote users to privileged administrative roles', 403);
+    // Validate delegated branch assignment changes
+    const nextBranchIds = Array.isArray(branch_ids)
+      ? branch_ids.map((x) => parseInt(x, 10)).filter((x) => Number.isInteger(x) && x > 0)
+      : null;
+    if (!scope.isCentral) {
+      if (branch_id && !scope.allowedBranchIds.includes(parseInt(branch_id, 10))) {
+        return apiError('Access forbidden: cannot assign user to an unauthorized branch.', 403);
+      }
+      if (nextBranchIds && nextBranchIds.some((bid) => !scope.allowedBranchIds.includes(bid))) {
+        return apiError('Access forbidden: cannot grant multi-branch access outside your authorized scope.', 403);
+      }
     }
 
     const updates = [];
@@ -267,12 +391,34 @@ export async function PATCH(request) {
           }
         }
 
-        if (passwordHash) {
+        if (passwordHash || effectiveNewStatus !== 'active' || role !== undefined || branch_id !== undefined || nextBranchIds !== null) {
           await conn.query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
         }
 
         const txParams = [...params, id];
         await conn.query(`UPDATE users SET ${updates.join(', ')}, updated_at = NOW() WHERE id = ?`, txParams);
+
+        if (nextBranchIds !== null) {
+          await conn.query(`DELETE FROM user_branch_access WHERE user_id = ?`, [id]);
+          const primaryId = branch_id !== undefined ? (branch_id ? parseInt(branch_id, 10) : null) : targetUser[0].branch_id;
+          for (const bid of nextBranchIds) {
+            await conn.query(
+              `INSERT IGNORE INTO user_branch_access (user_id, branch_id, is_default) VALUES (?, ?, ?)`,
+              [id, bid, Number(primaryId) === bid ? 1 : 0]
+            );
+          }
+        }
+      });
+    } else if (nextBranchIds !== null) {
+      await withTransaction(async (conn) => {
+        await conn.query(`DELETE FROM user_sessions WHERE user_id = ?`, [id]);
+        await conn.query(`DELETE FROM user_branch_access WHERE user_id = ?`, [id]);
+        for (const bid of nextBranchIds) {
+          await conn.query(
+            `INSERT IGNORE INTO user_branch_access (user_id, branch_id, is_default) VALUES (?, ?, ?)`,
+            [id, bid, Number(targetUser[0].branch_id) === bid ? 1 : 0]
+          );
+        }
       });
     }
 

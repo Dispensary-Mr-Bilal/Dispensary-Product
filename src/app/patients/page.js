@@ -8,6 +8,7 @@ import { AppLayout, useBranchContext } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, SearchInput, EmptyState, LoadingSpinner, SearchableSelect, Pagination, Tabs, formatPKR } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 import { PrintPatientSlip, PrintVisitReceipt } from '@/components/print/PrintTemplates';
+import { PatientReportTemplate, PATIENT_REPORT_TYPES } from '@/components/print/PatientReportTemplate';
 
 const FAMILY_RELATION_OPTIONS = [
   { value: 'father', label: 'Father' },
@@ -89,6 +90,37 @@ function PatientsContent() {
     patient_type: 'paid', patient_category: 'regular', benefit_employee_id: '', benefit_relationship: '', eligibility_status: 'active', benefit_notes: '',
   });
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [reportModalPatient, setReportModalPatient] = useState(null);
+  const [reportType, setReportType] = useState('consolidated');
+  const [reportData, setReportData] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState(null);
+
+  const loadPatientReport = async (pat, type = 'consolidated') => {
+    if (!pat?.id) return;
+    setReportModalPatient(pat);
+    setReportType(type);
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const res = await fetch(`/api/patients/${pat.id}/reports?type=${encodeURIComponent(type)}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setReportData(json.data);
+      } else {
+        setReportData(null);
+        setReportError(json.message || 'Unable to load report for this role.');
+      }
+    } catch (err) {
+      setReportData(null);
+      setReportError(err.message);
+    } finally {
+      setReportLoading(false);
+    }
+  };
   const [patientDetails, setPatientDetails] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [printCardPatient, setPrintCardPatient] = useState(null);
@@ -968,6 +1000,9 @@ function PatientsContent() {
                 <Button variant="outline" size="sm" onClick={() => { const target = selectedPatient; setSelectedPatient(null); handleGeneratePatientSlip(target, 'generate'); }}>
                   <FileText className="w-3.5 h-3.5 mr-1 text-[#087F8C]" /> Generate Patient Slip
                 </Button>
+                <Button variant="outline" size="sm" onClick={() => { const target = selectedPatient; setSelectedPatient(null); loadPatientReport(target, 'consolidated'); }}>
+                  <Printer className="w-3.5 h-3.5 mr-1 text-[#102746] dark:text-teal-300" /> Patient Reports (A4)
+                </Button>
               </div>
               <div className="p-4 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div><span className="text-slate-400 dark:text-slate-500 block text-xs">MRN</span><span className="font-bold text-slate-900 dark:text-slate-100">{patientDetails.patient?.mrn}</span></div>
@@ -1504,6 +1539,45 @@ function PatientsContent() {
             isReprint={isSlipReprint}
             onClose={() => setPrintSlipData(null)}
           />
+        </Modal>
+
+        {/* Professional A4 Patient Reports Modal */}
+        <Modal
+          isOpen={!!reportModalPatient}
+          onClose={() => { setReportModalPatient(null); setReportData(null); setReportError(null); }}
+          title={reportModalPatient ? `Patient Reports — ${reportModalPatient.first_name} ${reportModalPatient.last_name} (${reportModalPatient.mrn})` : 'Patient Reports'}
+          size="xl"
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3 p-3 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700 print:hidden">
+              <label className="text-xs font-semibold text-[#102746] dark:text-slate-200">Report Type:</label>
+              <select
+                value={reportType}
+                onChange={(e) => loadPatientReport(reportModalPatient, e.target.value)}
+                className="px-3 h-9 text-xs bg-white dark:bg-[#071629] border border-[#E2EDF8] dark:border-navy-700 rounded-lg text-[#102746] dark:text-slate-100"
+              >
+                {PATIENT_REPORT_TYPES.map((rt) => (
+                  <option key={rt.value} value={rt.value}>{rt.label}</option>
+                ))}
+              </select>
+            </div>
+            {reportLoading ? (
+              <div className="py-12 flex flex-col items-center gap-3">
+                <LoadingSpinner size="lg" />
+                <p className="text-xs text-slate-500">Generating authorized A4 report...</p>
+              </div>
+            ) : reportError ? (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{reportError}</span>
+              </div>
+            ) : reportData ? (
+              <PatientReportTemplate
+                report={reportData}
+                onClose={() => { setReportModalPatient(null); setReportData(null); }}
+              />
+            ) : null}
+          </div>
         </Modal>
 
         {/* Permanent Deletion Confirmation Modal */}

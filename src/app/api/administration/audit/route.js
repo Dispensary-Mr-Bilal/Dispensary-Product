@@ -15,6 +15,8 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const moduleParam = searchParams.get('module');
   const actionParam = searchParams.get('action');
+  const userIdParam = searchParams.get('userId');
+  const search = (searchParams.get('search') || '').trim();
   const { isPaginated, page, limit, offset, buildMeta } = parsePaginationParams(searchParams, 25);
 
   try {
@@ -28,6 +30,15 @@ export async function GET(request) {
     if (actionParam) {
       whereClause += ` AND action = ?`;
       params.push(actionParam);
+    }
+    if (userIdParam && /^\d+$/.test(userIdParam)) {
+      whereClause += ` AND user_id = ?`;
+      params.push(Number(userIdParam));
+    }
+    if (search) {
+      whereClause += ` AND (user_name LIKE ? OR action LIKE ? OR module LIKE ? OR record_id LIKE ?)`;
+      const ptn = `%${search}%`;
+      params.push(ptn, ptn, ptn, ptn);
     }
 
     let total = null;

@@ -1,6 +1,6 @@
 // Module 16: System Settings & Clinic Configuration Route Handler
 import { query } from '@/lib/db';
-import { authorize } from '@/lib/authorization';
+import { authorize, normalizeRole } from '@/lib/authorization';
 import { getSessionUser } from '@/lib/auth';
 import { apiSuccess, apiError } from '@/lib/security';
 import { logAudit } from '@/lib/audit';
@@ -61,6 +61,10 @@ export async function GET(request) {
 export async function POST(request) {
   const { authorized, user } = await authorize('administration', 'edit');
   if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  if (normalizeRole(user.role) !== 'SuperAdmin') {
+    return apiError('Access forbidden: Only an authorized SuperAdmin can modify protected system settings.', 403);
+  }
 
   try {
     const { settings } = await request.json(); // { clinic_name: '...', currency_symbol: 'Rs.', ... }

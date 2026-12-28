@@ -1,7 +1,7 @@
 // Account Settings API Route Handler
 import { query } from '@/lib/db';
 import { apiSuccess, apiError } from '@/lib/security';
-import { getSessionUser, verifyPassword, hashPassword } from '@/lib/auth';
+import { getSessionUser, verifyPassword, hashPassword, hashToken, COOKIE_NAME } from '@/lib/auth';
 import { getRolePermissions } from '@/lib/authorization';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,13 @@ export async function GET(request) {
     }
 
     const permissions = await getRolePermissions(user.role);
+    const activeSessions = await query(
+      `SELECT id, ip_address, user_agent, created_at, expires_at
+       FROM user_sessions
+       WHERE user_id = ? AND expires_at > NOW()
+       ORDER BY created_at DESC`,
+      [session.id]
+    ).catch(() => []);
 
     // Client session metadata
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || '127.0.0.1';
@@ -43,6 +50,7 @@ export async function GET(request) {
         userAgent,
         loginTime: user.last_login || new Date().toISOString(),
       },
+      sessions: activeSessions,
       permissions,
       preferences: {
         language: 'en',
@@ -199,6 +207,10 @@ export async function PATCH(request) {
 
       const newHash = await hashPassword(new_password);
       await query('UPDATE users SET password_hash = ?, last_password_change = NOW(), updated_at = NOW() WHERE id = ?', [newHash, session.id]);
+      const curToken = request.cookies?.get?.(COOKIE_NAME)?.value;
+      if (curToken) {
+        await query('DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?', [session.id, hashToken(curToken)]).catch(() => {});
+      }
 
       // Log audit
       try {
@@ -214,7 +226,20 @@ export async function PATCH(request) {
       return apiSuccess({ message: 'Password changed successfully' });
     }
 
-    // 3. Update Preferences
+    // 3. Revoke own session(s)
+    if (action === 'revoke_session' && body.session_id) {
+      await query('DELETE FROM user_sessions WHERE id = ? AND user_id = ?', [parseInt(body.session_id, 10), session.id]);
+      return apiSuccess({ message: 'Session revoked successfully' });
+    }
+    if (action === 'revoke_other_sessions') {
+      const curToken = request.cookies?.get?.(COOKIE_NAME)?.value;
+      if (curToken) {
+        await query('DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?', [session.id, hashToken(curToken)]);
+      }
+      return apiSuccess({ message: 'All other active sessions revoked' });
+    }
+
+    // 4. Update Preferences
     if (action === 'update_preferences') {
       // Preferences saved to client / session
       return apiSuccess({ message: 'Preferences updated successfully', preferences: body.preferences });

@@ -15,8 +15,8 @@ export async function GET(request) {
   try {
     const rolesRows = await query(`SELECT * FROM roles ORDER BY id ASC`);
 
-    // Authoritative canonical primary roles (exactly 15 canonical roles)
-    const allRoles = PRIMARY_ROLES;
+    // Authoritative canonical primary roles from database `roles` table (15 canonical roles)
+    const allRoles = rolesRows && rolesRows.length > 0 ? rolesRows.map((r) => r.name) : PRIMARY_ROLES;
 
     const permissions = await query(
       `SELECT id, role, module, can_view, can_create, can_edit, can_delete, can_approve
@@ -58,25 +58,28 @@ export async function PATCH(request) {
       return apiError('SuperAdmin permissions cannot be restricted', 400);
     }
 
-    await query(
-      `INSERT INTO role_permissions (role, module, can_view, can_create, can_edit, can_delete, can_approve)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         can_view = VALUES(can_view),
-         can_create = VALUES(can_create),
-         can_edit = VALUES(can_edit),
-         can_delete = VALUES(can_delete),
-         can_approve = VALUES(can_approve)`,
-      [
-        role,
-        module,
-        can_view ? 1 : 0,
-        can_create ? 1 : 0,
-        can_edit ? 1 : 0,
-        can_delete ? 1 : 0,
-        can_approve ? 1 : 0,
-      ]
-    );
+    const rolesToSync = Array.from(new Set([role, normalizeRole(role)].filter(Boolean)));
+    for (const rName of rolesToSync) {
+      await query(
+        `INSERT INTO role_permissions (role, module, can_view, can_create, can_edit, can_delete, can_approve)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           can_view = VALUES(can_view),
+           can_create = VALUES(can_create),
+           can_edit = VALUES(can_edit),
+           can_delete = VALUES(can_delete),
+           can_approve = VALUES(can_approve)`,
+        [
+          rName,
+          module,
+          can_view ? 1 : 0,
+          can_create ? 1 : 0,
+          can_edit ? 1 : 0,
+          can_delete ? 1 : 0,
+          can_approve ? 1 : 0,
+        ]
+      );
+    }
 
     await logAudit({
       userId: user.id,

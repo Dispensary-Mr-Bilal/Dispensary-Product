@@ -34,7 +34,12 @@ export default function AdministrationPage() {
   // Search & Filter state for Users
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [branchFilter, setBranchFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [viewUser, setViewUser] = useState(null);
+  const [viewUserLogs, setViewUserLogs] = useState([]);
+  const [viewUserLoading, setViewUserLoading] = useState(false);
+  const [resetHandoffLink, setResetHandoffLink] = useState('');
 
   // Modals
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
@@ -198,11 +203,76 @@ export default function AdministrationPage() {
         u.employee_id?.toLowerCase().includes(q);
 
       const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
+      const matchesBranch = branchFilter === 'ALL' || String(u.branch_id || '') === String(branchFilter) || (u.branch_access || []).some((ba) => String(ba.branch_id) === String(branchFilter));
       const matchesStatus = statusFilter === 'ALL' || u.status === statusFilter;
 
-      return matchesSearch && matchesRole && matchesStatus;
+      return matchesSearch && matchesRole && matchesBranch && matchesStatus;
     });
-  }, [users, userSearch, roleFilter, statusFilter]);
+  }, [users, userSearch, roleFilter, branchFilter, statusFilter]);
+
+  const openViewAccountModal = async (u) => {
+    setViewUser(u);
+    setViewUserLogs([]);
+    setResetHandoffLink('');
+    setViewUserLoading(true);
+    try {
+      const res = await fetch(`/api/administration/audit?userId=${u.id}&limit=15`, { credentials: 'include' });
+      const json = await res.json();
+      if (json?.success) setViewUserLogs(json.data || []);
+    } catch {
+      // Ignore
+    } finally {
+      setViewUserLoading(false);
+    }
+  };
+
+  const handleRevokeSessions = async (u) => {
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/administration/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id: u.id, action: 'revoke_sessions' }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setSuccessMsg(json.message || 'Sessions revoked');
+        fetchAllData();
+      } else {
+        setError(json.message || 'Failed to revoke sessions');
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleInitiatePasswordReset = async (u) => {
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/administration/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id: u.id, action: 'initiate_password_reset' }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        if (json.data?.resetPath) {
+          setResetHandoffLink(`${origin}${json.data.resetPath}`);
+        }
+        setSuccessMsg(json.message || 'Password reset initiated');
+        fetchAllData();
+      } else {
+        setError(json.message || 'Failed to initiate password reset');
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const userPagination = usePagination(filteredUsers, 25);
   const auditPagination = usePagination(auditLogs, 25);
@@ -594,7 +664,7 @@ export default function AdministrationPage() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                   <SearchableSelect
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value)}
@@ -608,6 +678,17 @@ export default function AdministrationPage() {
                       <option key={r} value={r}>{r}</option>
                     ))}
                   </SearchableSelect>
+
+                  <select
+                    value={branchFilter}
+                    onChange={(e) => setBranchFilter(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-white dark:bg-[#102746] text-[#102746] dark:text-white focus:outline-none focus:border-[#087F8C]"
+                  >
+                    <option value="ALL">All Branches</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
 
                   <select
                     value={statusFilter}
@@ -709,6 +790,15 @@ export default function AdministrationPage() {
                             </td>
                             <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               <div className="flex items-center justify-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => openViewAccountModal(u)}
+                                  className="h-7 w-7 p-0 rounded-lg text-slate-600 dark:text-slate-300"
+                                  title="View account details & activity"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -1872,6 +1962,73 @@ export default function AdministrationPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* View Account Modal */}
+        <Modal
+          isOpen={!!viewUser}
+          onClose={() => setViewUser(null)}
+          title={viewUser ? `Account Details — ${viewUser.full_name} (@${viewUser.username})` : 'Account Details'}
+          size="lg"
+        >
+          {viewUser && (
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 dark:bg-[#0E1B33] rounded-xl border border-slate-200 dark:border-navy-700">
+                <div><span className="text-slate-400 block text-[10px]">Role</span><Badge variant="primary">{viewUser.role}</Badge></div>
+                <div><span className="text-slate-400 block text-[10px]">Status</span><Badge variant={viewUser.status === 'active' ? 'success' : 'warning'}>{viewUser.status}</Badge></div>
+                <div><span className="text-slate-400 block text-[10px]">Email</span><span className="font-semibold">{viewUser.email}</span></div>
+                <div><span className="text-slate-400 block text-[10px]">Primary Branch</span><span className="font-semibold">{viewUser.branch_name || 'Central / Unassigned'}</span></div>
+                <div><span className="text-slate-400 block text-[10px]">Active Sessions</span><span className="font-semibold">{viewUser.active_sessions ?? 0}</span></div>
+                <div><span className="text-slate-400 block text-[10px]">Last Login</span><span className="font-semibold">{viewUser.last_login ? new Date(viewUser.last_login).toLocaleString() : 'Never'}</span></div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => handleRevokeSessions(viewUser)}>
+                  <Lock className="w-3.5 h-3.5 mr-1" /> Revoke Active Sessions
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleInitiatePasswordReset(viewUser)}>
+                  <Key className="w-3.5 h-3.5 mr-1" /> Initiate Secure Password Reset
+                </Button>
+              </div>
+              {resetHandoffLink && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                  <p className="font-bold text-amber-900 dark:text-amber-200">One-Time Password Reset Link (Valid 24 Hours):</p>
+                  <div className="flex items-center gap-2">
+                    <input type="text" readOnly value={resetHandoffLink} className={`${inputCls} h-8 font-mono text-[11px]`} />
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(resetHandoffLink);
+                        setSuccessMsg('Reset link copied to clipboard');
+                      }}
+                    >
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className="space-y-2">
+                <h4 className="font-bold text-[#102746] dark:text-slate-200">Recent Account Activity</h4>
+                {viewUserLoading ? (
+                  <LoadingSpinner text="Loading activity..." />
+                ) : viewUserLogs.length === 0 ? (
+                  <p className="text-slate-400 italic">No recorded audit activity for this user yet.</p>
+                ) : (
+                  <div className="max-h-56 overflow-y-auto border border-slate-200 dark:border-navy-700 rounded-xl divide-y divide-slate-100 dark:divide-navy-700">
+                    {viewUserLogs.map((l) => (
+                      <div key={l.id} className="p-2.5 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-semibold text-[#087F8C]">{l.action}</span>
+                          <span className="text-slate-500 ml-2">({l.module})</span>
+                        </div>
+                        <span className="text-[10px] text-slate-400">{new Date(l.created_at).toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </Modal>
 
         {/* Permanent Deletion Modal for User Accounts */}

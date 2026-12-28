@@ -5,17 +5,17 @@ export const PRIMARY_ROLES = [
   'Admin',
   'Accountant',
   'Pharmacist',
-  'LabTechnician',
-  'LabAdmin',
+  'Laboratory',
   'Doctor',
   'Receptionist',
-  'Nurse',
-  'InventoryManager',
-  'HRManager',
   'Cashier',
+  'StoreOfficer',
+  'LabTechnician',
+  'Pathologist',
+  'Nurse',
+  'HRManager',
   'MedicalDirector',
   'Auditor',
-  'LabVerifier',
 ];
 
 export const ROLE_ALIASES = {
