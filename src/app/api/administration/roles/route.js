@@ -96,3 +96,47 @@ export async function PATCH(request) {
     return apiError(err.message, err.status || 500);
   }
 }
+
+export async function DELETE(request) {
+  const { authorized, user } = await authorize('administration', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  if (normalizeRole(user.role) !== 'SuperAdmin') {
+    return apiError('Only an authorized SuperAdmin can remove role permissions', 403);
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const role = (searchParams.get('role') || '').trim();
+    const targetModule = (searchParams.get('module') || '').trim();
+
+    if (!role || !targetModule) {
+      return apiError('Role and module are required', 400);
+    }
+    if (normalizeRole(role) === 'SuperAdmin') {
+      return apiError('SuperAdmin permissions cannot be removed', 400);
+    }
+
+    const rolesToClear = Array.from(new Set([role, normalizeRole(role)].filter(Boolean)));
+    for (const rName of rolesToClear) {
+      await query(
+        `UPDATE role_permissions
+         SET can_view = 0, can_create = 0, can_edit = 0, can_delete = 0, can_approve = 0
+         WHERE role = ? AND module = ?`,
+        [rName, targetModule]
+      );
+    }
+
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'PERMISSION_MATRIX_REMOVED',
+      module: 'administration',
+      details: { role, module: targetModule },
+    });
+
+    return apiSuccess(null, `Permissions cleared for ${role} on ${targetModule}`);
+  } catch (err) {
+    return apiError(err.message, err.status || 500);
+  }
+}

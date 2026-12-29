@@ -6,7 +6,7 @@ import {
   Filter, Edit2, Shield, Plus, Check, Save, UserCheck, UserX, Trash2,
   Building2, Briefcase, GitFork, AlertTriangle, Eye, EyeOff, Power
 } from 'lucide-react';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { AppLayout, useCurrentUser } from '@/components/layout/AppLayout';
 import { Card, Badge, Button, PageHeader, EmptyState, LoadingSpinner, Tabs, SearchableSelect, Pagination, usePagination } from '@/components/ui/UiElements';
 import { Modal } from '@/components/ui/Modal';
 
@@ -21,6 +21,7 @@ const MODULES_LIST = [
 ];
 
 export default function AdministrationPage() {
+  const currentUser = useCurrentUser();
   const [users, setUsers] = useState([]);
   const [rolesList, setRolesList] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -72,6 +73,7 @@ export default function AdministrationPage() {
     designation_id: '',
     department_id: '',
     branch_id: '',
+    branch_ids: [],
     status: 'active',
   });
 
@@ -87,6 +89,7 @@ export default function AdministrationPage() {
     designation_id: '',
     department_id: '',
     branch_id: '',
+    branch_ids: [],
     status: 'active',
   });
 
@@ -327,6 +330,7 @@ export default function AdministrationPage() {
       designation_id: u.designation_id || '',
       department_id: u.department_id || '',
       branch_id: u.branch_id || '',
+      branch_ids: (u.branch_access || []).map((ba) => Number(ba.branch_id)),
       status: u.status,
     });
     setError('');
@@ -590,6 +594,44 @@ export default function AdministrationPage() {
     }
   };
 
+  const handleClearModulePermission = async (module) => {
+    if (selectedRole === 'SuperAdmin') return;
+    setRolePermissions((prev) =>
+      prev.map((p) => (p.role === selectedRole && p.module === module
+        ? { ...p, can_view: 0, can_create: 0, can_edit: 0, can_delete: 0, can_approve: 0 }
+        : p))
+    );
+    try {
+      await fetch(`/api/administration/roles?role=${encodeURIComponent(selectedRole)}&module=${encodeURIComponent(module)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      setSuccessMsg(`Cleared ${selectedRole} permissions on ${module}.`);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteAdminItem = async (resource, id, label) => {
+    setError('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch(`/api/administration/${resource}?id=${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.message || `Failed to delete ${label}`);
+      } else {
+        setSuccessMsg(json.message || `${label} permanently deleted`);
+        fetchAllData();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const tabs = [
     { key: 'users', id: 'users', label: 'Staff Users & Accounts', badge: users.length || undefined },
     { key: 'roles', id: 'roles', label: 'Role & Permission Matrix', badge: rolesList.length || undefined },
@@ -817,7 +859,7 @@ export default function AdministrationPage() {
                                 >
                                   <Key className="w-3.5 h-3.5 mr-1 text-[#657A9D]" /> Pass
                                 </Button>
-                                {!isSuperAdmin && (
+                                {(!isSuperAdmin || (currentUser && currentUser.role === 'SuperAdmin' && Number(u.id) !== Number(currentUser.id))) && (
                                   <>
                                     {u.status === 'active' ? (
                                       <Button
@@ -923,6 +965,7 @@ export default function AdministrationPage() {
                       <th className="py-3 px-4 text-center">Edit</th>
                       <th className="py-3 px-4 text-center">Delete</th>
                       <th className="py-3 px-4 text-center">Approve</th>
+                      <th className="py-3 px-4 text-right">Clear</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2EDF8] dark:divide-slate-800">
@@ -948,6 +991,19 @@ export default function AdministrationPage() {
                               </td>
                             );
                           })}
+                          <td className="py-2.5 px-4 text-right">
+                            {!isSuper && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleClearModulePermission(mod)}
+                                title={`Remove all ${selectedRole} permissions on ${mod}`}
+                                className="h-7 px-2 text-[11px] text-rose-600 hover:bg-rose-50"
+                              >
+                                Remove
+                              </Button>
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
@@ -1105,6 +1161,16 @@ export default function AdministrationPage() {
                             >
                               <Power className="w-3.5 h-3.5" />
                             </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteAdminItem('designations', des.id, `Designation ${des.name}`)}
+                              title="Delete Designation"
+                              aria-label="Delete Designation"
+                              className="h-7 w-7 p-0 rounded-lg text-rose-500 hover:bg-rose-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -1249,6 +1315,16 @@ export default function AdministrationPage() {
                                 className={`h-7 w-7 p-0 rounded-lg ${b.status === 'active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
                               >
                                 <Power className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDeleteAdminItem('branches', b.id, `Branch ${b.name}`)}
+                                title="Delete Branch"
+                                aria-label="Delete Branch"
+                                className="h-7 w-7 p-0 rounded-lg text-rose-500 hover:bg-rose-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
                               </Button>
                             </div>
                           </td>
@@ -1539,7 +1615,7 @@ export default function AdministrationPage() {
                 />
               </div>
               <div>
-                <label className={labelCls}>Branch Assignment</label>
+                <label className={labelCls}>Primary Branch Assignment</label>
                 <SearchableSelect
                   value={userForm.branch_id}
                   onChange={(e) => setUserForm({ ...userForm, branch_id: e.target.value })}
@@ -1553,6 +1629,34 @@ export default function AdministrationPage() {
                 </SearchableSelect>
               </div>
             </div>
+
+            {branches.length > 0 && (
+              <div>
+                <label className={labelCls}>Additional Authorized Branches (Multi-Branch Access)</label>
+                <div className="flex flex-wrap gap-3 p-2.5 rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-slate-50/70 dark:bg-[#0E1B33]">
+                  {branches.map((b) => {
+                    const checked = (userForm.branch_ids || []).includes(Number(b.id));
+                    return (
+                      <label key={b.id} className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const bid = Number(b.id);
+                            const next = e.target.checked
+                              ? Array.from(new Set([...(userForm.branch_ids || []), bid]))
+                              : (userForm.branch_ids || []).filter((x) => x !== bid);
+                            setUserForm({ ...userForm, branch_ids: next });
+                          }}
+                          className="rounded border-slate-300 text-[#087F8C] focus:ring-[#087F8C]"
+                        />
+                        <span>{b.name} ({b.code})</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
@@ -1736,7 +1840,7 @@ export default function AdministrationPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Branch Assignment</label>
+                <label className={labelCls}>Primary Branch Assignment</label>
                 <SearchableSelect
                   value={editForm.branch_id}
                   onChange={(e) => setEditForm({ ...editForm, branch_id: e.target.value })}
@@ -1750,6 +1854,34 @@ export default function AdministrationPage() {
                 </SearchableSelect>
               </div>
             </div>
+
+            {branches.length > 0 && (
+              <div>
+                <label className={labelCls}>Authorized Branches (Multi-Branch Access)</label>
+                <div className="flex flex-wrap gap-3 p-2.5 rounded-xl border border-[#E2EDF8] dark:border-navy-700 bg-slate-50/70 dark:bg-[#0E1B33]">
+                  {branches.map((b) => {
+                    const checked = (editForm.branch_ids || []).includes(Number(b.id));
+                    return (
+                      <label key={b.id} className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const bid = Number(b.id);
+                            const next = e.target.checked
+                              ? Array.from(new Set([...(editForm.branch_ids || []), bid]))
+                              : (editForm.branch_ids || []).filter((x) => x !== bid);
+                            setEditForm({ ...editForm, branch_ids: next });
+                          }}
+                          className="rounded border-slate-300 text-[#087F8C] focus:ring-[#087F8C]"
+                        />
+                        <span>{b.name} ({b.code})</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="pt-2 flex justify-end gap-2 border-t border-[#E2EDF8] dark:border-navy-700">
               <Button variant="outline" size="md" onClick={() => setIsEditUserOpen(false)}>Cancel</Button>

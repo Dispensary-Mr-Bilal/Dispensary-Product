@@ -466,7 +466,8 @@ export async function DELETE(request) {
         const [activeAdmins] = await conn.query(
           `SELECT id FROM users WHERE LOWER(role) = 'superadmin' AND status = 'active' FOR UPDATE`
         );
-        if (activeAdmins.length <= 1) {
+        const remainingActive = activeAdmins.filter((a) => Number(a.id) !== userIdNum);
+        if (remainingActive.length === 0) {
           throw Object.assign(
             new Error('Access forbidden: The primary or last active SuperAdministrator account cannot be deleted to preserve system accessibility.'),
             { statusCode: 403 }

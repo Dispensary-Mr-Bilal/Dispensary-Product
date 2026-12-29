@@ -83,3 +83,40 @@ export async function PATCH(request) {
     return apiError(err.message, err.status || 400);
   }
 }
+
+export async function DELETE(request) {
+  const { authorized, user } = await authorize('administration', 'delete');
+  if (!authorized) return apiError(user ? 'Access forbidden: insufficient permissions' : 'Unauthorized: please sign in', user ? 403 : 401);
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = parseInt(searchParams.get('id') || '', 10);
+    if (!id) return apiError('Valid Designation ID is required', 400);
+
+    const existing = await query(`SELECT id, name FROM designations WHERE id = ? LIMIT 1`, [id]);
+    if (!existing || existing.length === 0) return apiError('Designation not found', 404);
+    const desig = existing[0];
+
+    const [cntRow] = await query(`SELECT COUNT(*) AS cnt FROM users WHERE designation_id = ?`, [id]);
+    if (Number(cntRow?.cnt || 0) > 0) {
+      return apiError(`Cannot permanently delete designation "${desig.name}" because ${cntRow.cnt} staff account(s) are assigned to it.`, 409);
+    }
+
+    await query(`DELETE FROM designations WHERE id = ?`, [id]);
+    await logAudit({
+      userId: user.id,
+      userName: user.username,
+      action: 'DESIGNATION_DELETE_PERMANENT',
+      module: 'administration',
+      recordId: id,
+      details: { name: desig.name },
+    });
+
+    return apiSuccess({ id }, `Designation "${desig.name}" permanently deleted.`);
+  } catch (err) {
+    if (err?.code === 'ER_ROW_IS_REFERENCED_2' || err?.errno === 1451) {
+      return apiError('Cannot permanently delete designation because linked staff accounts exist.', 409);
+    }
+    return apiError(err.message, err.status || 500);
+  }
+}
